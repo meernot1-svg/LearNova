@@ -21,7 +21,8 @@ import {
   LogOut,
   Calculator,
   Cpu,
-  BrainCircuit
+  BrainCircuit,
+  CalendarDays
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -56,6 +57,7 @@ export default function MobileNavigation() {
   ];
 
   const secondaryItems = [
+    { to: '/study-planner', icon: CalendarDays, label: 'Study Planner' },
     { to: '/learn-hub', icon: BrainCircuit, label: 'LearnLab Hub' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];

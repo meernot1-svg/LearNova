@@ -242,6 +242,8 @@ export const aiService = {
     audioBase64: string;
     mimeType: string;
     voiceName: string;
+    fallbackMode?: 'browser-tts';
+    notice?: string;
   }> {
     return await postJson('/api/ai/tts', params);
   },
@@ -255,5 +257,42 @@ export const aiService = {
   }): Promise<string> {
     const data = await postJson<{ text: string }>('/api/ai/lab-assistant', params);
     return data.text || '';
+  },
+
+  async generateStudyPlan(params: {
+    exams: Array<{
+      subject: string;
+      title: string;
+      examDate: string;
+      daysUntil: number;
+      notes?: string;
+    }>;
+    weakSubjects: Array<{
+      subject: string;
+      label: string;
+      masteryScore: number;
+      quizAverage: number;
+      labsCompleted: number;
+      weakTopics: string[];
+    }>;
+    strongSubjects: Array<{
+      subject: string;
+      label: string;
+      masteryScore: number;
+    }>;
+    dailyStudyMinutes: number;
+    language?: string;
+  }): Promise<{
+    summary: string;
+    checklist: Array<{
+      title: string;
+      subject: string;
+      durationMinutes: number;
+      priority: 'high' | 'medium' | 'low';
+      focusReason: string;
+      actionRoute: string;
+    }>;
+  }> {
+    return await postJson('/api/ai/study-planner', params);
   },
 };

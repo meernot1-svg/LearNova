@@ -127,6 +127,44 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "experimentTitle", "subject", "outcome", "formula", "measurements", "notes", "createdAt", "updatedAt"]
+    },
+    "ExamSchedule": {
+      "title": "ExamSchedule",
+      "description": "Upcoming exam dates and syllabus focus notes scheduled by a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "enum": ["computer", "physics", "biology", "chemistry", "math", "electrical", "general"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "examDate": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "title", "examDate", "notes", "completed", "createdAt", "updatedAt"]
+    },
+    "StudyChecklistItem": {
+      "title": "StudyChecklistItem",
+      "description": "Daily AI-suggested or student-added study checklist tasks linked to weak subjects and exams.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "enum": ["computer", "physics", "biology", "chemistry", "math", "electrical", "general"] },
+        "durationMinutes": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "focusReason": { "type": "string", "maxLength": 300 },
+        "actionRoute": { "type": "string", "maxLength": 120 },
+        "completed": { "type": "boolean" },
+        "isAiSuggested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "planDate", "title", "subject", "durationMinutes", "priority", "focusReason", "actionRoute", "completed", "isAiSuggested", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -161,6 +199,14 @@
     "/labResults/{resultId}": {
       "schema": "LabResult",
       "description": "User-owned virtual lab experiment results."
+    },
+    "/examSchedules/{examId}": {
+      "schema": "ExamSchedule",
+      "description": "User-owned upcoming exam schedule entries."
+    },
+    "/studyChecklistItems/{taskId}": {
+      "schema": "StudyChecklistItem",
+      "description": "User-owned daily study checklist tasks."
     }
   }
 }

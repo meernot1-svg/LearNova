@@ -287,5 +287,84 @@ service cloud.firestore {
       allow delete: if isEmailVerified() && isValidId(resultId) &&
                       (existing().userId == request.auth.uid || isAdmin());
     }
+
+    // 8. Exam Schedules
+    match /examSchedules/{examId} {
+      function isValidExamSchedule(data) {
+        return data.keys().hasAll(['id', 'userId', 'subject', 'title', 'examDate', 'notes', 'completed', 'createdAt', 'updatedAt']) &&
+               data.keys().hasOnly(['id', 'userId', 'subject', 'title', 'examDate', 'notes', 'completed', 'createdAt', 'updatedAt']) &&
+               data.id is string && data.id == examId && isValidId(data.id) &&
+               data.userId is string && isValidId(data.userId) &&
+               data.subject in ['computer', 'physics', 'biology', 'chemistry', 'math', 'electrical', 'general'] &&
+               data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+               data.examDate is timestamp &&
+               data.notes is string && data.notes.size() <= 500 &&
+               data.completed is bool &&
+               data.createdAt is timestamp &&
+               data.updatedAt is timestamp;
+      }
+
+      allow get: if isSignedIn() && isValidId(examId) &&
+                   (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isEmailVerified() && isValidId(examId) && isValidExamSchedule(incoming()) &&
+                      incoming().userId == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(examId) && isValidExamSchedule(incoming()) &&
+                      (existing().userId == request.auth.uid || isAdmin()) &&
+                      incoming().id == existing().id &&
+                      incoming().userId == existing().userId &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().updatedAt == request.time &&
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                        incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'title', 'examDate', 'notes', 'completed', 'updatedAt'])
+                      );
+      allow delete: if isEmailVerified() && isValidId(examId) &&
+                      (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 9. Study Checklist Items
+    match /studyChecklistItems/{taskId} {
+      function isValidStudyChecklistItem(data) {
+        return data.keys().hasAll(['id', 'userId', 'planDate', 'title', 'subject', 'durationMinutes', 'priority', 'focusReason', 'actionRoute', 'completed', 'isAiSuggested', 'createdAt', 'updatedAt']) &&
+               data.keys().hasOnly(['id', 'userId', 'planDate', 'title', 'subject', 'durationMinutes', 'priority', 'focusReason', 'actionRoute', 'completed', 'isAiSuggested', 'createdAt', 'updatedAt']) &&
+               data.id is string && data.id == taskId && isValidId(data.id) &&
+               data.userId is string && isValidId(data.userId) &&
+               data.planDate is string && data.planDate.size() == 10 && data.planDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+               data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+               data.subject in ['computer', 'physics', 'biology', 'chemistry', 'math', 'electrical', 'general'] &&
+               data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+               data.priority in ['high', 'medium', 'low'] &&
+               data.focusReason is string && data.focusReason.size() <= 300 &&
+               data.actionRoute is string && data.actionRoute.size() <= 120 &&
+               data.completed is bool &&
+               data.isAiSuggested is bool &&
+               data.createdAt is timestamp &&
+               data.updatedAt is timestamp;
+      }
+
+      allow get: if isSignedIn() && isValidId(taskId) &&
+                   (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isEmailVerified() && isValidId(taskId) && isValidStudyChecklistItem(incoming()) &&
+                      incoming().userId == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(taskId) && isValidStudyChecklistItem(incoming()) &&
+                      (existing().userId == request.auth.uid || isAdmin()) &&
+                      incoming().id == existing().id &&
+                      incoming().userId == existing().userId &&
+                      incoming().isAiSuggested == existing().isAiSuggested &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().updatedAt == request.time &&
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                        incoming().diff(existing()).affectedKeys().hasOnly(['planDate', 'title', 'subject', 'durationMinutes', 'priority', 'focusReason', 'actionRoute', 'completed', 'updatedAt'])
+                      );
+      allow delete: if isEmailVerified() && isValidId(taskId) &&
+                      (existing().userId == request.auth.uid || isAdmin());
+    }
   }
 }

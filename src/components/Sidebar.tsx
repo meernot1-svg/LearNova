@@ -13,7 +13,8 @@ import {
   GraduationCap,
   Calculator,
   Cpu,
-  BrainCircuit
+  BrainCircuit,
+  CalendarDays
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { clsx, type ClassValue } from 'clsx';
@@ -28,6 +29,7 @@ export default function Sidebar() {
 
   const navItems = [
     { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/study-planner', icon: CalendarDays, label: 'Study Planner' },
     { to: '/learn-hub', icon: BrainCircuit, label: 'LearnLab Hub' },
     { to: '/ai-chat', icon: MessageSquare, label: 'AI Chatbot' },
     { to: '/mcqs', icon: FileQuestion, label: 'MCQs Provider' },

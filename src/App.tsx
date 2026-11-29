@@ -22,6 +22,7 @@ import SindhiVoiceExplainer from './components/SindhiVoiceExplainer';
 import MobileNavigation from './components/MobileNavigation';
 import AdminPanel from './components/AdminPanel';
 import LearnLabHub from './components/LearnLabHub';
+import StudyPlanner from './components/StudyPlanner';
 
 // SEO and Public Pages
 import FreeQuizMaker from './components/seo-pages/FreeQuizMaker';
@@ -122,6 +123,12 @@ function AppRoutes() {
         <Route path="/sindhi-voice-explainer" element={
           <ProtectedRoute>
             <AppLayout><PageWrapper><SindhiVoiceExplainer /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/study-planner" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><StudyPlanner /></PageWrapper></AppLayout>
           </ProtectedRoute>
         } />
 

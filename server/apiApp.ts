@@ -3,12 +3,12 @@ import express from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
-const DEFAULT_OPENROUTER_MODEL = 'google/gemini-4-hydrogen';
+const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash';
 const FALLBACK_OPENROUTER_MODELS = [
+  'google/gemini-2.5-flash-lite',
   'google/gemini-3.8-flash',
-  'google/gemini-3.5-flash-lite',
+  'google/gemini-4-hydrogen',
   'google/gemma-4-26b-a4b-it:free',
-  'google/gemma-4-31b-it:free',
   'openrouter/free',
 ];
 
@@ -189,7 +189,7 @@ async function callOpenRouter(
   }
   const configuredModel = getConfiguredOpenRouterModel();
   const baseModels = preferFast
-    ? ['google/gemini-3.8-flash', 'google/gemini-3.5-flash-lite', DEFAULT_OPENROUTER_MODEL, ...FALLBACK_OPENROUTER_MODELS]
+    ? ['google/gemini-2.5-flash-lite', 'google/gemini-2.5-flash', ...FALLBACK_OPENROUTER_MODELS]
     : [DEFAULT_OPENROUTER_MODEL, ...FALLBACK_OPENROUTER_MODELS];
   const candidates = Array.from(
     new Set([...(configuredModel ? [configuredModel] : []), ...baseModels])
@@ -214,9 +214,13 @@ async function callOpenRouter(
     const body: Record<string, unknown> = {
       model,
       messages,
+      max_tokens: expectJson ? 2500 : 3000,
     };
     if (expectJson) {
       body.temperature = 0.3;
+    }
+    if (/gemini-(?:3\.8|4)|gemma-4/i.test(model)) {
+      body.reasoning = { effort: 'low' };
     }
 
     let response: Response;
@@ -230,7 +234,7 @@ async function callOpenRouter(
           'X-Title': 'Learnify',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(hasMore ? 12000 : 20000),
       });
     } catch (networkErr) {
       lastError = classifyNetworkError(networkErr, 'OpenRouter');
@@ -321,7 +325,9 @@ async function callOpenRouter(
         'AI_RATE_LIMITED',
         true
       );
-      if (hasMore) continue;
+      const isFreeQuotaExhausted = /free-models-per-day/i.test(rawText);
+      const remainingAreAllFree = candidates.slice(i + 1).every((c) => c.endsWith(':free') || c === 'openrouter/free');
+      if (hasMore && !(isFreeQuotaExhausted && remainingAreAllFree)) continue;
       throw lastError;
     }
     if (response.status === 402) {
@@ -1197,7 +1203,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           contents: userPrompt,
           config: {
             systemInstruction: systemPrompt,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1226,7 +1232,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             { role: 'user', content: userPrompt },
           ],
           true,
-          false
+          true
         );
         return parseExplanationJson(text);
       };
@@ -1353,6 +1359,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       }
 
       // 2. Fallback to OpenRouter audio output model (openai/gpt-audio-mini)
+      let needsBrowserTtsFallback = false;
       if (openRouterKey) {
         const openAiVoiceMap: Record<string, string> = {
           Kore: 'nova',
@@ -1397,7 +1404,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   },
                 ],
               }),
-              signal: AbortSignal.timeout(45000),
+              signal: AbortSignal.timeout(22000),
             });
             const rawAudioText = await orRes.text().catch(() => '');
             const payload = parseJsonSafe(rawAudioText);
@@ -1412,17 +1419,271 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const errMsg = redactSensitiveTokens(
               String(payload?.error?.message || `OpenRouter audio status ${orRes.status}`)
             );
+            if (orRes.status === 401 || orRes.status === 403) {
+              throw new OpenRouterProxyError(
+                'OpenRouter API key is invalid or unauthorized. Please verify OPENROUTER_API_KEY.',
+                401,
+                'AI_AUTH_INVALID',
+                false
+              );
+            }
+            needsBrowserTtsFallback = true;
             errors.push(errMsg);
+            if (orRes.status === 402 || /balance|credits|paid account/i.test(errMsg)) {
+              break;
+            }
           } catch (e) {
+            if (e instanceof OpenRouterProxyError && (e.status === 401 || e.status === 403)) throw e;
+            needsBrowserTtsFallback = true;
             const netErr = classifyNetworkError(e, 'OpenRouter Audio');
             errors.push(netErr.message);
           }
         }
       }
 
+      if (needsBrowserTtsFallback || !geminiKey) {
+        return res.json({
+          audioBase64: '',
+          mimeType: '',
+          voiceName,
+          fallbackMode: 'browser-tts',
+          notice:
+            'Playing with built-in browser voice (add GEMINI_API_KEY or $0.50+ OpenRouter balance for cloud studio voice).',
+        });
+      }
+
       throw new Error(errors[errors.length - 1] || 'Voice synthesis failed across configured providers.');
     } catch (err) {
       return sendAiError(res, err, '/api/ai/tts');
+    }
+  });
+
+  // AI Study Planner: Daily study checklist tailored to upcoming exams and weak subjects
+  app.post('/api/ai/study-planner', async (req, res) => {
+    try {
+      const rawExams = Array.isArray(req.body?.exams) ? req.body.exams.slice(0, 15) : [];
+      const rawWeakSubjects = Array.isArray(req.body?.weakSubjects) ? req.body.weakSubjects.slice(0, 8) : [];
+      const rawStrongSubjects = Array.isArray(req.body?.strongSubjects) ? req.body.strongSubjects.slice(0, 8) : [];
+      const rawMinutes = Number(req.body?.dailyStudyMinutes);
+      const dailyStudyMinutes = Number.isFinite(rawMinutes)
+        ? Math.min(360, Math.max(20, Math.round(rawMinutes)))
+        : 90;
+      const langInstruction = resolveLanguageInstruction(req.body?.language);
+
+      const allowedSubjects = new Set([
+        'computer',
+        'physics',
+        'biology',
+        'chemistry',
+        'math',
+        'electrical',
+        'general',
+      ]);
+
+      const normalizeSubject = (raw: unknown): string => {
+        const s = String(raw ?? '').trim().toLowerCase();
+        if (allowedSubjects.has(s)) return s;
+        if (s.includes('phys')) return 'physics';
+        if (s.includes('chem')) return 'chemistry';
+        if (s.includes('bio') || s.includes('anat')) return 'biology';
+        if (s.includes('comp') || s.includes('cs') || s.includes('code')) return 'computer';
+        if (s.includes('math') || s.includes('calc')) return 'math';
+        if (s.includes('elec') || s.includes('circ')) return 'electrical';
+        return 'general';
+      };
+
+      const defaultRouteForSubject = (subj: string): string => {
+        if (subj === 'general') return '/mcqs';
+        return `/subject/${subj}?tab=tool`;
+      };
+
+      const examsSummary = rawExams
+        .map((e: any) => {
+          const title = String(e?.title || 'Upcoming Exam').slice(0, 100);
+          const subj = normalizeSubject(e?.subject);
+          const days = Number.isFinite(Number(e?.daysUntil)) ? `${Number(e.daysUntil)} days away` : String(e?.examDate || 'upcoming');
+          const notes = String(e?.notes || '').trim().slice(0, 200);
+          return `- ${title} (${subj}, ${days})${notes ? `: ${notes}` : ''}`;
+        })
+        .join('\n');
+
+      const weakSummary = rawWeakSubjects
+        .map((w: any) => {
+          const label = String(w?.label || w?.subject || 'General').slice(0, 60);
+          const mastery = Number.isFinite(Number(w?.masteryScore)) ? `${Number(w.masteryScore)}% mastery` : 'needs practice';
+          const quizAvg = Number.isFinite(Number(w?.quizAverage)) ? `, ${Number(w.quizAverage)}% quiz avg` : '';
+          const topics = Array.isArray(w?.weakTopics) && w.weakTopics.length > 0
+            ? `, weak topics: ${w.weakTopics.slice(0, 3).join(', ')}`
+            : '';
+          return `- ${label} (${mastery}${quizAvg}${topics})`;
+        })
+        .join('\n');
+
+      const strongSummary = rawStrongSubjects
+        .map((s: any) => `${String(s?.label || s?.subject || '').slice(0, 40)} (${Number(s?.masteryScore || 0)}%)`)
+        .filter(Boolean)
+        .join(', ');
+
+      const systemPrompt = `You are Learnify's AI Academic Study Planner. Create a realistic, high-impact daily study checklist totaling roughly ${dailyStudyMinutes} minutes based on the student's upcoming exam dates and weak subjects.
+${langInstruction ? `${langInstruction}\n` : ''}Return ONLY valid JSON matching this exact structure (no markdown fences):
+{
+  "summary": "1-2 concise sentences summarizing today's focus strategy referencing the nearest exam and weakest subjects.",
+  "checklist": [
+    {
+      "title": "Specific actionable study task (max 120 chars)",
+      "subject": "physics | chemistry | biology | computer | math | electrical | general",
+      "durationMinutes": 25,
+      "priority": "high | medium | low",
+      "focusReason": "Short reason tying task to exam proximity or weak mastery (max 220 chars)",
+      "actionRoute": "/subject/physics?tab=tool | /mcqs | /explainer | /sindhi-voice-explainer | /ai-chat"
+    }
+  ]
+}
+Produce 4 to 6 checklist items. Prioritize urgent exams and weak subjects first, mixing active recall (MCQs), conceptual review (Explainer/Sindhi Voice), and virtual lab practice.`;
+
+      const userPrompt = `Daily Study Budget: ${dailyStudyMinutes} minutes
+
+Upcoming Exams:
+${examsSummary || '- No specific exams scheduled yet; focus on closing weak subject gaps and building core readiness.'}
+
+Weak Subjects Needing Focus:
+${weakSummary || '- General STEM review across Physics, Chemistry, Biology, Math, Computer Science, and Electrical Engineering.'}
+
+Stronger Subjects (light maintenance only):
+${strongSummary || 'None recorded yet'}`;
+
+      const parsePlanJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          const start = cleaned.indexOf('{');
+          const end = cleaned.lastIndexOf('}');
+          if (start !== -1 && end > start) {
+            try {
+              parsed = JSON.parse(cleaned.slice(start, end + 1));
+            } catch {}
+          }
+        }
+
+        const rawItems = Array.isArray(parsed?.checklist) ? parsed.checklist : [];
+        const validRoutes = new Set([
+          '/mcqs',
+          '/explainer',
+          '/sindhi-voice-explainer',
+          '/ai-chat',
+          '/learn-hub',
+          '/subject/physics?tab=tool',
+          '/subject/chemistry?tab=tool',
+          '/subject/biology?tab=tool',
+          '/subject/computer?tab=tool',
+          '/subject/math?tab=tool',
+          '/subject/electrical?tab=tool',
+        ]);
+
+        const checklist = rawItems
+          .slice(0, 8)
+          .map((item: any) => {
+            const title = String(item?.title || '').trim().slice(0, 160);
+            if (!title) return null;
+            const subj = normalizeSubject(item?.subject);
+            const durNum = Number(item?.durationMinutes);
+            const durationMinutes = Number.isFinite(durNum)
+              ? Math.min(240, Math.max(5, Math.round(durNum)))
+              : 25;
+            const rawPriority = String(item?.priority || 'medium').toLowerCase();
+            const priority = rawPriority === 'high' || rawPriority === 'low' ? rawPriority : 'medium';
+            const focusReason = String(item?.focusReason || '').trim().slice(0, 300) || 'Targeted practice for weak area';
+            const rawRoute = String(item?.actionRoute || '').trim();
+            const actionRoute = validRoutes.has(rawRoute) ? rawRoute : defaultRouteForSubject(subj);
+            return {
+              title,
+              subject: subj,
+              durationMinutes,
+              priority,
+              focusReason,
+              actionRoute,
+            };
+          })
+          .filter(Boolean);
+
+        if (checklist.length === 0) {
+          throw new OpenRouterProxyError(
+            'AI returned an incomplete study checklist. Please retry.',
+            502,
+            'AI_EMPTY_RESPONSE',
+            true
+          );
+        }
+
+        return {
+          summary:
+            typeof parsed?.summary === 'string' && parsed.summary.trim()
+              ? parsed.summary.trim().slice(0, 500)
+              : 'Prioritize upcoming exam topics and your lowest-mastery subjects first.',
+          checklist,
+        };
+      };
+
+      const result = await executeWithAiFallback(
+        async () => {
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            true,
+            true
+          );
+          return parsePlanJson(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: userPrompt,
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  summary: { type: Type.STRING },
+                  checklist: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        subject: { type: Type.STRING },
+                        durationMinutes: { type: Type.INTEGER },
+                        priority: { type: Type.STRING },
+                        focusReason: { type: Type.STRING },
+                        actionRoute: { type: Type.STRING },
+                      },
+                      required: ['title', 'subject', 'durationMinutes', 'priority', 'focusReason', 'actionRoute'],
+                    },
+                  },
+                },
+                required: ['summary', 'checklist'],
+              },
+            },
+          });
+          return parsePlanJson(response.text || '{}');
+        }
+      );
+
+      return res.json(result);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/study-planner');
     }
   });
 

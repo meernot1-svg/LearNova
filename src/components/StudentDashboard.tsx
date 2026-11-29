@@ -9,6 +9,7 @@ import {
   Binary,
   BookOpen,
   Calculator,
+  CalendarDays,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -827,6 +828,15 @@ export default function StudentDashboard() {
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
+            onClick={() => navigate('/study-planner')}
+            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <CalendarDays size={16} className="text-primary" />
+            <span>Study Planner</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowReminders(true)}
             className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
@@ -958,7 +968,13 @@ export default function StudentDashboard() {
         </div>
 
         {/* Study Tools Shortcut Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <StudyToolButton
+            icon={<CalendarDays size={16} />}
+            title="Study Planner"
+            subtitle="Exam dates & AI daily checklists"
+            onClick={() => navigate('/study-planner')}
+          />
           <StudyToolButton
             icon={<MessageSquare size={16} />}
             title="AI Chatbot"

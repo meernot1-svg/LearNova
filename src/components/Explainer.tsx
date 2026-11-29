@@ -173,7 +173,7 @@ export default function Explainer() {
       );
     }
 
-    const speakChunkAt = (index: number) => {
+    const speakChunkAt = (index: number, useDefaultVoiceFallback = false) => {
       if (speechSessionRef.current !== sessionId) return;
       if (index >= chunks.length) {
         setSpeechState('idle');
@@ -181,19 +181,26 @@ export default function Explainer() {
       }
 
       const utterance = new SpeechSynthesisUtterance(chunks[index]);
-      utterance.lang = matchedVoice?.lang || meta.bcp47;
-      if (matchedVoice) utterance.voice = matchedVoice;
+      if (!useDefaultVoiceFallback) {
+        utterance.lang = matchedVoice?.lang || meta.bcp47;
+        if (matchedVoice) utterance.voice = matchedVoice;
+      }
       utterance.rate = speechRate;
 
       utterance.onend = () => {
         if (speechSessionRef.current === sessionId) {
-          speakChunkAt(index + 1);
+          speakChunkAt(index + 1, useDefaultVoiceFallback);
         }
       };
       utterance.onerror = () => {
-        if (speechSessionRef.current === sessionId) {
-          setSpeechState('idle');
+        if (speechSessionRef.current !== sessionId) return;
+        if (!useDefaultVoiceFallback) {
+          setSpeechNotice('Switched to browser default voice engine because the selected language pack is unavailable.');
+          speakChunkAt(index, true);
+          return;
         }
+        setSpeechState('idle');
+        setSpeechNotice('Read Aloud is unavailable on this browser speech engine.');
       };
 
       window.speechSynthesis.speak(utterance);

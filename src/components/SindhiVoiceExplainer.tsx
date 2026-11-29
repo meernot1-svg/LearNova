@@ -236,6 +236,9 @@ export default function SindhiVoiceExplainer() {
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [audioErrorMsg, setAudioErrorMsg] = useState<string | null>(null);
+  const [browserSpeechNotice, setBrowserSpeechNotice] = useState<string | null>(null);
+  const [isBrowserSpeaking, setIsBrowserSpeaking] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
 
   const [currentResult, setCurrentResult] = useState<ExplainerResult | null>(null);
   const [history, setHistory] = useState<ExplainerResult[]>([]);
@@ -255,19 +258,32 @@ export default function SindhiVoiceExplainer() {
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const speechCombinedRef = useRef<string>('');
   const speechShouldSubmitRef = useRef<boolean>(false);
+  const browserSpeechSessionRef = useRef<number>(0);
 
   const isCapturingVoice = isRecording || isListeningSpeech;
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const syncVoices = () => setAvailableVoices(window.speechSynthesis.getVoices());
+      syncVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', syncVoices);
+      return () => {
+        window.speechSynthesis.removeEventListener('voiceschanged', syncVoices);
+        cleanupRecorder();
+        cleanupSpeechRecognition(true);
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current = null;
+        }
+        window.speechSynthesis.cancel();
+      };
+    }
     return () => {
       cleanupRecorder();
       cleanupSpeechRecognition(true);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
       }
     };
   }, []);
@@ -346,15 +362,102 @@ export default function SindhiVoiceExplainer() {
     }
   };
 
+  const stopBrowserSpeech = () => {
+    browserSpeechSessionRef.current += 1;
+    setIsBrowserSpeaking(false);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  const playBrowserSpeech = (scriptText: string) => {
+    if (!scriptText.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    stopBrowserSpeech();
+
+    const sentences = scriptText
+      .replace(/[#*`>$_]+/g, ' ')
+      .split(/(?<=[.!?؟۔\n])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const chunks: string[] = [];
+    let current = '';
+    for (const s of sentences) {
+      if ((current + ' ' + s).trim().length <= 210) {
+        current = (current + ' ' + s).trim();
+      } else {
+        if (current) chunks.push(current);
+        current = s.slice(0, 210);
+      }
+    }
+    if (current) chunks.push(current);
+    if (chunks.length === 0) return;
+
+    const voices = availableVoices.length > 0 ? availableVoices : window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => v.lang.toLowerCase().startsWith('sd')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('ur')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+
+    const sessionId = browserSpeechSessionRef.current + 1;
+    browserSpeechSessionRef.current = sessionId;
+    setIsBrowserSpeaking(true);
+
+    const speakNext = (idx: number, useDefaultLangFallback = false) => {
+      if (browserSpeechSessionRef.current !== sessionId) return;
+      if (idx >= chunks.length) {
+        setIsBrowserSpeaking(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+      if (!useDefaultLangFallback && preferred) {
+        utterance.voice = preferred;
+        utterance.lang = preferred.lang;
+      } else if (!useDefaultLangFallback) {
+        utterance.lang = 'ur-PK';
+      }
+      utterance.rate = playbackRate;
+      utterance.onend = () => {
+        if (browserSpeechSessionRef.current === sessionId) {
+          speakNext(idx + 1, useDefaultLangFallback);
+        }
+      };
+      utterance.onerror = () => {
+        if (browserSpeechSessionRef.current !== sessionId) return;
+        if (!useDefaultLangFallback) {
+          speakNext(idx, true);
+          return;
+        }
+        setIsBrowserSpeaking(false);
+        setAudioErrorMsg('Browser speech playback is unavailable on this device voice engine.');
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    speakNext(0);
+  };
+
   const synthesizeSpeechForResult = async (result: ExplainerResult, chosenVoice: VoiceChoice) => {
     if (!result.spokenScript.trim()) return;
     setLoadingAudio(true);
     setAudioErrorMsg(null);
+    setBrowserSpeechNotice(null);
+    stopBrowserSpeech();
     try {
       const tts = await aiService.synthesizeVoice({
         text: result.spokenScript,
         voiceName: chosenVoice,
       });
+
+      if (tts.fallbackMode === 'browser-tts' || !tts.audioBase64) {
+        setBrowserSpeechNotice(
+          tts.notice || 'Using built-in browser voice playback for this lecture.'
+        );
+        if (autoPlayVoice) {
+          playBrowserSpeech(result.spokenScript);
+        }
+        return;
+      }
+
       const updated: ExplainerResult = {
         ...result,
         audioBase64: tts.audioBase64,
@@ -365,7 +468,14 @@ export default function SindhiVoiceExplainer() {
       setHistory((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       attachAndPlayAudio(tts.audioBase64, tts.mimeType || 'audio/wav', autoPlayVoice);
     } catch (err: any) {
-      setAudioErrorMsg(err?.message || 'Voice synthesis failed for this response.');
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && err?.code !== 'AI_AUTH_INVALID') {
+        setBrowserSpeechNotice('Using built-in browser voice playback while cloud studio audio is unavailable.');
+        if (autoPlayVoice) {
+          playBrowserSpeech(result.spokenScript);
+        }
+      } else {
+        setAudioErrorMsg(err?.message || 'Voice synthesis failed for this response.');
+      }
     } finally {
       setLoadingAudio(false);
     }
@@ -692,17 +802,11 @@ export default function SindhiVoiceExplainer() {
 
   const handleBrowserSpeechFallback = () => {
     if (!currentResult || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(currentResult.spokenScript);
-    const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase().startsWith('sd')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ur')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-    if (preferred) utterance.voice = preferred;
-    utterance.lang = preferred?.lang || 'sd-PK';
-    utterance.rate = playbackRate;
-    window.speechSynthesis.speak(utterance);
+    if (isBrowserSpeaking) {
+      stopBrowserSpeech();
+    } else {
+      playBrowserSpeech(currentResult.spokenScript);
+    }
   };
 
   const handleDownloadAudio = () => {
@@ -1123,6 +1227,35 @@ export default function SindhiVoiceExplainer() {
                       </button>
                     </div>
                   </div>
+                ) : browserSpeechNotice ? (
+                  <div className="p-4 rounded-2xl bg-primary/5 border border-primary/25 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={handleBrowserSpeechFallback}
+                          disabled={!('speechSynthesis' in window)}
+                          className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:opacity-95 transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                          title={isBrowserSpeaking ? 'Stop Voice' : 'Listen with Browser Voice'}
+                        >
+                          {isBrowserSpeaking ? <Square size={16} fill="currentColor" /> : <Play size={18} className="ml-0.5" />}
+                        </button>
+                        <div>
+                          <p className="text-sm font-bold text-foreground">
+                            {isBrowserSpeaking ? 'Speaking Sindhi Lesson...' : 'Built-in Voice Ready'}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">{browserSpeechNotice}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void synthesizeSpeechForResult(currentResult, voiceName)}
+                        className="text-xs font-bold text-primary hover:underline shrink-0 cursor-pointer"
+                      >
+                        Retry Studio Voice
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
                     <div className="flex items-start gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
@@ -1143,7 +1276,7 @@ export default function SindhiVoiceExplainer() {
                           onClick={handleBrowserSpeechFallback}
                           className="px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-bold cursor-pointer"
                         >
-                          Use Browser Read-Aloud
+                          {isBrowserSpeaking ? 'Stop Browser Voice' : 'Use Browser Read-Aloud'}
                         </button>
                       )}
                     </div>

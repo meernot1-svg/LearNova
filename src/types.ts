@@ -135,3 +135,72 @@ export interface UpdateLabResultInput {
   notes?: string;
 }
 
+export type PlannerSubject = LabSubject | 'general';
+export type StudyPriority = 'high' | 'medium' | 'low';
+
+export interface ExamSchedule {
+  id: string;
+  userId: string;
+  subject: PlannerSubject;
+  title: string;
+  examDate: any;
+  notes: string;
+  completed: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CreateExamScheduleInput {
+  subject: PlannerSubject;
+  title: string;
+  examDate: Date;
+  notes?: string;
+}
+
+export interface UpdateExamScheduleInput {
+  subject?: PlannerSubject;
+  title?: string;
+  examDate?: Date;
+  notes?: string;
+  completed?: boolean;
+}
+
+export interface StudyChecklistItem {
+  id: string;
+  userId: string;
+  planDate: string; // YYYY-MM-DD
+  title: string;
+  subject: PlannerSubject;
+  durationMinutes: number;
+  priority: StudyPriority;
+  focusReason: string;
+  actionRoute: string;
+  completed: boolean;
+  isAiSuggested: boolean;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CreateStudyChecklistInput {
+  planDate: string;
+  title: string;
+  subject: PlannerSubject;
+  durationMinutes?: number;
+  priority?: StudyPriority;
+  focusReason?: string;
+  actionRoute?: string;
+  isAiSuggested?: boolean;
+}
+
+export interface UpdateStudyChecklistInput {
+  planDate?: string;
+  title?: string;
+  subject?: PlannerSubject;
+  durationMinutes?: number;
+  priority?: StudyPriority;
+  focusReason?: string;
+  actionRoute?: string;
+  completed?: boolean;
+}
+
+

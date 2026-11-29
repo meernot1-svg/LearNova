@@ -24,12 +24,21 @@ import type {
   LabSubject,
   CreateLabResultInput,
   UpdateLabResultInput,
+  PlannerSubject,
+  StudyPriority,
+  ExamSchedule,
+  CreateExamScheduleInput,
+  UpdateExamScheduleInput,
+  StudyChecklistItem,
+  CreateStudyChecklistInput,
+  UpdateStudyChecklistInput,
 } from '../types';
 
 const READ_TIMEOUT = 20000;
 const WRITE_TIMEOUT = 20000;
 const isBrowser = typeof window !== 'undefined';
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+const PLAN_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_LAB_SUBJECTS: readonly LabSubject[] = [
   'chemistry',
   'physics',
@@ -38,6 +47,16 @@ const VALID_LAB_SUBJECTS: readonly LabSubject[] = [
   'math',
   'electrical',
 ];
+const VALID_PLANNER_SUBJECTS: readonly PlannerSubject[] = [
+  'chemistry',
+  'physics',
+  'biology',
+  'computer',
+  'math',
+  'electrical',
+  'general',
+];
+const VALID_PRIORITIES: readonly StudyPriority[] = ['high', 'medium', 'low'];
 
 export function initializeLearningFirestore(): {
   app: FirebaseApp;
@@ -447,6 +466,266 @@ export const learningDataService = {
 
     try {
       await withTimeout(deleteDoc(doc(learningDb, 'labResults', validId)), WRITE_TIMEOUT);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // =========================================================================
+  // EXAM SCHEDULES CRUD (/examSchedules/{examId})
+  // =========================================================================
+
+  async getExamSchedules(userId?: string): Promise<ExamSchedule[]> {
+    const targetUid = userId ? assertValidId(userId, 'user') : requireSignedInUid();
+    const path = 'examSchedules';
+    const cacheKey = `local_exam_schedules_${targetUid}`;
+
+    try {
+      const q = query(collection(learningDb, 'examSchedules'), where('userId', '==', targetUid));
+      const snap = await withTimeout(getDocs(q), READ_TIMEOUT);
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() } as ExamSchedule))
+        .sort((a, b) => getTimestampSeconds(a.examDate) - getTimestampSeconds(b.examDate));
+      setLocalCache(cacheKey, items);
+      return items;
+    } catch (error) {
+      if (isOfflineOrTimeoutError(error)) {
+        return getLocalCache<ExamSchedule>(cacheKey);
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  },
+
+  async createExamSchedule(input: CreateExamScheduleInput): Promise<ExamSchedule> {
+    const uid = requireSignedInUid();
+    const examId = generateRecordId('exam');
+    const path = `examSchedules/${examId}`;
+    const subject: PlannerSubject = VALID_PLANNER_SUBJECTS.includes(input.subject)
+      ? input.subject
+      : 'general';
+    const title = String(input.title ?? '').trim().slice(0, 120);
+    if (!title) {
+      throw new Error('Exam title is required.');
+    }
+    const examDate = input.examDate instanceof Date ? input.examDate : new Date(input.examDate);
+    if (Number.isNaN(examDate.getTime())) {
+      throw new Error('Valid exam date is required.');
+    }
+
+    const payload = {
+      id: examId,
+      userId: uid,
+      subject,
+      title,
+      examDate,
+      notes: String(input.notes ?? '').trim().slice(0, 500),
+      completed: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await withTimeout(setDoc(doc(learningDb, 'examSchedules', examId), payload), WRITE_TIMEOUT);
+      const nowSec = Math.floor(Date.now() / 1000);
+      return {
+        ...payload,
+        examDate: { seconds: Math.floor(examDate.getTime() / 1000), nanoseconds: 0 },
+        createdAt: { seconds: nowSec, nanoseconds: 0 },
+        updatedAt: { seconds: nowSec, nanoseconds: 0 },
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async updateExamSchedule(examId: string, updates: UpdateExamScheduleInput): Promise<void> {
+    requireSignedInUid();
+    const validId = assertValidId(examId, 'exam schedule');
+    const path = `examSchedules/${validId}`;
+    const docRef = doc(learningDb, 'examSchedules', validId);
+
+    const patch: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+
+    if (updates.subject !== undefined) {
+      patch.subject = VALID_PLANNER_SUBJECTS.includes(updates.subject) ? updates.subject : 'general';
+    }
+    if (typeof updates.title === 'string') {
+      const cleanedTitle = updates.title.trim().slice(0, 120);
+      if (!cleanedTitle) throw new Error('Exam title cannot be empty.');
+      patch.title = cleanedTitle;
+    }
+    if (updates.examDate !== undefined) {
+      const dt = updates.examDate instanceof Date ? updates.examDate : new Date(updates.examDate);
+      if (Number.isNaN(dt.getTime())) throw new Error('Invalid exam date.');
+      patch.examDate = dt;
+    }
+    if (typeof updates.notes === 'string') {
+      patch.notes = updates.notes.trim().slice(0, 500);
+    }
+    if (typeof updates.completed === 'boolean') {
+      patch.completed = updates.completed;
+    }
+
+    try {
+      await withTimeout(updateDoc(docRef, patch), WRITE_TIMEOUT);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteExamSchedule(examId: string): Promise<void> {
+    requireSignedInUid();
+    const validId = assertValidId(examId, 'exam schedule');
+    const path = `examSchedules/${validId}`;
+
+    try {
+      await withTimeout(deleteDoc(doc(learningDb, 'examSchedules', validId)), WRITE_TIMEOUT);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // =========================================================================
+  // STUDY CHECKLIST ITEMS CRUD (/studyChecklistItems/{taskId})
+  // =========================================================================
+
+  async getStudyChecklistItems(userId?: string): Promise<StudyChecklistItem[]> {
+    const targetUid = userId ? assertValidId(userId, 'user') : requireSignedInUid();
+    const path = 'studyChecklistItems';
+    const cacheKey = `local_study_checklist_${targetUid}`;
+
+    try {
+      const q = query(collection(learningDb, 'studyChecklistItems'), where('userId', '==', targetUid));
+      const snap = await withTimeout(getDocs(q), READ_TIMEOUT);
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() } as StudyChecklistItem))
+        .sort((a, b) => getTimestampSeconds(a.createdAt) - getTimestampSeconds(b.createdAt));
+      setLocalCache(cacheKey, items);
+      return items;
+    } catch (error) {
+      if (isOfflineOrTimeoutError(error)) {
+        return getLocalCache<StudyChecklistItem>(cacheKey);
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  },
+
+  async createStudyChecklistItem(input: CreateStudyChecklistInput): Promise<StudyChecklistItem> {
+    const uid = requireSignedInUid();
+    const taskId = generateRecordId('task');
+    const path = `studyChecklistItems/${taskId}`;
+
+    const planDate = String(input.planDate ?? '').trim();
+    if (!PLAN_DATE_REGEX.test(planDate)) {
+      throw new Error('Plan date must follow YYYY-MM-DD format.');
+    }
+    const title = String(input.title ?? '').trim().slice(0, 160);
+    if (!title) {
+      throw new Error('Checklist task title is required.');
+    }
+    const subject: PlannerSubject = VALID_PLANNER_SUBJECTS.includes(input.subject)
+      ? input.subject
+      : 'general';
+    const rawDuration = Number(input.durationMinutes);
+    const durationMinutes = Number.isFinite(rawDuration)
+      ? Math.min(240, Math.max(5, Math.round(rawDuration)))
+      : 25;
+    const priority: StudyPriority =
+      input.priority && VALID_PRIORITIES.includes(input.priority) ? input.priority : 'medium';
+
+    const payload = {
+      id: taskId,
+      userId: uid,
+      planDate,
+      title,
+      subject,
+      durationMinutes,
+      priority,
+      focusReason: String(input.focusReason ?? '').trim().slice(0, 300),
+      actionRoute: String(input.actionRoute ?? '').trim().slice(0, 120) || (subject === 'general' ? '/mcqs' : `/subject/${subject}?tab=tool`),
+      completed: false,
+      isAiSuggested: Boolean(input.isAiSuggested),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await withTimeout(setDoc(doc(learningDb, 'studyChecklistItems', taskId), payload), WRITE_TIMEOUT);
+      const nowSec = Math.floor(Date.now() / 1000);
+      return {
+        ...payload,
+        createdAt: { seconds: nowSec, nanoseconds: 0 },
+        updatedAt: { seconds: nowSec, nanoseconds: 0 },
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async createStudyChecklistBatch(inputs: CreateStudyChecklistInput[]): Promise<StudyChecklistItem[]> {
+    const created: StudyChecklistItem[] = [];
+    for (const item of inputs.slice(0, 10)) {
+      const saved = await this.createStudyChecklistItem(item);
+      created.push(saved);
+    }
+    return created;
+  },
+
+  async updateStudyChecklistItem(taskId: string, updates: UpdateStudyChecklistInput): Promise<void> {
+    requireSignedInUid();
+    const validId = assertValidId(taskId, 'checklist task');
+    const path = `studyChecklistItems/${validId}`;
+    const docRef = doc(learningDb, 'studyChecklistItems', validId);
+
+    const patch: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+
+    if (typeof updates.planDate === 'string') {
+      const cleanedDate = updates.planDate.trim();
+      if (!PLAN_DATE_REGEX.test(cleanedDate)) throw new Error('Invalid plan date format.');
+      patch.planDate = cleanedDate;
+    }
+    if (typeof updates.title === 'string') {
+      const cleanedTitle = updates.title.trim().slice(0, 160);
+      if (!cleanedTitle) throw new Error('Task title cannot be empty.');
+      patch.title = cleanedTitle;
+    }
+    if (updates.subject !== undefined) {
+      patch.subject = VALID_PLANNER_SUBJECTS.includes(updates.subject) ? updates.subject : 'general';
+    }
+    if (typeof updates.durationMinutes === 'number' && Number.isFinite(updates.durationMinutes)) {
+      patch.durationMinutes = Math.min(240, Math.max(5, Math.round(updates.durationMinutes)));
+    }
+    if (updates.priority !== undefined) {
+      patch.priority = VALID_PRIORITIES.includes(updates.priority) ? updates.priority : 'medium';
+    }
+    if (typeof updates.focusReason === 'string') {
+      patch.focusReason = updates.focusReason.trim().slice(0, 300);
+    }
+    if (typeof updates.actionRoute === 'string') {
+      patch.actionRoute = updates.actionRoute.trim().slice(0, 120);
+    }
+    if (typeof updates.completed === 'boolean') {
+      patch.completed = updates.completed;
+    }
+
+    try {
+      await withTimeout(updateDoc(docRef, patch), WRITE_TIMEOUT);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteStudyChecklistItem(taskId: string): Promise<void> {
+    requireSignedInUid();
+    const validId = assertValidId(taskId, 'checklist task');
+    const path = `studyChecklistItems/${validId}`;
+
+    try {
+      await withTimeout(deleteDoc(doc(learningDb, 'studyChecklistItems', validId)), WRITE_TIMEOUT);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
