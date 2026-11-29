@@ -525,7 +525,16 @@ export default function SindhiVoiceExplainer() {
 
       await synthesizeSpeechForResult(entry, voiceName);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Unable to process your Sindhi question right now.');
+      if (payload.audioBase64 && (err?.code === 'AI_INSUFFICIENT_CREDITS' || err?.status === 402)) {
+        if (hasWebSpeechSTT) {
+          setVoiceInputMode('web-speech');
+        }
+        setErrorMsg(
+          'Studio Mic cloud audio transcription needs GEMINI_API_KEY or OpenRouter credits. Switched to Live Speech-to-Text — press Ask by Voice or type your Sindhi question below.'
+        );
+      } else {
+        setErrorMsg(err?.message || 'Unable to process your Sindhi question right now.');
+      }
       setLoadingExplain(false);
     }
   };
@@ -594,10 +603,17 @@ export default function SindhiVoiceExplainer() {
         } else if (event.error === 'no-speech') {
           setErrorMsg('No speech was detected. Speak clearly in Sindhi near your microphone, or type your question.');
         } else if (event.error === 'language-not-supported') {
-          setVoiceInputMode('audio-clip');
-          setErrorMsg(
-            `Browser Speech-to-Text (${speechLang}) is not supported on this device. Switched to Studio Mic so AI can transcribe your Sindhi voice directly.`
-          );
+          if (speechLang !== 'ur-PK') {
+            setSpeechLang('ur-PK');
+            setErrorMsg(
+              `Your browser does not include ${speechLang} speech recognition. Switched to Urdu Fallback (ur-PK) — tap Ask by Voice again or type your Sindhi question.`
+            );
+          } else {
+            setVoiceInputMode('audio-clip');
+            setErrorMsg(
+              'Browser Speech-to-Text is not supported on this device. Switched to Studio Mic or type your Sindhi question directly.'
+            );
+          }
         } else if (event.error === 'network') {
           setErrorMsg('Speech-to-Text network error. Check your connection, switch to Studio Mic, or type your question.');
         } else {

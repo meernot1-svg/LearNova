@@ -3,14 +3,32 @@ import express from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
-const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash';
-const FALLBACK_OPENROUTER_MODELS = [
+const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash-lite';
+const PAID_OPENROUTER_MODELS = [
   'google/gemini-2.5-flash-lite',
+  'google/gemini-2.5-flash',
   'google/gemini-3.8-flash',
   'google/gemini-4-hydrogen',
+];
+const FREE_OPENROUTER_MODELS = [
   'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
   'openrouter/free',
 ];
+const AUDIO_CAPABLE_FREE_MODELS = [
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+];
+const TEXT_ONLY_MODELS = new Set([
+  'nvidia/nemotron-3.5-lightning:free',
+]);
+
+let openRouterPaidCooldownUntil = 0;
+
+function isFreeOpenRouterModel(model: string): boolean {
+  return model.endsWith(':free') || model === 'openrouter/free';
+}
 
 function redactSensitiveTokens(text: string): string {
   return text
@@ -76,18 +94,18 @@ async function executeWithAiFallback<T>(
     throw new Error('AI API key is not configured. Add OPENROUTER_API_KEY or GEMINI_API_KEY in Settings > Secrets.');
   }
 
-  if (hasOpenRouter) {
+  if (hasGemini) {
     try {
-      return await runOpenRouter();
-    } catch (openRouterErr) {
-      if (hasGemini) {
-        return await runGemini();
+      return await runGemini();
+    } catch (geminiErr) {
+      if (hasOpenRouter) {
+        return await runOpenRouter();
       }
-      throw openRouterErr;
+      throw geminiErr;
     }
   }
 
-  return await runGemini();
+  return await runOpenRouter();
 }
 
 type OpenRouterContentPart =
@@ -176,7 +194,8 @@ function parseJsonSafe(rawText: string): any {
 async function callOpenRouter(
   messages: OpenRouterMessage[],
   expectJson = false,
-  preferFast = false
+  preferFast = false,
+  maxTokensOverride?: number
 ): Promise<string> {
   const apiKey = getOpenRouterKey();
   if (!apiKey) {
@@ -187,13 +206,59 @@ async function callOpenRouter(
       false
     );
   }
+
+  let hasAudioInput = false;
+  let hasImageInput = false;
+  let hasFileInput = false;
+  for (const msg of messages) {
+    if (!Array.isArray(msg.content)) continue;
+    for (const part of msg.content as any[]) {
+      if (part?.type === 'input_audio') hasAudioInput = true;
+      else if (part?.type === 'image_url') hasImageInput = true;
+      else if (part?.type === 'file') hasFileInput = true;
+    }
+  }
+
   const configuredModel = getConfiguredOpenRouterModel();
-  const baseModels = preferFast
-    ? ['google/gemini-2.5-flash-lite', 'google/gemini-2.5-flash', ...FALLBACK_OPENROUTER_MODELS]
-    : [DEFAULT_OPENROUTER_MODEL, ...FALLBACK_OPENROUTER_MODELS];
-  const candidates = Array.from(
-    new Set([...(configuredModel ? [configuredModel] : []), ...baseModels])
-  );
+  const paidCandidates = preferFast
+    ? ['google/gemini-2.5-flash-lite', 'google/gemini-2.5-flash', ...PAID_OPENROUTER_MODELS]
+    : [DEFAULT_OPENROUTER_MODEL, ...PAID_OPENROUTER_MODELS];
+
+  const freeCandidates = hasAudioInput
+    ? AUDIO_CAPABLE_FREE_MODELS
+    : hasFileInput
+    ? []
+    : hasImageInput
+    ? FREE_OPENROUTER_MODELS.filter((m) => !TEXT_ONLY_MODELS.has(m))
+    : FREE_OPENROUTER_MODELS;
+
+  const skipPaidNow = Date.now() < openRouterPaidCooldownUntil && !hasFileInput;
+  const rawCandidates = [
+    ...(configuredModel && (!skipPaidNow || isFreeOpenRouterModel(configuredModel)) ? [configuredModel] : []),
+    ...(!skipPaidNow ? paidCandidates : []),
+    ...freeCandidates,
+  ];
+  const initialCandidates = Array.from(new Set(rawCandidates)).filter((m) => {
+    if (hasAudioInput && isFreeOpenRouterModel(m) && !AUDIO_CAPABLE_FREE_MODELS.includes(m)) {
+      return false;
+    }
+    if (hasImageInput && TEXT_ONLY_MODELS.has(m)) {
+      return false;
+    }
+    return true;
+  });
+
+  if (initialCandidates.length === 0) {
+    throw new OpenRouterProxyError(
+      hasFileInput
+        ? 'PDF analysis requires OpenRouter credits or GEMINI_API_KEY. Paste study text or upload an image instead.'
+        : 'No compatible OpenRouter model is currently available for this request.',
+      402,
+      'AI_INSUFFICIENT_CREDITS',
+      false
+    );
+  }
+
   const appUrl =
     (process.env.APP_URL || '').trim() ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -208,155 +273,188 @@ async function callOpenRouter(
     true
   );
 
+  const initialMaxTokens = maxTokensOverride ?? (expectJson ? 1800 : 2000);
+  const candidates = [...initialCandidates];
+
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
-    const hasMore = i < candidates.length - 1;
-    const body: Record<string, unknown> = {
-      model,
-      messages,
-      max_tokens: expectJson ? 2500 : 3000,
+    const isFreeModel = isFreeOpenRouterModel(model);
+    let activeMaxTokens = initialMaxTokens;
+    let retriedSmallerTokens = false;
+
+    const dropRemainingPaidCandidates = () => {
+      openRouterPaidCooldownUntil = Date.now() + 3 * 60 * 1000;
+      for (let j = candidates.length - 1; j > i; j--) {
+        if (!isFreeOpenRouterModel(candidates[j])) {
+          candidates.splice(j, 1);
+        }
+      }
     };
-    if (expectJson) {
-      body.temperature = 0.3;
-    }
-    if (/gemini-(?:3\.8|4)|gemma-4/i.test(model)) {
-      body.reasoning = { effort: 'low' };
-    }
 
-    let response: Response;
-    try {
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': appUrl,
-          'X-Title': 'Learnify',
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(hasMore ? 12000 : 20000),
-      });
-    } catch (networkErr) {
-      lastError = classifyNetworkError(networkErr, 'OpenRouter');
-      if (hasMore) continue;
-      throw lastError;
-    }
+    while (true) {
+      const hasMore = i < candidates.length - 1;
+      const body: Record<string, unknown> = {
+        model,
+        messages,
+        max_tokens: activeMaxTokens,
+      };
+      if (expectJson) {
+        body.temperature = 0.3;
+      }
+      if (/gemini-(?:3\.8|4)|gemma-4|reasoning/i.test(model)) {
+        body.reasoning = { effort: 'low' };
+      }
 
-    const rawText = await response.text().catch(() => '');
-    const payload = parseJsonSafe(rawText);
+      let response: Response;
+      try {
+        response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+            'HTTP-Referer': appUrl,
+            'X-Title': 'Learnify',
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(hasMore ? 12000 : 20000),
+        });
+      } catch (networkErr) {
+        lastError = classifyNetworkError(networkErr, 'OpenRouter');
+        break;
+      }
 
-    // OpenRouter can occasionally return HTTP 200 with an embedded upstream error payload
-    if (payload?.error) {
-      const embeddedMsg = redactSensitiveTokens(
-        String(payload.error?.message || payload.error || 'Upstream OpenRouter provider error.')
+      const rawText = await response.text().catch(() => '');
+      const payload = parseJsonSafe(rawText);
+
+      // OpenRouter can occasionally return HTTP 200 with an embedded upstream error payload
+      if (payload?.error) {
+        const embeddedMsg = redactSensitiveTokens(
+          String(payload.error?.message || payload.error || 'Upstream OpenRouter provider error.')
+        );
+        const embeddedCode = Number(payload.error?.code) || response.status || 502;
+        if (embeddedCode === 401 || embeddedCode === 403) {
+          throw new OpenRouterProxyError(
+            'OpenRouter API key is invalid or unauthorized. Please verify OPENROUTER_API_KEY.',
+            401,
+            'AI_AUTH_INVALID',
+            false
+          );
+        }
+        if (embeddedCode === 402) {
+          if (!retriedSmallerTokens && activeMaxTokens > 550 && /max_tokens|afford|fewer/i.test(embeddedMsg)) {
+            retriedSmallerTokens = true;
+            activeMaxTokens = 500;
+            continue;
+          }
+          if (!isFreeModel) dropRemainingPaidCandidates();
+          lastError = new OpenRouterProxyError(
+            hasFileInput
+              ? 'PDF upload analysis requires OpenRouter credits or GEMINI_API_KEY. Paste study text or upload an image instead.'
+              : 'OpenRouter account has insufficient credits for paid models.',
+            402,
+            'AI_INSUFFICIENT_CREDITS',
+            false
+          );
+          break;
+        }
+        lastError = new OpenRouterProxyError(
+          embeddedMsg,
+          embeddedCode >= 400 && embeddedCode < 600 ? embeddedCode : 502,
+          embeddedCode === 429 ? 'AI_RATE_LIMITED' : 'AI_UPSTREAM_FAILURE',
+          true
+        );
+        break;
+      }
+
+      if (response.ok) {
+        const content = payload?.choices?.[0]?.message?.content;
+        const extracted =
+          typeof content === 'string'
+            ? content
+            : Array.isArray(content)
+            ? content.map((part: any) => (typeof part?.text === 'string' ? part.text : '')).join('')
+            : '';
+        if (extracted.trim()) {
+          return extracted;
+        }
+        lastError = new OpenRouterProxyError(
+          'OpenRouter returned an empty response. Please try again.',
+          502,
+          'AI_EMPTY_RESPONSE',
+          true
+        );
+        break;
+      }
+
+      const providerMessage = redactSensitiveTokens(
+        String(
+          payload?.error?.message ||
+            (response.status === 502 || response.status === 503
+              ? `OpenRouter AI gateway is temporarily unavailable (HTTP ${response.status}).`
+              : response.status === 504
+              ? 'OpenRouter AI gateway timed out (HTTP 504).'
+              : `OpenRouter request failed (HTTP ${response.status}).`)
+        )
       );
-      const embeddedCode = Number(payload.error?.code) || response.status || 502;
-      if (embeddedCode === 401 || embeddedCode === 403) {
+      if (response.status === 401 || response.status === 403) {
         throw new OpenRouterProxyError(
-          'OpenRouter API key is invalid or unauthorized. Please verify OPENROUTER_API_KEY.',
+          'OpenRouter API key is invalid or unauthorized. Please check OPENROUTER_API_KEY in Vercel/Secrets.',
           401,
           'AI_AUTH_INVALID',
           false
         );
       }
-      if (embeddedCode === 402) {
+      if (response.status === 429) {
         lastError = new OpenRouterProxyError(
-          'OpenRouter account has insufficient credits for this model.',
+          'OpenRouter free quota or rate limit was temporarily reached. Wait a moment, or add GEMINI_API_KEY in Settings > Secrets / Vercel Environment Variables.',
+          429,
+          'AI_RATE_LIMITED',
+          true
+        );
+        const isFreeQuotaExhausted = /free-models-per-day/i.test(rawText);
+        const remainingAreAllFree = candidates.slice(i + 1).every((c) => isFreeOpenRouterModel(c));
+        if (i < candidates.length - 1 && !(isFreeQuotaExhausted && remainingAreAllFree)) break;
+        throw lastError;
+      }
+      if (response.status === 402) {
+        if (!retriedSmallerTokens && activeMaxTokens > 550 && /max_tokens|afford|fewer/i.test(rawText)) {
+          retriedSmallerTokens = true;
+          activeMaxTokens = 500;
+          continue;
+        }
+        if (!isFreeModel) dropRemainingPaidCandidates();
+        lastError = new OpenRouterProxyError(
+          hasFileInput
+            ? 'PDF upload analysis requires OpenRouter credits or GEMINI_API_KEY. Paste study text or upload an image instead.'
+            : 'OpenRouter account has insufficient credits for paid models.',
           402,
           'AI_INSUFFICIENT_CREDITS',
           false
         );
-        if (hasMore) continue;
-        throw lastError;
+        break;
       }
       lastError = new OpenRouterProxyError(
-        embeddedMsg,
-        embeddedCode >= 400 && embeddedCode < 600 ? embeddedCode : 502,
-        embeddedCode === 429 ? 'AI_RATE_LIMITED' : 'AI_UPSTREAM_FAILURE',
+        providerMessage,
+        response.status >= 500 ? response.status : 502,
+        response.status === 504 || response.status === 408 ? 'AI_TIMEOUT' : 'AI_UPSTREAM_FAILURE',
         true
       );
-      if (hasMore) continue;
+      if (
+        i < candidates.length - 1 &&
+        (response.status === 400 ||
+          response.status === 404 ||
+          response.status === 408 ||
+          response.status === 422 ||
+          response.status >= 500)
+      ) {
+        break;
+      }
       throw lastError;
     }
 
-    if (response.ok) {
-      const content = payload?.choices?.[0]?.message?.content;
-      const extracted =
-        typeof content === 'string'
-          ? content
-          : Array.isArray(content)
-          ? content.map((part: any) => (typeof part?.text === 'string' ? part.text : '')).join('')
-          : '';
-      if (extracted.trim()) {
-        return extracted;
-      }
-      lastError = new OpenRouterProxyError(
-        'OpenRouter returned an empty response. Please try again.',
-        502,
-        'AI_EMPTY_RESPONSE',
-        true
-      );
-      if (hasMore) continue;
+    if (i >= candidates.length - 1) {
       throw lastError;
     }
-
-    const providerMessage = redactSensitiveTokens(
-      String(
-        payload?.error?.message ||
-          (response.status === 502 || response.status === 503
-            ? `OpenRouter AI gateway is temporarily unavailable (HTTP ${response.status}).`
-            : response.status === 504
-            ? 'OpenRouter AI gateway timed out (HTTP 504).'
-            : `OpenRouter request failed (HTTP ${response.status}).`)
-      )
-    );
-    if (response.status === 401 || response.status === 403) {
-      throw new OpenRouterProxyError(
-        'OpenRouter API key is invalid or unauthorized. Please check OPENROUTER_API_KEY in Vercel/Secrets.',
-        401,
-        'AI_AUTH_INVALID',
-        false
-      );
-    }
-    if (response.status === 429) {
-      lastError = new OpenRouterProxyError(
-        'AI request quota temporarily exceeded. Please wait a moment and try again.',
-        429,
-        'AI_RATE_LIMITED',
-        true
-      );
-      const isFreeQuotaExhausted = /free-models-per-day/i.test(rawText);
-      const remainingAreAllFree = candidates.slice(i + 1).every((c) => c.endsWith(':free') || c === 'openrouter/free');
-      if (hasMore && !(isFreeQuotaExhausted && remainingAreAllFree)) continue;
-      throw lastError;
-    }
-    if (response.status === 402) {
-      lastError = new OpenRouterProxyError(
-        'OpenRouter account has insufficient credits for this model.',
-        402,
-        'AI_INSUFFICIENT_CREDITS',
-        false
-      );
-      if (hasMore) continue;
-      throw lastError;
-    }
-    lastError = new OpenRouterProxyError(
-      providerMessage,
-      response.status >= 500 ? response.status : 502,
-      response.status === 504 || response.status === 408 ? 'AI_TIMEOUT' : 'AI_UPSTREAM_FAILURE',
-      true
-    );
-    if (
-      hasMore &&
-      (response.status === 400 ||
-        response.status === 404 ||
-        response.status === 408 ||
-        response.status === 422 ||
-        response.status >= 500)
-    ) {
-      continue;
-    }
-    throw lastError;
   }
 
   throw lastError;
@@ -659,6 +757,20 @@ export function createApiApp(): express.Express {
   });
 
   // AI provider status (boolean/metadata only, never exposes secrets)
+  app.get('/api/health', (_req, res) => {
+    const hasOpenRouter = Boolean(getOpenRouterKey());
+    const hasGemini = Boolean(getGeminiKey());
+    res.json({
+      ok: true,
+      service: 'learnify-api',
+      configured: hasOpenRouter || hasGemini,
+      providers: {
+        openrouter: hasOpenRouter,
+        gemini: hasGemini,
+      },
+    });
+  });
+
   app.get('/api/ai/status', (_req, res) => {
     const hasOpenRouter = Boolean(getOpenRouterKey());
     const hasGemini = Boolean(getGeminiKey());
@@ -1069,31 +1181,36 @@ export function createApiApp(): express.Express {
             if (audioFormat !== 'wav' && audioFormat !== 'mp3') {
               throw new Error('OpenRouter audio input requires WAV or MP3 format.');
             }
-            const text = await callOpenRouter([
-              {
-                role: 'system',
-                content:
-                  'You are a Sindhi speech transcriber for students. Transcribe the spoken question faithfully in standard Sindhi script (سنڌي). Output ONLY the transcribed question text.',
-              },
-              {
-                role: 'user',
-                content: [
-                  {
-                    type: 'input_audio',
-                    input_audio: {
-                      data: cleanAudioBase64,
-                      format: audioFormat as 'wav' | 'mp3',
+            const text = await callOpenRouter(
+              [
+                {
+                  role: 'system',
+                  content:
+                    'You are a Sindhi speech transcriber for students. Transcribe the spoken question faithfully in standard Sindhi script (سنڌي). Output ONLY the transcribed question text.',
+                },
+                {
+                  role: 'user',
+                  content: [
+                    {
+                      type: 'input_audio',
+                      input_audio: {
+                        data: cleanAudioBase64,
+                        format: audioFormat as 'wav' | 'mp3',
+                      },
+                    } as any,
+                    {
+                      type: 'text',
+                      text: typedQuestion
+                        ? `Transcribe this Sindhi student voice question accurately. Context hint: ${typedQuestion}`
+                        : 'Transcribe this Sindhi student voice question accurately in standard Sindhi script (سنڌي).',
                     },
-                  } as any,
-                  {
-                    type: 'text',
-                    text: typedQuestion
-                      ? `Transcribe this Sindhi student voice question accurately. Context hint: ${typedQuestion}`
-                      : 'Transcribe this Sindhi student voice question accurately in standard Sindhi script (سنڌي).',
-                  },
-                ],
-              },
-            ]);
+                  ],
+                },
+              ],
+              false,
+              true,
+              350
+            );
             return text.trim();
           },
           async () => {
