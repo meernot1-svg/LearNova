@@ -539,7 +539,7 @@ export default function SindhiVoiceExplainer() {
     }
   };
 
-  const startSpeechRecognition = () => {
+  const startSpeechRecognition = (overrideLang?: SpeechRecognitionLang) => {
     const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
     if (!SpeechRecognitionCtor) {
       setVoiceInputMode('audio-clip');
@@ -547,7 +547,8 @@ export default function SindhiVoiceExplainer() {
       return;
     }
 
-    if (isCapturingVoice || loadingExplain) return;
+    if (!overrideLang && (isCapturingVoice || loadingExplain)) return;
+    const activeLang = overrideLang || speechLang;
     setErrorMsg(null);
     setInterimTranscript('');
     speechCombinedRef.current = '';
@@ -563,7 +564,7 @@ export default function SindhiVoiceExplainer() {
 
     try {
       const recognition = new SpeechRecognitionCtor();
-      recognition.lang = speechLang;
+      recognition.lang = activeLang;
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -603,11 +604,9 @@ export default function SindhiVoiceExplainer() {
         } else if (event.error === 'no-speech') {
           setErrorMsg('No speech was detected. Speak clearly in Sindhi near your microphone, or type your question.');
         } else if (event.error === 'language-not-supported') {
-          if (speechLang !== 'ur-PK') {
+          if (activeLang !== 'ur-PK') {
             setSpeechLang('ur-PK');
-            setErrorMsg(
-              `Your browser does not include ${speechLang} speech recognition. Switched to Urdu Fallback (ur-PK) — tap Ask by Voice again or type your Sindhi question.`
-            );
+            startSpeechRecognition('ur-PK');
           } else {
             setVoiceInputMode('audio-clip');
             setErrorMsg(
