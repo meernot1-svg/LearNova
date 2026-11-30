@@ -1,21 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  FileQuestion, 
-  Upload, 
-  CheckCircle2, 
-  ChevronRight, 
-  RefreshCcw, 
-  Loader2, 
-  Sparkles, 
-  BrainCircuit, 
-  X, 
-  Heart, 
-  Lightbulb, 
-  Lock, 
-  Search, 
-  FileText, 
-  Image as ImageIcon,
+import {
+  Upload,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCcw,
+  Loader2,
+  Sparkles,
+  BrainCircuit,
+  X,
+  Lightbulb,
+  FileText,
   Clock,
   ShieldCheck,
   Save,
@@ -24,7 +20,7 @@ import {
   Play,
   BookOpen,
   ShieldAlert,
-  ArrowRight
+  ArrowRight,
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useNavigate } from 'react-router-dom';
@@ -37,32 +33,32 @@ import { cn } from '../lib/utils';
 
 export default function MCQProvider() {
   const [inputText, setInputText] = useState('');
-  const [fileData, setFileData] = useState<{ b64: string, mime: string, name: string } | null>(null);
+  const [fileData, setFileData] = useState<{ b64: string; mime: string; name: string } | null>(null);
   const [mcqs, setMcqs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [loadingMessage, setLoadingMessage] = useState('Synthesizing Test Parameters...');
+  const [loadingMessage, setLoadingMessage] = useState('Synthesizing MCQs...');
   const [currentIdx, setCurrentIdx] = useState(0);
 
   useEffect(() => {
-    let msgInterval: NodeJS.Timeout;
+    let msgInterval: ReturnType<typeof setInterval>;
     if (loading) {
       const messages = [
         'Analyzing source material...',
-          'Extracting semantic concepts...',
-          'Formulating challenge vectors...',
-          'Calibrating difficulty levels...',
-          'Optimizing neural assessment...'
+        'Extracting key concepts...',
+        'Formulating challenge questions...',
+        'Calibrating answer choices...',
       ];
       let i = 0;
       setLoadingMessage(messages[0]);
       msgInterval = setInterval(() => {
         i = (i + 1) % messages.length;
         setLoadingMessage(messages[i]);
-      }, 3000);
+      }, 2800);
     }
     return () => clearInterval(msgInterval);
   }, [loading]);
+
   const { user } = useAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
@@ -111,23 +107,72 @@ export default function MCQProvider() {
   }, [user?.uid]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (mcqs.length > 0 && !showResults) {
       interval = setInterval(() => {
-        setTimer(prev => prev + 1);
+        setTimer((prev) => prev + 1);
         if (isExamMode) {
-          setQuestionTimer(prev => prev - 1);
+          setQuestionTimer((prev) => prev - 1);
         }
       }, 1000);
     }
     return () => clearInterval(interval);
   }, [mcqs.length, showResults, isExamMode, currentIdx]);
 
+  const nextQuestion = useCallback(() => {
+    if (currentIdx < mcqs.length - 1) {
+      setCurrentIdx((prev) => prev + 1);
+      setShowHint(false);
+      setQuestionTimer(30);
+    } else {
+      setShowResults(true);
+    }
+  }, [currentIdx, mcqs.length]);
+
+  const prevQuestion = useCallback(() => {
+    if (currentIdx > 0 && !isExamMode) {
+      setCurrentIdx((prev) => prev - 1);
+      setShowHint(false);
+    }
+  }, [currentIdx, isExamMode]);
+
   useEffect(() => {
     if (isExamMode && questionTimer <= 0 && !showResults && mcqs.length > 0) {
       nextQuestion();
     }
-  }, [questionTimer, isExamMode, showResults, mcqs.length]);
+  }, [questionTimer, isExamMode, showResults, mcqs.length, nextQuestion]);
+
+  const handleSelect = useCallback(
+    (oIdx: number) => {
+      if (showResults) return;
+      setUserAnswers((prev) => ({ ...prev, [currentIdx]: oIdx }));
+    },
+    [showResults, currentIdx]
+  );
+
+  // Keyboard shortcuts (1-4 to pick answer, Enter/ArrowRight for next, ArrowLeft for previous)
+  useEffect(() => {
+    if (mcqs.length === 0 || showResults) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key >= '1' && e.key <= '4') {
+        const idx = Number(e.key) - 1;
+        if (mcqs[currentIdx]?.options?.[idx] !== undefined) {
+          handleSelect(idx);
+        }
+      } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && userAnswers[currentIdx] !== undefined)) {
+        if (userAnswers[currentIdx] !== undefined) {
+          e.preventDefault();
+          nextQuestion();
+        }
+      } else if (e.key === 'ArrowLeft') {
+        prevQuestion();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mcqs, currentIdx, showResults, userAnswers, handleSelect, nextQuestion, prevQuestion]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -144,7 +189,7 @@ export default function MCQProvider() {
         setFileData({
           b64,
           mime: file.type,
-          name: file.name
+          name: file.name,
         });
       };
       reader.readAsDataURL(file);
@@ -161,13 +206,12 @@ export default function MCQProvider() {
   const generate = async () => {
     if (!inputText.trim() && !fileData) return;
     const parsedInput = Number(customCountInput);
-    const targetCount = Number.isFinite(parsedInput) && parsedInput >= 1
-      ? applyMcqCount(parsedInput)
-      : mcqCount;
+    const targetCount =
+      Number.isFinite(parsedInput) && parsedInput >= 1 ? applyMcqCount(parsedInput) : mcqCount;
 
     setLoading(true);
     setErrorMsg(null);
-    
+
     try {
       const seen = new Set<string>();
       const collected: any[] = [];
@@ -180,8 +224,8 @@ export default function MCQProvider() {
         const batchSize = Math.min(25, remaining);
         setLoadingMessage(
           targetCount > 25
-            ? `Synthesizing ${targetCount} MCQs (${collected.length}/${targetCount} ready)...`
-            : `Synthesizing ${targetCount} MCQs...`
+            ? `Generating ${targetCount} MCQs (${collected.length}/${targetCount} ready)...`
+            : `Generating ${targetCount} MCQs...`
         );
 
         let batch: any[];
@@ -227,32 +271,17 @@ export default function MCQProvider() {
         setSaveFeedback(null);
         const suggestedTitle = fileData
           ? fileData.name.replace(/\.[^/.]+$/, '').slice(0, 80)
-          : inputText.trim().split('\n')[0].slice(0, 60) || 'AI Neural Quiz';
+          : inputText.trim().split('\n')[0].slice(0, 60) || 'AI Practice Quiz';
         setQuizTitleInput(suggestedTitle);
         setQuizNotesInput('');
       } else {
-        setErrorMsg("Synthesizer failed to extract enough distinct challenges. Please refine your material or try a different section.");
+        setErrorMsg('Could not extract enough distinct questions. Please paste clearer text or try another page.');
       }
     } catch (error: any) {
-      console.error("MCQ Generation Error:", error);
-      setErrorMsg(error?.message || "Neural synthesis interrupted. Check your network or the document size.");
+      console.error('MCQ Generation Error:', error);
+      setErrorMsg(error?.message || 'Unable to generate MCQs right now. Please try again.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleSelect = (oIdx: number) => {
-    if (showResults) return;
-    setUserAnswers(prev => ({ ...prev, [currentIdx]: oIdx }));
-  };
-
-  const nextQuestion = () => {
-    if (currentIdx < mcqs.length - 1) {
-      setCurrentIdx(prev => prev + 1);
-      setShowHint(false);
-      setQuestionTimer(30);
-    } else {
-      setShowResults(true);
     }
   };
 
@@ -282,7 +311,7 @@ export default function MCQProvider() {
         notes: quizNotesInput.trim(),
       });
       setQuizSavedId(created.id);
-      setSaveFeedback({ type: 'success', message: 'Quiz saved to your Firestore library.' });
+      setSaveFeedback({ type: 'success', message: 'Quiz saved to your library.' });
       setSavedQuizzes((prev) => [created, ...prev]);
     } catch (err: any) {
       setSaveFeedback({
@@ -341,117 +370,133 @@ export default function MCQProvider() {
     setSaveFeedback(null);
   };
 
+  // Setup View — fits inside viewport without full-page scrolling
   if (mcqs.length === 0) {
     return (
-      <div className="max-w-4xl mx-auto space-y-10 py-10 px-4">
-        <header className="text-center">
-           <div className="w-20 h-20 rounded-[2rem] bg-indigo-500/10 text-indigo-500 flex items-center justify-center mx-auto mb-8 shadow-xl shadow-indigo-500/5 ring-4 ring-indigo-500/5">
-              <BrainCircuit size={40} />
-           </div>
-           <h1 className="text-5xl font-bold mb-4 italic tracking-tight text-foreground">MCQ Neural Lab</h1>
-           <p className="text-muted-foreground max-w-lg mx-auto leading-relaxed">Intelligence-driven testing. Paste your materials to construct a custom-weighted knowledge synthesis.</p>
+      <div className="max-w-6xl mx-auto h-full flex flex-col gap-4 min-h-0 overflow-hidden">
+        {/* Compact Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <BrainCircuit size={22} />
+            </div>
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                MCQ Practice Lab
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Paste study notes or upload a page to practice without scrolling.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-muted/60 border border-border rounded-xl shrink-0">
+            <button
+              type="button"
+              onClick={() => setFileData(null)}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0',
+                !fileData ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              Paste Text
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0',
+                fileData ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <Upload size={13} />
+              <span>{fileData ? (fileData.mime === 'application/pdf' ? 'PDF Ready' : 'Image Ready') : 'Upload Image/PDF'}</span>
+            </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              hidden
+              accept="image/*,application/pdf"
+            />
+          </div>
         </header>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border p-8 md:p-12 rounded-[3.5rem] shadow-2xl relative overflow-hidden"
-        >
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-          
-          <div className="relative">
-            <div className="flex border-b border-border mb-8">
-               <button 
-                 onClick={() => setFileData(null)}
-                 className={cn(
-                   "px-6 py-4 text-xs font-black uppercase tracking-widest transition-all border-b-2",
-                   !fileData ? "border-primary text-primary" : "border-transparent text-muted-foreground"
-                 )}
-               >
-                 Text Analysis
-               </button>
-               <button 
-                 onClick={() => fileInputRef.current?.click()}
-                 className={cn(
-                   "px-6 py-4 text-xs font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2",
-                   fileData ? "border-primary text-primary" : "border-transparent text-muted-foreground"
-                 )}
-               >
-                 {fileData ? (fileData.mime === 'application/pdf' ? 'PDF Loaded' : 'Image Loaded') : 'Upload Image/PDF'}
-                 <Upload size={14} />
-               </button>
-               <input 
-                 type="file" 
-                 ref={fileInputRef} 
-                 onChange={handleFileChange} 
-                 hidden 
-                 accept="image/*,application/pdf"
-               />
-            </div>
-
-            {fileData ? (
-              <div className="mb-8 p-4 bg-muted/30 border-2 border-dashed border-border rounded-3xl text-center relative group min-h-[300px] flex flex-col items-center justify-center">
-                 {fileData.mime === 'application/pdf' ? (
-                   <div className="flex flex-col items-center gap-4">
-                     <div className="w-20 h-20 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center shadow-lg">
-                       <FileText size={40} />
-                     </div>
-                     <span className="font-bold text-sm max-w-[200px] truncate">{fileData.name}</span>
-                   </div>
-                 ) : (
-                   <img src={`data:${fileData.mime};base64,${fileData.b64}`} className="max-h-[300px] object-contain rounded-xl shadow-lg mb-4" alt="Uploaded material" />
-                 )}
-                 <button 
-                   onClick={() => setFileData(null)}
-                   className="absolute top-4 right-4 p-2 bg-red-500/10 text-red-500 rounded-full hover:bg-red-500 hover:text-white transition-all shadow-sm"
-                 >
-                   <X size={16} />
-                 </button>
-                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-4">
-                   {fileData.mime === 'application/pdf' ? 'Document' : 'Image'} ready for intelligence extraction
-                 </p>
-              </div>
-            ) : (
-              <textarea
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                placeholder="Paste lecture notes, textbook excerpts, or research summaries. Our AI will extract key concepts and formulate challenges."
-                className="w-full h-64 bg-muted/30 border-2 border-border rounded-3xl p-8 focus:outline-none focus:border-primary/30 mb-8 whitespace-pre-wrap font-medium placeholder:opacity-40 transition-all shadow-inner"
-              />
+        {/* Main Workspace Split */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch overflow-y-auto lg:overflow-hidden">
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={cn(
+              'bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5 min-h-0',
+              user ? 'lg:col-span-7' : 'lg:col-span-12 max-w-4xl mx-auto w-full'
             )}
-
-            {/* Custom Question Limit Selector (1-100) */}
-            <div className="mb-6 p-5 rounded-2xl border-2 border-border bg-muted/20 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-bold text-sm text-foreground">Number of MCQs to Generate</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Choose a preset or enter any custom limit from 1 to 100 questions.
+          >
+            {/* Input or File Preview */}
+            <div className="flex-1 min-h-[140px] flex flex-col">
+              {fileData ? (
+                <div className="flex-1 min-h-[140px] p-4 bg-muted/30 border-2 border-dashed border-border rounded-xl flex flex-col items-center justify-center relative text-center">
+                  {fileData.mime === 'application/pdf' ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center">
+                        <FileText size={26} />
+                      </div>
+                      <span className="font-semibold text-sm max-w-[260px] truncate">{fileData.name}</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={`data:${fileData.mime};base64,${fileData.b64}`}
+                      className="max-h-[210px] object-contain rounded-lg shadow-sm"
+                      alt="Uploaded study material"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFileData(null)}
+                    aria-label="Remove uploaded file"
+                    className="absolute top-3 right-3 p-1.5 bg-red-500/10 text-red-500 rounded-full hover:bg-red-500 hover:text-white transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {fileData.mime === 'application/pdf' ? 'Document' : 'Image'} ready for question extraction
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-xl bg-primary/10 text-primary text-xs font-black tabular-nums">
-                  {mcqCount} MCQs
-                </span>
+              ) : (
+                <textarea
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Paste lecture notes, chapter excerpts, or study summaries here..."
+                  className="w-full flex-1 min-h-[150px] resize-none bg-muted/30 border border-border rounded-xl p-4 text-sm focus:outline-none focus:border-primary/50 whitespace-pre-wrap placeholder:text-muted-foreground/60 transition-colors"
+                />
+              )}
+            </div>
+
+            {/* Question Count Selector */}
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-foreground whitespace-nowrap">Questions</span>
+                <span className="text-xs text-muted-foreground tabular-nums">({mcqCount})</span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {[5, 10, 25, 50, 100].map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => applyMcqCount(preset)}
                     className={cn(
-                      "px-4 py-2 rounded-xl text-xs font-black transition-all border tabular-nums",
+                      'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border tabular-nums whitespace-nowrap shrink-0',
                       mcqCount === preset
-                        ? "bg-primary text-primary-foreground border-primary shadow-md"
-                        : "bg-card text-foreground border-border hover:border-primary/50"
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-card text-foreground border-border hover:border-primary/50'
                     )}
                   >
-                    {preset} MCQs
+                    {preset}
                   </button>
                 ))}
-                <div className="flex items-center gap-2 ml-auto">
-                  <label htmlFor="custom-mcq-limit" className="text-xs font-semibold text-muted-foreground">
+                <div className="flex items-center gap-1.5 pl-1">
+                  <label htmlFor="custom-mcq-limit" className="text-xs text-muted-foreground">
                     Custom:
                   </label>
                   <input
@@ -472,182 +517,162 @@ export default function MCQProvider() {
                       const num = Number(customCountInput);
                       applyMcqCount(Number.isFinite(num) && num >= 1 ? num : mcqCount);
                     }}
-                    className="w-24 px-3 py-2 rounded-xl bg-background border border-border text-sm font-bold text-center tabular-nums focus:outline-none focus:border-primary"
+                    className="w-16 px-2 py-1 rounded-lg bg-background border border-border text-xs font-semibold text-center tabular-nums focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-4 mb-8">
-               <button 
-                 onClick={() => setIsExamMode(!isExamMode)}
-                 className={cn(
-                   "flex-1 p-4 rounded-2xl border-2 transition-all flex items-center justify-between group",
-                   isExamMode ? "bg-red-500/10 border-red-500/30 text-red-500" : "bg-muted/10 border-border text-muted-foreground"
-                 )}
-               >
-                 <div className="flex items-center gap-3 text-left">
-                   <Clock size={20} className={cn(isExamMode ? "animate-pulse" : "")} />
-                   <div>
-                     <p className="font-bold text-sm">Exam Mode</p>
-                     <p className="text-[10px] uppercase font-black opacity-60">Timed questions • No hints</p>
-                   </div>
-                 </div>
-                 <div className={cn(
-                   "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all",
-                   isExamMode ? "border-red-500 bg-red-500" : "border-muted"
-                 )}>
-                   {isExamMode && <div className="w-2 h-2 rounded-full bg-white" />}
-                 </div>
-               </button>
-
-               <div className="flex-1 p-4 rounded-2xl border-2 bg-indigo-500/10 border-indigo-500/30 text-indigo-500 flex items-center gap-3">
-                  <Heart size={20} />
-                  <div>
-                    <p className="font-bold text-sm">Intel Boost</p>
-                    <p className="text-[10px] uppercase font-black opacity-60">AI explanations active</p>
-                  </div>
-               </div>
-            </div>
-            
             {errorMsg && (
-              <div className="mb-6 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold">
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-medium shrink-0">
                 {errorMsg}
               </div>
             )}
 
-            <button
-              onClick={generate}
-              disabled={loading || (!inputText.trim() && !fileData)}
-              className="w-full py-6 bg-primary text-primary-foreground rounded-[2rem] font-bold text-lg flex items-center justify-center gap-4 hover:shadow-2xl shadow-primary/30 transition-all disabled:opacity-50 group"
-            >
-              {loading ? <Loader2 className="animate-spin" /> : <Sparkles size={24} className="group-hover:rotate-12 transition-transform" />}
-              <span>{loading ? loadingMessage : `Generate ${mcqCount} MCQs`}</span>
-            </button>
-          </div>
-        </motion.div>
-
-        {/* Saved Quizzes Library */}
-        {user && (
-          <section className="bg-card border border-border p-8 rounded-[2.5rem] shadow-xl space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                  <BookOpen size={20} />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight">Saved Quizzes</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Review past scores, update study notes, or replay any saved quiz.
-                  </p>
-                </div>
-              </div>
+            {/* Mode + Generate Row */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
               <button
-                onClick={fetchSavedQuizzes}
-                disabled={loadingSaved}
-                className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted transition-all flex items-center gap-2"
-              >
-                <RefreshCcw size={14} className={loadingSaved ? 'animate-spin' : ''} />
-                <span>Refresh</span>
-              </button>
-            </div>
-
-            {saveFeedback && (
-              <div
+                type="button"
+                onClick={() => setIsExamMode(!isExamMode)}
                 className={cn(
-                  'p-3 rounded-xl text-xs font-bold border',
-                  saveFeedback.type === 'success'
-                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500'
-                    : 'bg-red-500/10 border-red-500/20 text-red-500'
+                  'px-4 py-3 rounded-xl border text-xs font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0',
+                  isExamMode
+                    ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400'
+                    : 'bg-muted/30 border-border text-muted-foreground hover:text-foreground'
                 )}
               >
-                {saveFeedback.message}
-              </div>
-            )}
+                <Clock size={15} />
+                <span>Exam Mode {isExamMode ? 'On (30s/Q)' : 'Off'}</span>
+              </button>
 
-            {loadingSaved ? (
-              <div className="py-8 flex items-center justify-center gap-2 text-muted-foreground text-sm">
-                <Loader2 size={18} className="animate-spin" />
-                <span>Loading saved quizzes...</span>
+              <button
+                type="button"
+                onClick={generate}
+                disabled={loading || (!inputText.trim() && !fileData)}
+                className="flex-1 py-3 px-5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-95 transition-opacity disabled:opacity-50 whitespace-nowrap"
+              >
+                {loading ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+                <span>{loading ? loadingMessage : `Generate ${mcqCount} MCQs`}</span>
+              </button>
+            </div>
+          </motion.section>
+
+          {/* Saved Quizzes Side Panel (Internal Scroll Only) */}
+          {user && (
+            <section className="lg:col-span-5 bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-3 min-h-0">
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <BookOpen size={16} />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-foreground">Saved Quizzes</h2>
+                    <p className="text-[11px] text-muted-foreground">Replay or manage saved sets</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchSavedQuizzes}
+                  disabled={loadingSaved}
+                  className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <RefreshCcw size={13} className={loadingSaved ? 'animate-spin' : ''} />
+                  <span>Refresh</span>
+                </button>
               </div>
-            ) : savedQuizzes.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No saved quizzes yet. Complete a quiz and click Save Quiz to store it here.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {savedQuizzes.map((quiz) => {
-                  const pct = Math.round((quiz.score / Math.max(1, quiz.totalQuestions)) * 100);
-                  const isEditing = editingQuizId === quiz.id;
-                  return (
-                    <div
-                      key={quiz.id}
-                      className="p-5 rounded-2xl border border-border bg-muted/20 flex flex-col gap-3"
-                    >
-                      {isEditing ? (
-                        <div className="space-y-3">
-                          <input
-                            type="text"
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                            maxLength={120}
-                            placeholder="Quiz title"
-                            className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm font-semibold"
-                          />
-                          <textarea
-                            value={editNotes}
-                            onChange={(e) => setEditNotes(e.target.value)}
-                            maxLength={1000}
-                            rows={2}
-                            placeholder="Study notes..."
-                            className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleUpdateSavedQuiz(quiz.id)}
-                              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
-                            >
-                              Save Changes
-                            </button>
-                            <button
-                              onClick={() => setEditingQuizId(null)}
-                              className="px-4 py-2 rounded-xl bg-muted text-xs font-bold"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-                                {quiz.subject} {quiz.isExamMode ? '• Exam' : ''}
-                              </span>
-                              <h3 className="font-bold text-base leading-snug">{quiz.title}</h3>
-                            </div>
-                            <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-black shrink-0">
-                              {quiz.score}/{quiz.totalQuestions} ({pct}%)
-                            </span>
-                          </div>
-                          {quiz.notes && (
-                            <p className="text-xs text-muted-foreground italic line-clamp-2">
-                              {quiz.notes}
-                            </p>
-                          )}
-                          <div className="flex items-center justify-between pt-2 border-t border-border/50 mt-auto">
-                            <span className="text-[11px] text-muted-foreground">
-                              {quiz.totalQuestions} Qs • {formatTime(quiz.timeSpentSeconds)}
-                            </span>
-                            <div className="flex items-center gap-1.5">
+
+              {saveFeedback && (
+                <div
+                  className={cn(
+                    'p-2.5 rounded-xl text-xs font-medium border shrink-0',
+                    saveFeedback.type === 'success'
+                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-red-500/10 border-red-500/20 text-red-500'
+                  )}
+                >
+                  {saveFeedback.message}
+                </div>
+              )}
+
+              <div className="flex-1 min-h-[160px] overflow-y-auto pr-1 space-y-2.5">
+                {loadingSaved ? (
+                  <div className="h-full flex items-center justify-center gap-2 text-muted-foreground text-xs py-8">
+                    <Loader2 size={15} className="animate-spin" />
+                    <span>Loading saved quizzes...</span>
+                  </div>
+                ) : savedQuizzes.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-center text-xs text-muted-foreground py-8 px-4">
+                    No saved quizzes yet. Finish a practice quiz to save it here.
+                  </div>
+                ) : (
+                  savedQuizzes.map((quiz) => {
+                    const pct = Math.round((quiz.score / Math.max(1, quiz.totalQuestions)) * 100);
+                    const isEditing = editingQuizId === quiz.id;
+                    return (
+                      <div
+                        key={quiz.id}
+                        className="p-3.5 rounded-xl border border-border bg-muted/20 flex flex-col gap-2"
+                      >
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              maxLength={120}
+                              placeholder="Quiz title"
+                              className="w-full px-3 py-1.5 rounded-lg bg-background border border-border text-xs font-semibold"
+                            />
+                            <textarea
+                              value={editNotes}
+                              onChange={(e) => setEditNotes(e.target.value)}
+                              maxLength={1000}
+                              rows={2}
+                              placeholder="Study notes..."
+                              className="w-full px-3 py-1.5 rounded-lg bg-background border border-border text-xs"
+                            />
+                            <div className="flex gap-2">
                               <button
-                                onClick={() => handleLoadSavedQuiz(quiz)}
-                                className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1"
+                                type="button"
+                                onClick={() => handleUpdateSavedQuiz(quiz.id)}
+                                className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                               >
-                                <Play size={12} />
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingQuizId(null)}
+                                className="px-3 py-1.5 rounded-lg bg-muted text-xs font-semibold"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[11px] text-muted-foreground capitalize">
+                                  {quiz.subject} {quiz.isExamMode ? '· Exam' : ''} · {quiz.totalQuestions} Qs ·{' '}
+                                  {formatTime(quiz.timeSpentSeconds)}
+                                </p>
+                                <h3 className="font-semibold text-sm leading-snug truncate">{quiz.title}</h3>
+                              </div>
+                              <span className="text-xs font-bold text-primary tabular-nums shrink-0">
+                                {quiz.score}/{quiz.totalQuestions} ({pct}%)
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-border/50">
+                              <button
+                                type="button"
+                                onClick={() => handleLoadSavedQuiz(quiz)}
+                                className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1"
+                              >
+                                <Play size={11} />
                                 <span>Replay</span>
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setEditingQuizId(quiz.id);
                                   setEditTitle(quiz.title);
@@ -656,26 +681,27 @@ export default function MCQProvider() {
                                 aria-label="Edit saved quiz"
                                 className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"
                               >
-                                <Edit3 size={14} />
+                                <Edit3 size={13} />
                               </button>
                               <button
+                                type="button"
                                 onClick={() => handleDeleteSavedQuiz(quiz.id)}
                                 aria-label="Delete saved quiz"
                                 className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500"
                               >
-                                <Trash2 size={14} />
+                                <Trash2 size={13} />
                               </button>
                             </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
-            )}
-          </section>
-        )}
+            </section>
+          )}
+        </div>
       </div>
     );
   }
@@ -683,358 +709,348 @@ export default function MCQProvider() {
   const currentQ = mcqs[currentIdx];
   const progress = ((currentIdx + 1) / mcqs.length) * 100;
 
+  // Active Quiz View — h-full container with internal overflow-y-auto question area
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8 bg-muted/20 dark:bg-[#0a0a0a] transition-colors font-sans">
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
+    <div className="max-w-5xl mx-auto h-full flex flex-col min-h-0 overflow-hidden">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-5xl bg-white dark:bg-[#121212] rounded-[2.5rem] shadow-[0_20px_80px_-15px_rgba(0,0,0,0.1)] dark:shadow-[0_20px_80px_-15px_rgba(0,0,0,0.6)] overflow-hidden relative border border-border/10"
+        className="w-full h-full bg-card rounded-2xl border border-border shadow-sm overflow-hidden flex flex-col"
       >
-        {/* Header Navigation */}
-        <div className="px-8 py-6 flex items-center justify-between border-b border-border/5">
-           <button 
-             onClick={() => setMcqs([])}
-             className="flex items-center gap-2 px-5 py-3 hover:bg-muted rounded-2xl text-muted-foreground/60 hover:text-foreground transition-all font-black text-[10px] uppercase tracking-[0.2em] border border-border/40"
-           >
-             <X size={14} strokeWidth={3} />
-             <span>Exit</span>
-           </button>
-           
-           <div className="absolute left-1/2 -translate-x-1/2 text-[11px] font-black text-muted-foreground/40 uppercase tracking-[0.3em]">
-             Attempt {formatTime(timer)}
-           </div>
+        {/* Compact Quiz Header */}
+        <div className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-b border-border shrink-0">
+          <button
+            type="button"
+            onClick={() => setMcqs([])}
+            className="flex items-center gap-1.5 px-3 py-1.5 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-colors font-medium text-xs border border-border whitespace-nowrap shrink-0"
+          >
+            <X size={14} />
+            <span>Exit</span>
+          </button>
 
-           <div className="flex items-center gap-2 text-red-500 font-black bg-red-500/5 px-4 py-2 rounded-2xl border border-red-500/10">
-             <Heart size={16} fill="currentColor" strokeWidth={3} />
-             <span className="text-base">∞</span>
-           </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="px-8 mt-6">
-          <div className="h-2 w-full bg-muted/40 rounded-full overflow-hidden">
-            <motion.div 
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              className="h-full bg-yellow-400 rounded-full shadow-[0_0_20px_rgba(250,204,21,0.5)] transition-all duration-700"
-            />
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-muted-foreground tabular-nums">
+            <span className="font-semibold text-foreground">
+              Question {currentIdx + 1} of {mcqs.length}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{formatTime(timer)}</span>
           </div>
+
+          {isExamMode ? (
+            <div
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums border whitespace-nowrap shrink-0',
+                questionTimer <= 5
+                  ? 'bg-red-500 text-white border-red-500'
+                  : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'
+              )}
+            >
+              <Clock size={13} />
+              <span>{Math.max(0, questionTimer)}s</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowHint((prev) => !prev)}
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0',
+                showHint
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                  : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <Lightbulb size={13} />
+              <span>{showHint ? 'Hide Hint' : 'Hint'}</span>
+            </button>
+          )}
         </div>
 
-        <div className="px-8 md:px-20 py-12 md:py-16 space-y-10">
-          {/* Exam Mode Timer UI */}
-          {isExamMode && !showResults && (
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.98, y: -10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="space-y-4 mb-8"
-            >
-              <div className="flex justify-between items-end">
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "w-12 h-12 rounded-[1.25rem] flex items-center justify-center transition-all duration-500",
-                    questionTimer <= 5 ? "bg-red-500 text-white shadow-[0_0_20px_rgba(239,68,68,0.4)]" : "bg-red-500/10 text-red-500"
-                  )}>
-                    <Clock size={24} className={cn(questionTimer <= 10 ? "animate-spin" : "animate-pulse")} style={{ animationDuration: questionTimer <= 5 ? '1s' : '2s' }} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-black uppercase tracking-[0.3em] text-red-500/60 leading-none mb-1">Strict Countdown</h3>
-                    <p className="text-sm font-black italic uppercase text-foreground leading-none">Automated Sync Sequence</p>
-                  </div>
-                </div>
-                <div className={cn(
-                  "text-4xl font-black italic tabular-nums tracking-tighter transition-all duration-300",
-                  questionTimer <= 5 ? "text-red-500 scale-125" : "text-foreground/80"
-                )}>
-                  {Math.max(0, questionTimer)}s
-                </div>
-              </div>
-              <div className="h-1.5 w-full bg-muted/40 rounded-full overflow-hidden border border-border/50 shadow-inner">
-                <motion.div 
-                  initial={{ width: "100%" }}
-                  animate={{ width: `${Math.max(0, (questionTimer / 30) * 100)}%` }}
-                  transition={{ duration: 1, ease: "linear" }}
-                  className={cn(
-                    "h-full shadow-[0_0_15px_rgba(239,68,68,0.3)] transition-colors duration-500",
-                    questionTimer <= 5 ? "bg-red-500" : "bg-red-400"
-                  )}
-                />
-              </div>
-            </motion.div>
-          )}
+        {/* Quiz Progress Bar */}
+        <div className="h-1.5 w-full bg-muted shrink-0">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-primary transition-all duration-300"
+          />
+        </div>
 
-          {/* Question Text */}
-          <div className="space-y-6">
-            <h2 className="text-2xl md:text-3xl font-[800] leading-tight tracking-tight text-foreground/90">
+        {/* Main Question + 2x2 Options Container (internal overflow-y-auto, zero full-page scroll) */}
+        <div className="flex-1 min-h-0 h-full overflow-y-auto px-4 sm:px-8 py-5">
+          <div className="min-h-full flex flex-col justify-center gap-4">
+            {isExamMode && !showResults && (
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-red-500/5 border border-red-500/20 text-xs text-red-600 dark:text-red-400 shrink-0">
+                <div className="flex items-center gap-2 font-medium">
+                  <ShieldCheck size={14} />
+                  <span>Exam Mode active · Hints disabled</span>
+                </div>
+                <div className="w-28 h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div
+                    style={{ width: `${Math.max(0, (questionTimer / 30) * 100)}%` }}
+                    className={cn('h-full transition-all duration-500', questionTimer <= 5 ? 'bg-red-500' : 'bg-red-400')}
+                  />
+                </div>
+              </div>
+            )}
+
+            {showHint && !isExamMode && (
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-foreground/80 shrink-0">
+                Focus on key definitions, units, and cause-and-effect relationships from your study material.
+              </div>
+            )}
+
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold leading-snug tracking-tight text-foreground">
               {currentQ.question}
             </h2>
-            
-            <div className="flex flex-wrap items-center gap-6">
-              <span className="text-[10px] font-black text-muted-foreground/30 uppercase tracking-[0.2em]">Targeting concept:</span>
-              <div className="flex gap-3">
-                <span className="px-4 py-1.5 bg-yellow-400/10 text-yellow-600 dark:text-yellow-400 font-extrabold rounded-lg text-[9px] border border-yellow-400/20 uppercase tracking-widest">
-                  Neural Mapping
-                </span>
-                <div className="flex items-center gap-1.5 text-muted-foreground/40 text-[9px] font-bold uppercase tracking-widest">
-                  <FileText size={12} strokeWidth={2.5} />
-                  <span>Pages 12-14</span>
-                </div>
-              </div>
-            </div>
-          </div>
 
-          {/* Hint Area */}
-          {!isExamMode && (
-            <div className="space-y-2">
-              <button 
-                onClick={() => setShowHint(!showHint)}
-                className="w-full p-4 bg-yellow-400/5 border border-yellow-400/10 rounded-2xl flex items-center justify-between text-yellow-600/60 dark:text-yellow-400/60 transition-all group"
-              >
-                <div className="flex items-center gap-3">
-                  <Lightbulb size={18} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
-                  <span className="font-extrabold text-xs tracking-tight">Reveal Hint {showHint ? '(1/1)' : '(0/1)'}</span>
-                </div>
-                <Lock size={16} strokeWidth={2.5} className={cn("transition-all", showHint ? 'rotate-12 scale-0 opacity-0' : 'opacity-100')} />
-              </button>
-              <AnimatePresence>
-                {showHint && (
-                  <motion.div 
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
+            {/* 2x2 Options Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(currentQ.options || []).map((opt: string, oIdx: number) => {
+                const isSelected = userAnswers[currentIdx] === oIdx;
+                return (
+                  <button
+                    key={oIdx}
+                    type="button"
+                    onClick={() => handleSelect(oIdx)}
+                    className={cn(
+                      'w-full px-4 py-3.5 rounded-xl border-2 flex items-center gap-3.5 transition-all text-left group',
+                      isSelected
+                        ? 'border-primary bg-primary/10 shadow-sm'
+                        : 'border-border hover:border-primary/40 bg-muted/20 hover:bg-muted/40'
+                    )}
                   >
-                    <p className="p-5 bg-muted/10 border border-border/40 rounded-2xl text-[13px] italic font-medium text-foreground/60 leading-relaxed">
-                      Focus on interpreting the specific constraints and relationships highlighted in your source material.
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <span
+                      className={cn(
+                        'w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0 tabular-nums transition-colors',
+                        isSelected
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-background text-muted-foreground border-border group-hover:border-primary/40'
+                      )}
+                    >
+                      {oIdx + 1}
+                    </span>
+                    <span className="text-sm sm:text-[15px] font-medium text-foreground leading-snug">
+                      {opt}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
+        </div>
 
-          {isExamMode && (
-            <div className="w-full p-4 bg-red-500/5 border border-red-500/10 rounded-2xl flex items-center gap-4 text-red-500/40">
-              <ShieldCheck size={20} strokeWidth={2.5} />
-              <span className="font-black tracking-widest uppercase text-[10px]">Strict exam protocol • indicators disabled</span>
-            </div>
-          )}
-
-          {/* Options Grid */}
-          <div className="space-y-4">
-             {currentQ.options.map((opt: string, oIdx: number) => {
-               const isSelected = userAnswers[currentIdx] === oIdx;
-               return (
-                 <button
-                   key={oIdx}
-                   onClick={() => handleSelect(oIdx)}
-                   className={cn(
-                     "w-full p-5 md:p-6 rounded-2xl border-2 flex items-center gap-6 transition-all group text-left relative",
-                     isSelected 
-                      ? "border-primary/30 bg-primary/5 dark:bg-primary/10 shadow-sm" 
-                      : "border-muted dark:border-border/10 hover:border-border/30 bg-transparent"
-                   )}
-                 >
-                   <div className={cn(
-                     "w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all",
-                     isSelected ? "border-primary bg-primary/10" : "border-muted group-hover:border-primary/20"
-                   )}>
-                      {isSelected && <div className="w-2 h-2 rounded-full bg-primary" />}
-                   </div>
-                   
-                   <div className="flex items-center gap-5">
-                     <span className="text-[13px] font-black text-muted-foreground/20 italic">{oIdx + 1}</span>
-                     <span className="text-[17px] font-bold tracking-tight text-foreground/80 leading-snug">{opt}</span>
-                   </div>
-                 </button>
-               );
-             })}
+        {/* Compact Footer Controls */}
+        <div className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-t border-border bg-muted/10 shrink-0">
+          <div className="flex items-center gap-3">
+            {!isExamMode && (
+              <button
+                type="button"
+                onClick={prevQuestion}
+                disabled={currentIdx === 0}
+                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold flex items-center gap-1 hover:bg-muted transition-colors disabled:opacity-40 whitespace-nowrap shrink-0"
+              >
+                <ChevronLeft size={14} />
+                <span>Previous</span>
+              </button>
+            )}
+            <span className="hidden sm:inline text-xs text-muted-foreground">
+              Press 1–4 to answer · Enter for next
+            </span>
           </div>
 
-          {/* Footer Controls */}
-          <div className="pt-10 flex justify-between items-center border-t border-border/5">
-            <div className="text-[9px] font-black text-muted-foreground/20 uppercase tracking-[0.4em]">
-               CHALLENGE {currentIdx + 1} // {mcqs.length}
-            </div>
-            <button
-               onClick={nextQuestion}
-               disabled={userAnswers[currentIdx] === undefined}
-               className="px-12 py-5 bg-primary text-primary-foreground rounded-[1.5rem] font-black text-[11px] uppercase tracking-[0.2em] hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-10 disabled:grayscale shadow-xl shadow-primary/10"
-            >
-              {currentIdx === mcqs.length - 1 ? 'Complete Assessment' : 'Proceed Forward'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={nextQuestion}
+            disabled={userAnswers[currentIdx] === undefined}
+            className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-1.5 hover:opacity-95 transition-opacity disabled:opacity-35 whitespace-nowrap shrink-0"
+          >
+            <span>{currentIdx === mcqs.length - 1 ? 'Complete Assessment' : 'Next Question'}</span>
+            <ChevronRight size={15} />
+          </button>
         </div>
       </motion.div>
 
-      {/* Results Modal/Overlay */}
+      {/* Results Modal */}
       <AnimatePresence>
         {showResults && (
-           <motion.div 
-             initial={{ opacity: 0 }}
-             animate={{ opacity: 1 }}
-             className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-3xl flex items-center justify-center p-6"
-           >
-             <motion.div 
-               initial={{ scale: 0.9, y: 20 }}
-               animate={{ scale: 1, y: 0 }}
-               className="max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-card border border-border p-6 sm:p-10 rounded-3xl sm:rounded-[3rem] text-center shadow-4xl relative"
-             >
-                <div className="absolute inset-0 bg-gradient-to-b from-primary/10 to-transparent opacity-20" />
-                
-                <div className="relative">
-                  <div className="w-24 h-24 bg-primary text-primary-foreground rounded-[2rem] flex items-center justify-center text-4xl font-black mx-auto mb-8 shadow-2xl shadow-primary/30">
-                    {Math.round((getScore()/mcqs.length) * 100)}%
-                  </div>
-                  <h2 className="text-4xl font-bold mb-4 italic tracking-tight">{isExamMode ? 'Official Score Verification' : 'Neural Checkpoint Complete'}</h2>
-                  <p className="text-muted-foreground mb-6 text-lg">
-                    {isExamMode 
-                      ? `Final Exam Score: ${getScore()} / ${mcqs.length}. Total Time: ${formatTime(timer)}.` 
-                      : `You achieved ${getScore()} out of ${mcqs.length} correct inferences.`}
-                  </p>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-xl flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              className="max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-card border border-border p-6 sm:p-8 rounded-2xl text-center shadow-2xl relative"
+            >
+              <div className="w-20 h-20 bg-primary text-primary-foreground rounded-2xl flex items-center justify-center text-3xl font-bold mx-auto mb-5 tabular-nums">
+                {Math.round((getScore() / mcqs.length) * 100)}%
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold mb-2 tracking-tight">
+                {isExamMode ? 'Exam Results' : 'Practice Complete'}
+              </h2>
+              <p className="text-muted-foreground mb-5 text-sm sm:text-base tabular-nums">
+                {isExamMode
+                  ? `Final Score: ${getScore()} / ${mcqs.length} · Total Time: ${formatTime(timer)}`
+                  : `You answered ${getScore()} out of ${mcqs.length} questions correctly in ${formatTime(timer)}.`}
+              </p>
 
-                  {user && (
-                    <div className="mb-8 p-5 rounded-2xl bg-muted/30 border border-border text-left space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input
-                          type="text"
-                          value={quizTitleInput}
-                          onChange={(e) => setQuizTitleInput(e.target.value)}
-                          maxLength={120}
-                          placeholder="Quiz title..."
-                          className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold"
-                        />
-                        <select
-                          value={quizSubjectInput}
-                          onChange={(e) => setQuizSubjectInput(e.target.value)}
-                          className="px-3 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold"
-                        >
-                          <option value="general">General</option>
-                          <option value="chemistry">Chemistry</option>
-                          <option value="physics">Physics</option>
-                          <option value="biology">Biology</option>
-                          <option value="computer">Computer</option>
-                          <option value="math">Mathematics</option>
-                          <option value="electrical">Electrical Eng.</option>
-                        </select>
-                      </div>
-                      <input
-                        type="text"
-                        value={quizNotesInput}
-                        onChange={(e) => setQuizNotesInput(e.target.value)}
-                        maxLength={1000}
-                        placeholder="Optional study notes..."
-                        className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs"
-                      />
-                      {saveFeedback && (
-                        <p
-                          className={cn(
-                            'text-xs font-bold',
-                            saveFeedback.type === 'success' ? 'text-emerald-500' : 'text-red-500'
-                          )}
-                        >
-                          {saveFeedback.message}
-                        </p>
-                      )}
-                      <button
-                        onClick={handleSaveCurrentQuiz}
-                        disabled={savingQuiz || Boolean(quizSavedId)}
-                        className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-emerald-500 transition-all disabled:opacity-60"
-                      >
-                        {savingQuiz ? (
-                          <Loader2 size={14} className="animate-spin" />
-                        ) : quizSavedId ? (
-                          <CheckCircle2 size={14} />
-                        ) : (
-                          <Save size={14} />
-                        )}
-                        <span>{quizSavedId ? 'Saved to Cloud' : 'Save Quiz Result'}</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {getScore() < mcqs.length && (
-                    <div className="mb-6 p-4 rounded-2xl bg-rose-500/5 border border-rose-500/20 text-left space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-black text-rose-500 uppercase tracking-wider">
-                          <ShieldAlert size={14} />
-                          <span>AI Misconception Detector ({mcqs.length - getScore()} missed)</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={diagnosingMisc}
-                            onClick={async () => {
-                              setDiagnosingMisc(true);
-                              const wrongList = mcqs
-                                .map((q, idx) => ({ q, idx, chosen: userAnswers[idx] }))
-                                .filter((item) => item.chosen !== item.q.correctIndex)
-                                .slice(0, 5)
-                                .map(
-                                  (item) =>
-                                    `Q: ${item.q.question}\nStudent chose: ${item.q.options[item.chosen ?? 0]}\nCorrect: ${item.q.options[item.q.correctIndex]}`
-                                )
-                                .join('\n---\n');
-                              try {
-                                const res = await aiService.labAssistant({
-                                  action: 'misconception-diagnose',
-                                  subject: quizSubjectInput,
-                                  topic: quizTitleInput || 'Quiz Mistakes',
-                                  context: wrongList,
-                                  language,
-                                });
-                                setMisconceptionReport(res);
-                              } catch (err: unknown) {
-                                setMisconceptionReport(
-                                  err instanceof Error ? err.message : 'Unable to diagnose mistakes right now.'
-                                );
-                              } finally {
-                                setDiagnosingMisc(false);
-                              }
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-[11px] font-bold hover:bg-rose-600 disabled:opacity-50 cursor-pointer"
-                          >
-                            {diagnosingMisc ? 'Analyzing...' : 'Explain Mistakes & Lab Fix'}
-                          </button>
-                          {['physics', 'chemistry', 'biology', 'computer', 'math', 'electrical'].includes(
-                            quizSubjectInput
-                          ) && (
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/subject/${quizSubjectInput}?tab=tool`)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-background text-[11px] font-bold hover:border-primary cursor-pointer"
-                            >
-                              <span>Open Lab</span>
-                              <ArrowRight size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {misconceptionReport && (
-                        <div className="p-3 rounded-xl bg-background/80 border border-border prose prose-xs dark:prose-invert max-w-none max-h-48 overflow-y-auto">
-                          <Markdown>{misconceptionReport}</Markdown>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  <div className="flex gap-4">
-                    <button 
-                      onClick={() => { setMcqs([]); setShowResults(false); setInputText(''); setMisconceptionReport(''); }}
-                      className="flex-1 py-5 bg-muted rounded-2xl font-bold border border-border hover:bg-muted/80 transition-all uppercase tracking-widest text-xs"
+              {user && (
+                <div className="mb-5 p-4 rounded-xl bg-muted/30 border border-border text-left space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="text"
+                      value={quizTitleInput}
+                      onChange={(e) => setQuizTitleInput(e.target.value)}
+                      maxLength={120}
+                      placeholder="Quiz title..."
+                      className="sm:col-span-2 px-3 py-2 rounded-lg bg-background border border-border text-sm font-medium"
+                    />
+                    <select
+                      value={quizSubjectInput}
+                      onChange={(e) => setQuizSubjectInput(e.target.value)}
+                      className="px-3 py-2 rounded-lg bg-background border border-border text-sm font-medium"
                     >
-                      Try New Topic
-                    </button>
-                    <button 
-                      onClick={() => { setShowResults(false); setCurrentIdx(0); setUserAnswers({}); setTimer(0); setQuizSavedId(null); setSaveFeedback(null); setMisconceptionReport(''); }}
-                      className="flex-1 py-5 bg-primary text-primary-foreground rounded-2xl font-bold shadow-xl shadow-primary/20 hover:scale-105 transition-all uppercase tracking-widest text-xs"
-                    >
-                      Retry Challenge
-                    </button>
+                      <option value="general">General</option>
+                      <option value="chemistry">Chemistry</option>
+                      <option value="physics">Physics</option>
+                      <option value="biology">Biology</option>
+                      <option value="computer">Computer</option>
+                      <option value="math">Mathematics</option>
+                      <option value="electrical">Electrical Eng.</option>
+                    </select>
                   </div>
+                  <input
+                    type="text"
+                    value={quizNotesInput}
+                    onChange={(e) => setQuizNotesInput(e.target.value)}
+                    maxLength={1000}
+                    placeholder="Optional study notes..."
+                    className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs"
+                  />
+                  {saveFeedback && (
+                    <p
+                      className={cn(
+                        'text-xs font-medium',
+                        saveFeedback.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'
+                      )}
+                    >
+                      {saveFeedback.message}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentQuiz}
+                    disabled={savingQuiz || Boolean(quizSavedId)}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-xs flex items-center justify-center gap-2 hover:bg-emerald-500 transition-colors disabled:opacity-60"
+                  >
+                    {savingQuiz ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : quizSavedId ? (
+                      <CheckCircle2 size={14} />
+                    ) : (
+                      <Save size={14} />
+                    )}
+                    <span>{quizSavedId ? 'Saved to Cloud' : 'Save Quiz Result'}</span>
+                  </button>
                 </div>
-             </motion.div>
-           </motion.div>
+              )}
+
+              {getScore() < mcqs.length && (
+                <div className="mb-5 p-4 rounded-xl bg-rose-500/5 border border-rose-500/20 text-left space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-rose-500">
+                      <ShieldAlert size={14} />
+                      <span>AI Misconception Detector ({mcqs.length - getScore()} missed)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={diagnosingMisc}
+                        onClick={async () => {
+                          setDiagnosingMisc(true);
+                          const wrongList = mcqs
+                            .map((q, idx) => ({ q, idx, chosen: userAnswers[idx] }))
+                            .filter((item) => item.chosen !== item.q.correctIndex)
+                            .slice(0, 5)
+                            .map(
+                              (item) =>
+                                `Q: ${item.q.question}\nStudent chose: ${item.q.options[item.chosen ?? 0]}\nCorrect: ${item.q.options[item.q.correctIndex]}`
+                            )
+                            .join('\n---\n');
+                          try {
+                            const res = await aiService.labAssistant({
+                              action: 'misconception-diagnose',
+                              subject: quizSubjectInput,
+                              topic: quizTitleInput || 'Quiz Mistakes',
+                              context: wrongList,
+                              language,
+                            });
+                            setMisconceptionReport(res);
+                          } catch (err: unknown) {
+                            setMisconceptionReport(
+                              err instanceof Error ? err.message : 'Unable to diagnose mistakes right now.'
+                            );
+                          } finally {
+                            setDiagnosingMisc(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-600 disabled:opacity-50"
+                      >
+                        {diagnosingMisc ? 'Analyzing...' : 'Explain Mistakes'}
+                      </button>
+                      {['physics', 'chemistry', 'biology', 'computer', 'math', 'electrical'].includes(
+                        quizSubjectInput
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/subject/${quizSubjectInput}?tab=tool`)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-background text-xs font-semibold hover:border-primary"
+                        >
+                          <span>Open Lab</span>
+                          <ArrowRight size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {misconceptionReport && (
+                    <div className="p-3 rounded-lg bg-background/80 border border-border prose prose-xs dark:prose-invert max-w-none max-h-40 overflow-y-auto">
+                      <Markdown>{misconceptionReport}</Markdown>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMcqs([]);
+                    setShowResults(false);
+                    setInputText('');
+                    setMisconceptionReport('');
+                  }}
+                  className="flex-1 py-3 bg-muted rounded-xl font-semibold border border-border hover:bg-muted/80 transition-colors text-xs sm:text-sm"
+                >
+                  Try New Topic
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResults(false);
+                    setCurrentIdx(0);
+                    setUserAnswers({});
+                    setTimer(0);
+                    setQuizSavedId(null);
+                    setSaveFeedback(null);
+                    setMisconceptionReport('');
+                  }}
+                  className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-95 transition-opacity text-xs sm:text-sm"
+                >
+                  Retry Quiz
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

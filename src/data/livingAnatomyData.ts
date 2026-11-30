@@ -13,22 +13,22 @@ export type OrganismId = string;
 const CORE_ORGANISMS: OrganismDefinition[] = [
   {
     id: 'human',
-    name: 'Human Body',
+    name: 'Human Body Atlas',
     scientificName: 'Homo sapiens',
     category: 'Human Anatomy',
     categoryKey: 'human',
     overview:
-      'Interactive full-body human anatomy atlas—peel skin and musculature layers, isolate organ systems, hide structures to dissect deeper tissues, and inspect 3D physiological motion.',
+      'StudyFi-grade interactive 3D human anatomy atlas—peel sculpted skin and striated musculature layers, dissect cranial, thoracic, spinal, and visceral systems, and observe real-time cardiac, respiratory, and neural physiology.',
     defaultCamera: {
-      position: [0.35, 2.15, 4.75],
-      target: [0, 1.78, 0],
+      position: [0.32, 2.08, 4.45],
+      target: [0, 1.75, 0],
     },
     parts: [
       {
         id: 'brain',
         name: 'Brain & Cranial Core',
         system: 'Nervous System',
-        summary: 'Cerebral hemispheres, cerebellum, and brainstem coordinating cognition and autonomic vitals.',
+        summary: 'Gyri-sculpted cerebral hemispheres, temporal lobes, foliated cerebellum, pons, and medulla.',
         functionality:
           'Processes cortical sensory input, governs voluntary motor commands, consolidates memory, and regulates breathing and heart rate via the medulla and pons.',
         keyFacts: [
@@ -42,7 +42,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'nervous_network',
         name: 'Spinal Cord & Peripheral Nerves',
         system: 'Nervous System',
-        summary: 'Spinal tract, brachial plexus, intercostal nerves, and sciatic/femoral branches.',
+        summary: 'Spinal tract, vagus nerve, brachial plexus, intercostal nerves, femoral and sciatic branches.',
         functionality:
           'Relays rapid bidirectional action potentials between the brain and skeletal muscles, skin receptors, and visceral organs.',
         keyFacts: [
@@ -56,7 +56,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'eyes_senses',
         name: 'Eyes & Optic Pathways',
         system: 'Nervous & Sensory',
-        summary: 'Paired ocular globes seated in the orbital sockets with posterior optic nerves.',
+        summary: 'Paired ocular globes with radial iris, cornea, sclera, and posterior optic tracts.',
         functionality:
           'Refracts light through the cornea and crystalline lens onto retinal photoreceptors, transmitting visual signals down the optic nerves to the visual cortex.',
         keyFacts: [
@@ -70,7 +70,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'heart',
         name: 'Heart (Four Chambers)',
         system: 'Circulatory System',
-        summary: 'Muscular four-chambered pump driving pulmonary and systemic blood circulation.',
+        summary: 'Left-tilted muscular apex, four chambers, pulmonary trunk, and LAD/RCA coronary arteries.',
         functionality:
           'Contracts in coordinated Lub-Dub cycles: right chambers pump deoxygenated blood to the lungs while the thick left ventricle ejects oxygenated blood into the aorta.',
         keyFacts: [
@@ -84,9 +84,9 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'vascular',
         name: 'Arterial & Venous Tree',
         system: 'Circulatory System',
-        summary: 'Aorta, carotid, subclavian, iliac/femoral arteries paired with venae cavae and jugular veins.',
+        summary: 'Aortic arch, carotid/jugular, brachial, and iliac/femoral vessels with live RBC circulation.',
         functionality:
-          'Distributes oxygenated blood and hormones under arterial pressure while returning venous blood via one-way venous valves and the hepatic portal system.',
+          'Distributes oxygenated blood and hormones under arterial pressure while returning venous blood via one-way venous valves and the venae cavae.',
         keyFacts: [
           'Aorta arches superiorly before descending along the thoracic spine',
           'Superior and inferior vena cava empty directly into the right atrium',
@@ -98,7 +98,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'lungs',
         name: 'Lungs, Trachea & Diaphragm',
         system: 'Respiratory System',
-        summary: 'Cartilage-ringed airway, bronchial branches, elastic lungs, and muscular diaphragm dome.',
+        summary: 'Three-lobed right lung, cardiac-notched left lung, ringed trachea, bronchi, and diaphragm.',
         functionality:
           'Diaphragm contraction lowers thoracic pressure to draw air down the trachea and bronchi into ~300 million alveoli for O₂/CO₂ gas exchange.',
         keyFacts: [
@@ -112,7 +112,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'liver',
         name: 'Liver & Gallbladder',
         system: 'Digestive System',
-        summary: 'Bilobed metabolic gland and emerald gallbladder tucked beneath the right diaphragm.',
+        summary: 'Wedge-shaped asymmetric right/left hepatic lobes and emerald gallbladder.',
         functionality:
           'Detoxifies portal blood, regulates blood glucose via glycogenolysis, synthesizes plasma proteins, and produces bile stored in the gallbladder for lipid digestion.',
         keyFacts: [
@@ -126,7 +126,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'stomach',
         name: 'Esophagus & Stomach',
         system: 'Digestive System',
-        summary: 'Muscular esophagus and J-shaped gastric chamber with protective mucosal folds.',
+        summary: 'Muscular esophagus and J-shaped distensible gastric chamber with mucosal curvatures.',
         functionality:
           'Propels swallowed food via peristalsis into the stomach, where hydrochloric acid (pH ~1.8) and pepsin digest proteins into semi-liquid chyme.',
         keyFacts: [
@@ -140,12 +140,12 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'intestines',
         name: 'Small & Large Intestines',
         system: 'Digestive System',
-        summary: 'Coiled jejunum/ileum loops framed by the haustrated colon and appendix.',
+        summary: 'Coiled jejunum/ileum loops framed by the haustrated colon and vermiform appendix.',
         functionality:
           'Villi and microvilli absorb amino acids, sugars, lipids, and vitamins in the small intestine while the colon reclaims water and electrolytes.',
         keyFacts: [
           'Small intestine spans ~6 meters with enormous microvilli surface area',
-          'Large intestine features ascending, transverse, descending, and sigmoid segments',
+          'Haustra pouches segment the ascending, transverse, descending, and sigmoid colon',
           'Continuous smooth-muscle peristalsis advances luminal contents',
         ],
         accentHex: '#d97757',
@@ -168,7 +168,7 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         id: 'kidneys',
         name: 'Kidneys, Ureters & Bladder',
         system: 'Urinary System',
-        summary: 'Retroperitoneal kidneys with adrenal caps, descending ureters, and pelvic urinary bladder.',
+        summary: 'Hilum-sculpted retroperitoneal kidneys, descending ureters, and pelvic urinary bladder.',
         functionality:
           'Nephrons filter blood plasma to excrete nitrogenous wastes while balancing water, electrolytes, blood pH, and arterial blood pressure.',
         keyFacts: [
@@ -179,46 +179,102 @@ const CORE_ORGANISMS: OrganismDefinition[] = [
         accentHex: '#b91c1c',
       },
       {
-        id: 'skeleton',
-        name: 'Full Human Skeleton',
+        id: 'skull',
+        name: 'Skull & Craniofacial Skeleton',
         system: 'Skeletal System',
-        summary: 'Skull, mandible, vertebral column, thoracic ribcage, clavicles, pelvis, and limb bones.',
+        summary: 'Sculpted neurocranium, orbital rims, zygomatic arches, nasal bridge, maxilla, teeth, and mandible.',
         functionality:
-          'Provides rigid leverage for movement, shields brain and thoracic viscera, produces blood cells inside red marrow, and banks calcium/phosphate reserves.',
+          'Encases and cushions the brain, anchors ocular and olfactory sensory organs, and hinges the mandible for speech and mastication.',
         keyFacts: [
-          'Adult human skeleton consists of 206 articulated bones',
-          'Femur is the longest, heaviest, and strongest bone in the body',
-          'Ribcage flexes outward slightly with each breath cycle',
+          '22 cranial and facial bones lock together along fibrous sutures',
+          'Mandible is the only freely movable bone of the skull via the TMJ',
+          'Paranasal sinuses lighten skull weight and resonate vocal tone',
         ],
-        accentHex: '#ebe4d4',
+        accentHex: '#f1e8d6',
       },
       {
-        id: 'muscles',
-        name: 'Skeletal Musculature',
-        system: 'Muscular System',
-        summary: 'Striated pectorals, deltoids, rectus abdominis, obliques, quadriceps, and calves.',
+        id: 'spine_bones',
+        name: 'Vertebral Column & Sacrum',
+        system: 'Skeletal System',
+        summary: '24 articulated cervical/thoracic/lumbar vertebrae, intervertebral discs, and sacrum.',
         functionality:
-          'Contracts along sarcomere myofibril fibers to move joints, stabilize posture, protect abdominal viscera, and generate thermoregulatory body heat.',
+          'Maintains upright S-curved posture, absorbs axial shock via fibrocartilage discs, and shields the delicate spinal cord inside the vertebral canal.',
         keyFacts: [
-          'Over 600 skeletal muscles account for ~40% of adult body mass',
-          'Rectus abdominis is divided by tendinous intersections into paired bellies',
-          'Quadriceps femoris is the strongest extensor group in the lower limb',
+          'Includes 7 cervical, 12 thoracic, and 5 lumbar vertebrae above the sacrum',
+          'Nucleus pulposus inside each intervertebral disc distributes compressive load',
+          'Physiological lordosis and kyphosis balance head weight over the pelvis',
+        ],
+        accentHex: '#e5dcc8',
+      },
+      {
+        id: 'ribcage',
+        name: 'Thoracic Ribcage & Sternum',
+        system: 'Skeletal System',
+        summary: 'Manubrium, sternal body, xiphoid, 12 pairs of curved ribs, and hyaline costal cartilages.',
+        functionality:
+          'Forms a protective semi-rigid cage around heart, lungs, and great vessels while elevating outward during inspiration to expand intrathoracic volume.',
+        keyFacts: [
+          'Ribs 1–7 are true ribs; 8–10 are false ribs; 11–12 are floating ribs',
+          'Costal cartilage provides elastic recoil during passive exhalation',
+          'Manubriosternal angle marks the landmark for the 2nd rib and tracheal bifurcation',
+        ],
+        accentHex: '#dce6f2',
+      },
+      {
+        id: 'pelvis_limbs_bones',
+        name: 'Pelvis & Limb Skeleton',
+        system: 'Skeletal System',
+        summary: 'Clavicles, scapulae, flared humerus/radius/ulna, iliac pelvis, femur, patella, tibia, and fibula.',
+        functionality:
+          'Transmits upper- and lower-body forces across ball-and-socket and hinge joints while storing red bone marrow and mineral calcium reserves.',
+        keyFacts: [
+          'Femur is the longest and strongest bone, angled medially at the femoral neck',
+          'Scapula and clavicle form a mobile pectoral girdle for 360° arm reach',
+          'Pelvic acetabulum forms a deep socket stabilizing weight-bearing locomotion',
+        ],
+        accentHex: '#e2d7c2',
+      },
+      {
+        id: 'muscles_torso',
+        name: 'Head, Neck & Torso Musculature',
+        system: 'Muscular System',
+        summary: 'Sternocleidomastoid, trapezius, pectoralis major fans, rectus abdominis, and external obliques.',
+        functionality:
+          'Rotates the head and shoulders, adducts the arms, stabilizes spinal posture, assists forced respiration, and compresses abdominal viscera.',
+        keyFacts: [
+          'Tendinous intersections divide the rectus abdominis along the linea alba',
+          'Pectoralis major fibers twist cleanly toward their humeral insertion',
+          'External obliques stabilize lateral trunk flexion and rotation',
         ],
         accentHex: '#b91c2e',
+      },
+      {
+        id: 'muscles_limbs',
+        name: 'Upper & Lower Limb Musculature',
+        system: 'Muscular System',
+        summary: 'Deltoids, biceps, forearm flexors, gluteals, quadriceps, calves, patellar & Achilles tendons.',
+        functionality:
+          'Generates coordinated leverage across shoulder, elbow, hip, knee, and ankle joints through sarcomere contraction transmitted via dense collagen tendons.',
+        keyFacts: [
+          'Quadriceps femoris extends the knee via the patellar tendon',
+          'Achilles tendon is the thickest and strongest tendon in the human body',
+          'Three-headed deltoid abducts, flexes, and extends the glenohumeral joint',
+        ],
+        accentHex: '#c82333',
       },
       {
         id: 'outer_body',
         name: 'Integumentary Skin Envelope',
         system: 'Integumentary System',
-        summary: 'Anatomically sculpted epidermal/dermal body envelope housing touch and sweat glands.',
+        summary: 'Anatomically sculpted continuous epidermal/dermal body contour with facial & limb landmarks.',
         functionality:
           'Protects deeper tissues against pathogens and UV radiation, synthesizes vitamin D, senses touch/temperature, and dissipates heat via perspiration.',
         keyFacts: [
           'Skin is the body’s largest organ (~1.8 m² surface area in adults)',
-          'Peel or Hide this layer to inspect striated muscles and internal organs',
+          'Toggle Realistic Skin or adjust Shell Opacity to inspect deeper tissues',
           'Dermal capillary beds dilate or constrict to regulate core temperature',
         ],
-        accentHex: '#94a3b8',
+        accentHex: '#e4bfa8',
       },
     ],
   },

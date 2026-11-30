@@ -17,15 +17,18 @@ import {
   Dna,
   Download,
   ExternalLink,
+  FileCheck2,
   FileDown,
   FileQuestion,
   FileText,
   FlaskConical,
   Image as ImageIcon,
   MessageSquare,
+  Mic,
   Play,
   Search,
   Star,
+  Swords,
   Target,
   Trash2,
   Trophy,
@@ -968,7 +971,25 @@ export default function StudentDashboard() {
         </div>
 
         {/* Study Tools Shortcut Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <StudyToolButton
+            icon={<FileCheck2 size={16} />}
+            title="Handwritten Grader"
+            subtitle="Photo → Examiner marks & fixes"
+            onClick={() => navigate('/handwritten-grader')}
+          />
+          <StudyToolButton
+            icon={<Mic size={16} />}
+            title="AI Viva Examiner"
+            subtitle="Notes/PDF → Voice viva test"
+            onClick={() => navigate('/viva-examiner')}
+          />
+          <StudyToolButton
+            icon={<Swords size={16} />}
+            title="1v1 Quiz Battle"
+            subtitle="4-digit room multiplayer sprint"
+            onClick={() => navigate('/quiz-battle')}
+          />
           <StudyToolButton
             icon={<CalendarDays size={16} />}
             title="Study Planner"

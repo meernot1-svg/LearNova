@@ -165,6 +165,37 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "planDate", "title", "subject", "durationMinutes", "priority", "focusReason", "actionRoute", "completed", "isAiSuggested", "createdAt", "updatedAt"]
+    },
+    "QuizBattle": {
+      "title": "QuizBattle",
+      "description": "Real-time 1v1 multiplayer MCQ quiz sprint room keyed by a 4-digit room code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "language": { "type": "string", "enum": ["en", "sd", "ur", "ur-latn"] },
+        "status": { "type": "string", "enum": ["waiting", "active", "finished"] },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostScore": { "type": "integer" },
+        "hostAnswered": { "type": "integer" },
+        "hostAnswers": { "type": "array" },
+        "hostFinishedAtMs": { "type": "integer" },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 80 },
+        "guestScore": { "type": "integer" },
+        "guestAnswered": { "type": "integer" },
+        "guestAnswers": { "type": "array" },
+        "guestFinishedAtMs": { "type": "integer" },
+        "questions": { "type": "array" },
+        "questionDurationSeconds": { "type": "integer" },
+        "startedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomCode", "subject", "topic", "language", "status", "hostId", "hostName", "hostScore", "hostAnswered", "hostAnswers", "hostFinishedAtMs", "guestId", "guestName", "guestScore", "guestAnswered", "guestAnswers", "guestFinishedAtMs", "questions", "questionDurationSeconds", "startedAtMs", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -207,6 +238,10 @@
     "/studyChecklistItems/{taskId}": {
       "schema": "StudyChecklistItem",
       "description": "User-owned daily study checklist tasks."
+    },
+    "/quizBattles/{roomCode}": {
+      "schema": "QuizBattle",
+      "description": "Real-time 1v1 quiz battle sprint rooms keyed by a 4-digit room code."
     }
   }
 }

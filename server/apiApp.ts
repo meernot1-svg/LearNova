@@ -530,14 +530,50 @@ function verifyAdminSessionToken(token: string): boolean {
 function resolveLanguageInstruction(rawLang: unknown): string {
   switch (rawLang) {
     case 'ur':
-      return 'Respond clearly in standard Urdu (اردو script) while keeping scientific symbols, units, and formulas accurate.';
+      return 'Respond clearly in standard Urdu (اردو script) while keeping mathematical expressions, scientific symbols, units, and formulas accurate.';
     case 'ur-latn':
-      return 'Respond in clear, natural Roman Urdu (Urdu written in Latin letters) while keeping scientific terms and formulas accurate.';
+      return 'Respond in clear, natural Roman Urdu (Urdu written in Latin letters) while keeping mathematical expressions, scientific terms, and formulas clear.';
     case 'sd':
-      return 'Respond clearly in standard Sindhi (سنڌي script) while preserving accurate scientific symbols and formulas.';
+      return 'Respond strictly in pure, authentic standard Sindhi (سنڌي script using Sindhi words like آهي، ٿو، ڪري، ۾، ۽، جو، جي) — NEVER mix Urdu words (like میں، یہ، ہے) or unrelated scripts. Keep mathematical equations, algebraic steps, numbers, units, and scientific formulas accurate and legible alongside clear Sindhi explanations.';
     default:
       return '';
   }
+}
+
+function detectExplainLanguage(
+  prompt: string,
+  requestedLang: unknown,
+  autoDetect = true,
+  forceSindhi = false
+): 'en' | 'ur' | 'ur-latn' | 'sd' {
+  if (forceSindhi) return 'sd';
+
+  const normalizedReq: 'en' | 'ur' | 'ur-latn' | 'sd' =
+    requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn'
+      ? requestedLang
+      : 'en';
+
+  if (autoDetect && prompt.trim()) {
+    // Explicit user intent in prompt
+    if (/\b(in\s+sindhi|sindhi\s+m[ei]n?|sindhi\s+translation|translate\s+to\s+sindhi)\b/i.test(prompt) || /سنڌي[ءَ]?\s*(۾|تي)/.test(prompt)) {
+      return 'sd';
+    }
+    if (/\b(in\s+urdu|urdu\s+m[ei]n?|translate\s+to\s+urdu)\b/i.test(prompt) || /اردو\s*میں/.test(prompt)) {
+      return 'ur';
+    }
+    // Distinct Sindhi Perso-Arabic letters (ڌ ڏ ڳ ڱ ڄ ڃ ڇ ڦ ڀ ٿ ٽ ٺ ڊ ڍ ڙ ڻ ڪ ۽ ه) or common Sindhi tokens
+    const hasSindhiChars = /[ڌڏڳڱڄڃڇڦڀٿٽٺڊڍڙڻڪ۽ھ]/.test(prompt) || /(آهي|ٿو|ٿي|ڪريو|سمجهايو|ڳوليو|جيڪڏهن|هجي)/.test(prompt);
+    if (hasSindhiChars) {
+      return 'sd';
+    }
+    // Distinct Urdu markers when no Sindhi markers found
+    const hasUrduChars = /[ےںٹڈڑ]/.test(prompt) || /(کیجئے|سمجھائیں|ہے|ہیں|میں|اور|کیا)/.test(prompt);
+    if (hasUrduChars) {
+      return 'ur';
+    }
+  }
+
+  return normalizedReq;
 }
 
 const VALID_LAB_ASSISTANT_ACTIONS = new Set([
@@ -1083,19 +1119,24 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // AI Concept Explainer
+  // AI Homework Solver, Math Numericals & Concept Explainer
   app.post('/api/ai/explain', async (req, res) => {
     try {
       const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
       const base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image : undefined;
       const mimeType = req.body?.mimeType;
+      const autoDetectLanguage = req.body?.autoDetectLanguage !== false;
+      const translateToSindhi = req.body?.translateToSindhi === true;
+
+      const defaultInstruction =
+        'You are Learnify AI Homework Solver & Concept Tutor. Solve math equations, word problems, physics/chemistry numericals, homework questions (from text, photos, or PDFs), coding tasks, and science diagrams thoroughly. For math/numerical homework, present clear sections for Given Data, Formula/Method, Step-by-Step Solution, Final Answer (bolded), and Verification. For conceptual or diagram questions, explain each part clearly with real-world examples. Format equations cleanly using readable Unicode math symbols (×, ÷, √, ², ³, ±, π, (a / b)) instead of raw $...$ or \\frac LaTeX delimiters. Only when a visual diagram genuinely clarifies geometry, circuits, biology, or physics, include a clean valid SVG diagram (with explicit viewBox="0 0 560 320" and clear readable dark text labels) inside a ```svg code block. Do NOT output ```mermaid blocks.';
       const instruction =
         typeof req.body?.instruction === 'string' && req.body.instruction.trim()
           ? req.body.instruction.trim().slice(0, 2000)
-          : 'Answer with clear, structured text and include SVG or Mermaid diagram code if relevant. Wrap diagrams in ```mermaid or ```svg blocks.';
+          : defaultInstruction;
 
       if (!prompt && !base64Image) {
-        return res.status(400).json({ error: 'Provide a concept prompt or upload an image/PDF.' });
+        return res.status(400).json({ error: 'Provide a homework question, math problem, or upload an image/PDF.' });
       }
       if (prompt.length > 20000) {
         return res.status(400).json({ error: 'Prompt must be 20,000 characters or fewer.' });
@@ -1104,9 +1145,30 @@ export function createApiApp(): express.Express {
         return res.status(400).json({ error: 'Unsupported file type. Please upload an image or PDF.' });
       }
 
-      const langInstruction = resolveLanguageInstruction(req.body?.language);
-      const finalInstruction = langInstruction ? `${instruction} ${langInstruction}` : instruction;
-      const finalPrompt = prompt || 'Explain the educational concepts depicted in this material.';
+      const detectedLanguage = detectExplainLanguage(
+        prompt,
+        req.body?.language,
+        autoDetectLanguage,
+        translateToSindhi
+      );
+      const langInstruction = resolveLanguageInstruction(detectedLanguage);
+      const mathCleanRule =
+        'Format all mathematical expressions using clean readable symbols (×, ÷, √, ², ³, ±, π, (a / b)) without raw $...$ LaTeX dollar signs.';
+      const finalInstruction = langInstruction
+        ? `CRITICAL OUTPUT LANGUAGE RULE: ${langInstruction} Even if the user prompt, equations, or uploaded worksheet/diagram image are in English, write ALL section headings, explanations, and step commentary in that target language (translate headings naturally). ${mathCleanRule}\n\n${instruction}\n\nREMINDER: ${langInstruction}`
+        : `${instruction}\n\n${mathCleanRule}`;
+
+      const basePrompt =
+        prompt ||
+        'Carefully examine the uploaded image or document. If it contains math problems, equations, or homework questions, solve every problem completely step-by-step. If it shows a diagram or concept, explain every labeled part and underlying principle clearly.';
+      const finalPrompt =
+        detectedLanguage === 'sd'
+          ? `[Output Language: Pure Standard Sindhi (سنڌي script) — translate all headings and explanations into Sindhi while keeping math equations/numbers exact]\n\n${basePrompt}`
+          : detectedLanguage === 'ur'
+          ? `[Output Language: Standard Urdu (اردو script) — translate all headings and explanations into Urdu while keeping math equations/numbers exact]\n\n${basePrompt}`
+          : detectedLanguage === 'ur-latn'
+          ? `[Output Language: Clear Roman Urdu — write explanations in Roman Urdu while keeping math equations exact]\n\n${basePrompt}`
+          : basePrompt;
 
       const text = await executeWithAiFallback(
         async () => {
@@ -1133,18 +1195,27 @@ export function createApiApp(): express.Express {
           }
           parts.push({ text: finalPrompt });
 
-          const response = await ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
-            contents: { parts },
-            config: {
-              systemInstruction: finalInstruction,
-            },
-          });
-          return response.text || '';
+          let lastErr: unknown;
+          for (const model of ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']) {
+            try {
+              const response = await ai.models.generateContent({
+                model,
+                contents: { parts },
+                config: {
+                  systemInstruction: finalInstruction,
+                },
+              });
+              const out = (response.text || '').trim();
+              if (out) return out;
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          throw lastErr || new Error('Gemini explainer failed to produce an answer.');
         }
       );
 
-      return res.json({ text });
+      return res.json({ text, detectedLanguage });
     } catch (err) {
       return sendAiError(res, err, '/api/ai/explain');
     }
@@ -1224,21 +1295,20 @@ export function createApiApp(): express.Express {
             const promptPart = {
               text: 'Transcribe the student question from this audio accurately into standard Sindhi script (سنڌي). If scientific English words are mixed in, write them cleanly inside the Sindhi question. Return only the transcribed question.',
             };
-            try {
-              const transcribeRes = await ai.models.generateContent({
-                model: 'gemini-3.5-transcribe',
-                contents: { parts: [audioPart, promptPart] },
-              });
-              const t = (transcribeRes.text || '').trim();
-              if (t) return t;
-            } catch {
-              // Fallback to multimodal Gemini 4 Hydrogen audio understanding
+            let lastErr: unknown;
+            for (const audioModel of ['gemini-3.5-transcribe', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite']) {
+              try {
+                const transcribeRes = await ai.models.generateContent({
+                  model: audioModel,
+                  contents: { parts: [audioPart, promptPart] },
+                });
+                const t = (transcribeRes.text || '').trim();
+                if (t) return t;
+              } catch (err) {
+                lastErr = err;
+              }
             }
-            const fallbackRes = await ai.models.generateContent({
-              model: 'gemini-4-hydrogen',
-              contents: { parts: [audioPart, promptPart] },
-            });
-            return (fallbackRes.text || '').trim();
+            throw lastErr || new Error('Gemini audio transcription failed.');
           }
         );
 
@@ -1320,7 +1390,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           contents: userPrompt,
           config: {
             systemInstruction: systemPrompt,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1768,7 +1838,7 @@ ${strongSummary || 'None recorded yet'}`;
             contents: userPrompt,
             config: {
               systemInstruction: systemPrompt,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -1902,6 +1972,734 @@ ${strongSummary || 'None recorded yet'}`;
       return res.json({ text });
     } catch (err) {
       return sendAiError(res, err, '/api/ai/lab-assistant');
+    }
+  });
+
+  // Handwritten Exam & Homework Grader (Photo -> Examiner Marks)
+  app.post('/api/ai/grade-handwriting', async (req, res) => {
+    try {
+      const base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';
+      const mimeType = req.body?.mimeType;
+      const questionText = typeof req.body?.questionText === 'string' ? req.body.questionText.trim().slice(0, 4000) : '';
+      const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim().slice(0, 80) : 'Mathematics & Science';
+      const boardStandard =
+        typeof req.body?.boardStandard === 'string' && req.body.boardStandard.trim()
+          ? req.body.boardStandard.trim().slice(0, 120)
+          : 'Board / University Exam Standard';
+      const rawMaxMarks = Number(req.body?.maxMarks);
+      const maxMarks = Number.isFinite(rawMaxMarks) ? Math.min(100, Math.max(1, Math.round(rawMaxMarks))) : 10;
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      if (!base64Image) {
+        return res.status(400).json({ error: 'Please upload a photo of the handwritten solution.' });
+      }
+      if (base64Image.length > 10_000_000) {
+        return res.status(400).json({ error: 'Uploaded image is too large. Please keep it under 4 MB.' });
+      }
+      if (typeof mimeType !== 'string' || !mimeType.startsWith('image/')) {
+        return res.status(400).json({ error: 'Unsupported file type. Please upload a JPG, PNG, or WebP photo.' });
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Write all explanations, mistake feedback, criteria notes, tips, and the full 100% corrected solution in clear academic English.',
+        sd: 'Write ALL examiner feedback, criteria notes, mistake explanations, improvement tips, and the full 100% corrected solution strictly in authentic standard Sindhi script (سنڌي: آهي، ٿو، ڪريو، غلطي، صحيح حل). Keep mathematical equations/symbols/SI units exact and clean alongside Sindhi prose.',
+        ur: 'Write ALL examiner feedback, criteria notes, mistake explanations, improvement tips, and the full 100% corrected solution strictly in clear Urdu script (اردو), keeping mathematical equations and SI units clean.',
+        'ur-latn': 'Write ALL examiner feedback, criteria notes, mistake explanations, improvement tips, and the full 100% corrected solution in clear Roman Urdu.',
+      };
+
+      const systemPrompt = `You are a strict, fair Senior Board Examiner grading a student's handwritten paper solution.
+Subject: ${subject}
+Exam Standard: ${boardStandard}
+Total Maximum Marks: ${maxMarks}
+
+Carefully inspect the uploaded photo of handwritten work line by line:
+1. Identify the exact problem being solved (and cross-check with optional typed question if provided).
+2. Read the student's actual handwritten steps, signs (+ / -), substitutions, algebra, equations, diagrams, and SI units.
+3. Award partial step marks honestly out of ${maxMarks} — NEVER award full marks if there is a sign flip, missing SI unit, wrong formula, or arithmetic mistake. Ensure criteriaBreakdown max marks sum cleanly to ${maxMarks}.
+4. Pinpoint exact mistakes in mistakeHighlights using issueType from: "sign-error" | "unit-missing" | "formula-error" | "calculation-slip" | "logic-gap" | "correct".
+5. Provide a clean, complete 100%-score model solution in correctedSolutionMarkdown showing how to get every single mark.
+
+${langRules[targetLang]}
+
+Return ONLY valid JSON matching:
+{
+  "detectedProblem": "string",
+  "studentAttemptSummary": "string",
+  "earnedMarks": number,
+  "maxMarks": ${maxMarks},
+  "gradeLabel": "string (e.g. A+, A, B, C, Needs Revision)",
+  "examinerVerdict": "1-2 concise examiner summary sentences",
+  "criteriaBreakdown": [
+    { "criterion": "string", "earned": number, "max": number, "note": "string" }
+  ],
+  "mistakeHighlights": [
+    {
+      "stepLabel": "e.g. Step 2 / Line 3",
+      "studentWork": "what the student wrote on paper",
+      "issueType": "sign-error | unit-missing | formula-error | calculation-slip | logic-gap | correct",
+      "correction": "exact fix and mark impact"
+    }
+  ],
+  "correctedSolutionMarkdown": "Step-by-step full-marks solution in Markdown",
+  "improvementTips": ["tip 1", "tip 2", "tip 3"]
+}`;
+
+      const userPrompt = questionText
+        ? `Typed Question / Context from student:\n${questionText}\n\nPlease grade the handwritten solution shown in the attached photo out of ${maxMarks} marks.`
+        : `Please read the problem and grade the student's handwritten solution shown in the attached photo out of ${maxMarks} marks.`;
+
+      const validIssueTypes = new Set([
+        'sign-error',
+        'unit-missing',
+        'formula-error',
+        'calculation-slip',
+        'logic-gap',
+        'correct',
+      ]);
+
+      const normalizeGradeJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          const s = cleaned.indexOf('{');
+          const e = cleaned.lastIndexOf('}');
+          if (s !== -1 && e > s) {
+            try {
+              parsed = JSON.parse(cleaned.slice(s, e + 1));
+            } catch {}
+          }
+        }
+        if (!parsed || typeof parsed !== 'object') {
+          throw new OpenRouterProxyError(
+            'Examiner AI could not parse the handwritten sheet cleanly. Please ensure the photo is sharp and retry.',
+            502,
+            'AI_EMPTY_RESPONSE',
+            true
+          );
+        }
+
+        const rawBreakdown = Array.isArray(parsed.criteriaBreakdown) ? parsed.criteriaBreakdown : [];
+        const criteriaBreakdown = rawBreakdown
+          .slice(0, 6)
+          .map((c: any) => {
+            const cMax = Math.max(1, Math.round(Number(c?.max) || 1));
+            const cEarned = Math.min(cMax, Math.max(0, Number(Number(c?.earned || 0).toFixed(1))));
+            return {
+              criterion: String(c?.criterion || 'Step Accuracy').trim().slice(0, 100),
+              earned: cEarned,
+              max: cMax,
+              note: String(c?.note || '').trim().slice(0, 300),
+            };
+          });
+
+        const rawEarned = Number(parsed.earnedMarks);
+        const earnedFromCriteria = criteriaBreakdown.reduce((acc: number, c: any) => acc + c.earned, 0);
+        const earnedMarks = Number.isFinite(rawEarned)
+          ? Math.min(maxMarks, Math.max(0, Number(rawEarned.toFixed(1))))
+          : Math.min(maxMarks, Math.max(0, Number(earnedFromCriteria.toFixed(1))));
+        const percentage = Math.round((earnedMarks / maxMarks) * 100);
+
+        const rawMistakes = Array.isArray(parsed.mistakeHighlights) ? parsed.mistakeHighlights : [];
+        const mistakeHighlights = rawMistakes.slice(0, 10).map((m: any) => {
+          const rawIssue = String(m?.issueType || 'logic-gap').trim().toLowerCase();
+          return {
+            stepLabel: String(m?.stepLabel || 'Step').trim().slice(0, 80),
+            studentWork: String(m?.studentWork || '').trim().slice(0, 260),
+            issueType: validIssueTypes.has(rawIssue) ? rawIssue : 'logic-gap',
+            correction: String(m?.correction || '').trim().slice(0, 400),
+          };
+        });
+
+        const improvementTips = Array.isArray(parsed.improvementTips)
+          ? parsed.improvementTips.map((t: unknown) => String(t ?? '').trim()).filter(Boolean).slice(0, 5)
+          : [];
+
+        return {
+          detectedProblem: String(parsed.detectedProblem || questionText || 'Handwritten Solution').trim().slice(0, 600),
+          studentAttemptSummary: String(parsed.studentAttemptSummary || '').trim().slice(0, 600),
+          earnedMarks,
+          maxMarks,
+          percentage,
+          gradeLabel: String(parsed.gradeLabel || (percentage >= 85 ? 'A+' : percentage >= 70 ? 'A' : percentage >= 55 ? 'B' : 'Needs Practice')).trim().slice(0, 40),
+          examinerVerdict: String(parsed.examinerVerdict || 'Reviewed handwritten steps against exam rubric.').trim().slice(0, 600),
+          criteriaBreakdown,
+          mistakeHighlights,
+          correctedSolutionMarkdown: String(parsed.correctedSolutionMarkdown || '').trim() || 'No corrected solution returned.',
+          improvementTips,
+        };
+      };
+
+      const result = await executeWithAiFallback(
+        async () => {
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: systemPrompt },
+              {
+                role: 'user',
+                content: [
+                  buildOpenRouterAttachmentPart(base64Image, mimeType),
+                  { type: 'text', text: userPrompt },
+                ],
+              },
+            ],
+            true,
+            false,
+            2400
+          );
+          return normalizeGradeJson(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: {
+              parts: [
+                { inlineData: { mimeType, data: base64Image } },
+                { text: userPrompt },
+              ],
+            },
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  detectedProblem: { type: Type.STRING },
+                  studentAttemptSummary: { type: Type.STRING },
+                  earnedMarks: { type: Type.NUMBER },
+                  maxMarks: { type: Type.INTEGER },
+                  gradeLabel: { type: Type.STRING },
+                  examinerVerdict: { type: Type.STRING },
+                  criteriaBreakdown: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        criterion: { type: Type.STRING },
+                        earned: { type: Type.NUMBER },
+                        max: { type: Type.NUMBER },
+                        note: { type: Type.STRING },
+                      },
+                      required: ['criterion', 'earned', 'max', 'note'],
+                    },
+                  },
+                  mistakeHighlights: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        stepLabel: { type: Type.STRING },
+                        studentWork: { type: Type.STRING },
+                        issueType: { type: Type.STRING },
+                        correction: { type: Type.STRING },
+                      },
+                      required: ['stepLabel', 'studentWork', 'issueType', 'correction'],
+                    },
+                  },
+                  correctedSolutionMarkdown: { type: Type.STRING },
+                  improvementTips: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: [
+                  'detectedProblem',
+                  'earnedMarks',
+                  'maxMarks',
+                  'gradeLabel',
+                  'examinerVerdict',
+                  'criteriaBreakdown',
+                  'mistakeHighlights',
+                  'correctedSolutionMarkdown',
+                ],
+              },
+            },
+          });
+          return normalizeGradeJson(response.text || '{}');
+        }
+      );
+
+      return res.json(result);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/grade-handwriting');
+    }
+  });
+
+  // AI Viva Voice Examiner (Upload Notes/PDF -> Interactive Voice-to-Voice Viva Test)
+  app.post('/api/ai/viva-examiner', async (req, res) => {
+    try {
+      const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+      if (action !== 'start' && action !== 'answer') {
+        return res.status(400).json({ error: 'Invalid viva examiner action. Expected "start" or "answer".' });
+      }
+
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'General Science';
+      const rawTotal = Number(req.body?.totalQuestions);
+      const totalQuestions = Number.isFinite(rawTotal) ? Math.min(8, Math.max(3, Math.round(rawTotal))) : 5;
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 20000) : '';
+      const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data.trim() : '';
+      const mimeType = req.body?.mimeType;
+
+      if (base64Data) {
+        if (base64Data.length > 10_000_000) {
+          return res.status(400).json({ error: 'Uploaded study file is too large. Please keep it under 4 MB.' });
+        }
+        if (!isAllowedMimeType(mimeType)) {
+          return res.status(400).json({ error: 'Unsupported study file format. Upload a PDF or image of your notes.' });
+        }
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Conduct the entire oral viva in natural, crisp academic English.',
+        sd: 'Conduct the entire oral viva strictly in authentic standard Sindhi script (سنڌي). Ensure spokenPrompt and spokenResponse contain natural conversational Sindhi suitable for Text-to-Speech without Markdown symbols.',
+        ur: 'Conduct the entire oral viva strictly in clear Urdu script (اردو). Ensure spokenPrompt and spokenResponse are natural conversational Urdu for Text-to-Speech without Markdown symbols.',
+        'ur-latn': 'Conduct the entire oral viva in natural Roman Urdu.',
+      };
+
+      const parseObjectJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        try {
+          const obj = JSON.parse(cleaned);
+          if (obj && typeof obj === 'object') return obj;
+        } catch {}
+        const s = cleaned.indexOf('{');
+        const e = cleaned.lastIndexOf('}');
+        if (s !== -1 && e > s) {
+          try {
+            const obj = JSON.parse(cleaned.slice(s, e + 1));
+            if (obj && typeof obj === 'object') return obj;
+          } catch {}
+        }
+        return null;
+      };
+
+      if (action === 'start') {
+        if (!notesText && !base64Data) {
+          return res.status(400).json({ error: 'Upload notes/PDF or paste your study topic before starting the viva.' });
+        }
+
+        const systemPrompt = `You are a supportive yet rigorous Oral Viva Board Examiner in ${subject}.
+The student uploaded notes or a PDF for a ${totalQuestions}-question oral viva test.
+${langRules[targetLang]}
+
+Read the uploaded material carefully and return ONLY valid JSON:
+{
+  "topicSummary": "Concise 2-3 sentence summary of the exact topics covered in the notes (max 500 chars)",
+  "keyConcepts": ["concept 1", "concept 2", "concept 3", "concept 4", "concept 5"],
+  "firstQuestion": "Viva Question 1 — a sharp, conceptual oral question testing understanding (not just rote definition) directly from the uploaded material",
+  "spokenPrompt": "Natural spoken greeting from the examiner + Question 1 stated clearly for Text-to-Speech (plain text only, no Markdown, max 450 chars)"
+}`;
+
+        const userPrompt = notesText
+          ? `Study Notes (${subject}):\n${notesText}\n\nExtract the key concepts and ask Viva Question 1 of ${totalQuestions}.`
+          : `Examine the attached study material (${subject}), summarize the main topic, extract key concepts, and ask Viva Question 1 of ${totalQuestions}.`;
+
+        const startResult = await executeWithAiFallback(
+          async () => {
+            const parts: OpenRouterContentPart[] = [];
+            if (base64Data && isAllowedMimeType(mimeType)) {
+              parts.push(buildOpenRouterAttachmentPart(base64Data, mimeType));
+            }
+            parts.push({ type: 'text', text: userPrompt });
+            const text = await callOpenRouter(
+              [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: parts },
+              ],
+              true,
+              false,
+              1400
+            );
+            const parsed = parseObjectJson(text);
+            if (!parsed?.firstQuestion) {
+              throw new OpenRouterProxyError('Could not prepare the viva session. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
+            }
+            return {
+              topicSummary: String(parsed.topicSummary || 'Study Notes Viva').trim().slice(0, 600),
+              keyConcepts: Array.isArray(parsed.keyConcepts)
+                ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 6)
+                : [],
+              firstQuestion: String(parsed.firstQuestion).trim().slice(0, 500),
+              spokenPrompt: String(parsed.spokenPrompt || parsed.firstQuestion).trim().slice(0, 600),
+            };
+          },
+          async () => {
+            const ai = getGeminiClient();
+            const parts: any[] = [];
+            if (base64Data && isAllowedMimeType(mimeType)) {
+              parts.push({ inlineData: { mimeType, data: base64Data } });
+            }
+            parts.push({ text: userPrompt });
+            const response = await ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: { parts },
+              config: {
+                systemInstruction: systemPrompt,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    topicSummary: { type: Type.STRING },
+                    keyConcepts: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    firstQuestion: { type: Type.STRING },
+                    spokenPrompt: { type: Type.STRING },
+                  },
+                  required: ['topicSummary', 'keyConcepts', 'firstQuestion', 'spokenPrompt'],
+                },
+              },
+            });
+            const parsed = parseObjectJson(response.text || '{}');
+            if (!parsed?.firstQuestion) {
+              throw new OpenRouterProxyError('Could not prepare the viva session. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
+            }
+            return {
+              topicSummary: String(parsed.topicSummary || 'Study Notes Viva').trim().slice(0, 600),
+              keyConcepts: Array.isArray(parsed.keyConcepts)
+                ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 6)
+                : [],
+              firstQuestion: String(parsed.firstQuestion).trim().slice(0, 500),
+              spokenPrompt: String(parsed.spokenPrompt || parsed.firstQuestion).trim().slice(0, 600),
+            };
+          }
+        );
+
+        return res.json(startResult);
+      }
+
+      // action === 'answer'
+      const topicSummary = typeof req.body?.topicSummary === 'string' ? req.body.topicSummary.trim().slice(0, 800) : '';
+      const keyConcepts = Array.isArray(req.body?.keyConcepts)
+        ? req.body.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 8)
+        : [];
+      const currentQuestion = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 800) : '';
+      const rawQNum = Number(req.body?.questionNumber);
+      const questionNumber = Number.isFinite(rawQNum) ? Math.min(totalQuestions, Math.max(1, Math.round(rawQNum))) : 1;
+      let studentAnswer = typeof req.body?.spokenTranscript === 'string' ? req.body.spokenTranscript.trim().slice(0, 4000) : '';
+      const audioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+      const audioMimeType = typeof req.body?.audioMimeType === 'string' ? req.body.audioMimeType.trim() : 'audio/wav';
+      const previousQa = Array.isArray(req.body?.previousQa)
+        ? req.body.previousQa.slice(0, 8).map((item: any) => ({
+            question: String(item?.question || '').slice(0, 300),
+            studentAnswer: String(item?.studentAnswer || '').slice(0, 500),
+            score: Number(item?.score || 0),
+          }))
+        : [];
+
+      if (!currentQuestion) {
+        return res.status(400).json({ error: 'Current viva question is missing.' });
+      }
+
+      if (!studentAnswer && audioBase64) {
+        if (audioBase64.length > 8_000_000) {
+          return res.status(400).json({ error: 'Voice recording is too large. Please keep answers under 45 seconds.' });
+        }
+        const allowedAudioTypes = new Set(['audio/wav', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg']);
+        if (!allowedAudioTypes.has(audioMimeType)) {
+          return res.status(400).json({ error: 'Unsupported audio format.' });
+        }
+        const audioFormat = audioMimeType === 'audio/mpeg' ? 'mp3' : audioMimeType.split('/')[1] || 'wav';
+        const transcribePrompt =
+          targetLang === 'sd'
+            ? 'Transcribe the student spoken viva answer accurately into standard Sindhi script (سنڌي), preserving technical STEM terms cleanly. Return ONLY the transcript text.'
+            : targetLang === 'ur'
+            ? 'Transcribe the student spoken viva answer accurately into Urdu script (اردو), preserving technical STEM terms cleanly. Return ONLY the transcript text.'
+            : 'Transcribe the student spoken viva answer accurately. Return ONLY the transcript text.';
+
+        studentAnswer = await executeWithAiFallback(
+          async () => {
+            const text = await callOpenRouter(
+              [
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: transcribePrompt },
+                    { type: 'input_audio', input_audio: { data: audioBase64, format: audioFormat } } as any,
+                  ],
+                },
+              ],
+              false,
+              true,
+              400
+            );
+            return text.trim();
+          },
+          async () => {
+            const ai = getGeminiClient();
+            const audioPart = { inlineData: { mimeType: audioMimeType, data: audioBase64 } };
+            const promptPart = { text: transcribePrompt };
+            let lastErr: unknown;
+            for (const audioModel of ['gemini-3.5-transcribe', 'gemini-4-hydrogen']) {
+              try {
+                const r = await ai.models.generateContent({
+                  model: audioModel,
+                  contents: { parts: [audioPart, promptPart] },
+                });
+                const t = (r.text || '').trim();
+                if (t) return t;
+              } catch (err) {
+                lastErr = err;
+              }
+            }
+            throw lastErr || new Error('Voice transcription failed.');
+          }
+        );
+      }
+
+      if (!studentAnswer) {
+        return res.status(422).json({
+          error: 'No spoken answer was detected. Please speak clearly into the microphone or type your response.',
+        });
+      }
+
+      const isFinalQuestion = questionNumber >= totalQuestions;
+      const historyBlock = previousQa
+        .map((q: any, idx: number) => `Q${idx + 1}: ${q.question}\nStudent: ${q.studentAnswer}\nScore: ${q.score}/10`)
+        .join('\n\n');
+
+      const evalSystemPrompt = `You are an Oral Viva Board Examiner conducting Question ${questionNumber} of ${totalQuestions} in ${subject}.
+${langRules[targetLang]}
+
+Evaluate the student's spoken answer fairly out of 10 based on accuracy, conceptual reasoning, and key terminology:
+- scoreOutOf10: integer 0..10
+- verdict: one of "Excellent" | "Good" | "Partial" | "Needs Review"
+- feedback: 1-2 crisp sentences praising what was right and pointing out missing/inaccurate concepts.
+- modelAnswer: concise ideal 2-3 sentence viva answer for full marks.
+${
+  isFinalQuestion
+    ? `- nextQuestion: "" (empty string since this is the final question)
+- finalStrengths: 2-3 bullet strings summarizing the student's strongest demonstrated concepts
+- weakGaps: 2-3 bullet strings listing concepts to revise
+- overallFeedback: 2-sentence final examiner closing remarks`
+    : `- nextQuestion: Question ${questionNumber + 1} of ${totalQuestions} — must explore a DIFFERENT key concept from the uploaded notes not yet tested above.
+- finalStrengths: []
+- weakGaps: []
+- overallFeedback: ""`
+}
+- spokenResponse: Plain conversational TTS text combining short verbal feedback + ${
+        isFinalQuestion
+          ? 'brief closing encouragement'
+          : `Question ${questionNumber + 1}`
+      } (NO Markdown symbols, max 500 chars).
+
+Return ONLY valid JSON.`;
+
+      const evalUserPrompt = `Topic Summary: ${topicSummary || subject}
+Key Concepts: ${keyConcepts.join(', ') || 'General concepts'}
+${notesText ? `\nNotes Excerpt:\n${notesText.slice(0, 6000)}` : ''}
+${historyBlock ? `\nPrevious Viva Turns:\n${historyBlock}` : ''}
+
+Current Question (${questionNumber}/${totalQuestions}): ${currentQuestion}
+Student Spoken Answer: ${studentAnswer}`;
+
+      const normalizeEval = (rawText: string) => {
+        const parsed = parseObjectJson(rawText);
+        if (!parsed) {
+          throw new OpenRouterProxyError('Examiner evaluation returned invalid format. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        const rawScore = Number(parsed.scoreOutOf10);
+        const scoreOutOf10 = Number.isFinite(rawScore) ? Math.min(10, Math.max(0, Math.round(rawScore))) : 5;
+        const validVerdicts = new Set(['Excellent', 'Good', 'Partial', 'Needs Review']);
+        const verdict = validVerdicts.has(String(parsed.verdict))
+          ? (String(parsed.verdict) as 'Excellent' | 'Good' | 'Partial' | 'Needs Review')
+          : scoreOutOf10 >= 8
+          ? 'Excellent'
+          : scoreOutOf10 >= 6
+          ? 'Good'
+          : scoreOutOf10 >= 4
+          ? 'Partial'
+          : 'Needs Review';
+
+        return {
+          transcribedAnswer: studentAnswer,
+          scoreOutOf10,
+          verdict,
+          feedback: String(parsed.feedback || 'Answer evaluated.').trim().slice(0, 600),
+          modelAnswer: String(parsed.modelAnswer || '').trim().slice(0, 800),
+          nextQuestion: isFinalQuestion ? '' : String(parsed.nextQuestion || '').trim().slice(0, 500),
+          spokenResponse: String(parsed.spokenResponse || parsed.feedback || '').trim().slice(0, 700),
+          finalStrengths: isFinalQuestion && Array.isArray(parsed.finalStrengths)
+            ? parsed.finalStrengths.map((s: unknown) => String(s ?? '').trim()).filter(Boolean).slice(0, 5)
+            : [],
+          weakGaps: isFinalQuestion && Array.isArray(parsed.weakGaps)
+            ? parsed.weakGaps.map((s: unknown) => String(s ?? '').trim()).filter(Boolean).slice(0, 5)
+            : [],
+          overallFeedback: isFinalQuestion ? String(parsed.overallFeedback || '').trim().slice(0, 600) : '',
+        };
+      };
+
+      const evalResult = await executeWithAiFallback(
+        async () => {
+          const parts: OpenRouterContentPart[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push(buildOpenRouterAttachmentPart(base64Data, mimeType));
+          }
+          parts.push({ type: 'text', text: evalUserPrompt });
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: evalSystemPrompt },
+              { role: 'user', content: parts },
+            ],
+            true,
+            true,
+            1500
+          );
+          return normalizeEval(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const parts: any[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push({ inlineData: { mimeType, data: base64Data } });
+          }
+          parts.push({ text: evalUserPrompt });
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts },
+            config: {
+              systemInstruction: evalSystemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  scoreOutOf10: { type: Type.INTEGER },
+                  verdict: { type: Type.STRING },
+                  feedback: { type: Type.STRING },
+                  modelAnswer: { type: Type.STRING },
+                  nextQuestion: { type: Type.STRING },
+                  spokenResponse: { type: Type.STRING },
+                  finalStrengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  weakGaps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  overallFeedback: { type: Type.STRING },
+                },
+                required: ['scoreOutOf10', 'verdict', 'feedback', 'modelAnswer', 'spokenResponse'],
+              },
+            },
+          });
+          return normalizeEval(response.text || '{}');
+        }
+      );
+
+      return res.json(evalResult);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/viva-examiner');
+    }
+  });
+
+  // 1v1 Quiz Battle 10-Question Sprint Generator (with explanations for joint post-battle review)
+  app.post('/api/ai/quiz-battle-questions', async (req, res) => {
+    try {
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'General STEM';
+      const topic = typeof req.body?.topic === 'string' && req.body.topic.trim()
+        ? req.body.topic.trim().slice(0, 200)
+        : subject;
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 12000) : '';
+      const rawCount = Number(req.body?.count);
+      const count = Number.isFinite(rawCount) ? Math.min(10, Math.max(5, Math.round(rawCount))) : 10;
+      const langInstruction = resolveLanguageInstruction(req.body?.language);
+
+      const promptText = `Create exactly ${count} crisp, competitive 1v1 quiz sprint MCQs for ${subject} on topic "${topic}".
+${langInstruction ? `${langInstruction}\n` : ''}${notesText ? `Reference study notes:\n${notesText}\n\n` : ''}Each question must have:
+- "question": concise, unambiguous question (max 220 chars)
+- "options": array of exactly 4 distinct answer choices (max 100 chars each)
+- "correctIndex": integer 0..3
+- "explanation": clear 1-2 sentence explanation of why the correct option is right (max 260 chars)`;
+
+      const normalizeBattleMcqs = (rawText: string) => {
+        const items = parseJsonArrayResponse(rawText);
+        return items
+          .slice(0, count)
+          .map((item: any) => {
+            const question = String(item?.question || '').trim().slice(0, 240);
+            const options = Array.isArray(item?.options)
+              ? item.options.map((o: unknown) => String(o ?? '').trim().slice(0, 120)).filter(Boolean).slice(0, 4)
+              : [];
+            if (!question || options.length < 2) return null;
+            while (options.length < 4) options.push(`Option ${options.length + 1}`);
+            const rawIdx = Number(item?.correctIndex);
+            const correctIndex = Number.isFinite(rawIdx) ? Math.min(3, Math.max(0, Math.round(rawIdx))) : 0;
+            const explanation = String(item?.explanation || `Correct answer: ${options[correctIndex]}`).trim().slice(0, 300);
+            return { question, options, correctIndex, explanation };
+          })
+          .filter(Boolean);
+      };
+
+      const questions = await executeWithAiFallback(
+        async () => {
+          const text = await callOpenRouter(
+            [
+              {
+                role: 'system',
+                content: `You are a competitive STEM quiz master. Return ONLY a raw JSON array of ${count} objects matching {"question", "options", "correctIndex", "explanation"}.`,
+              },
+              { role: 'user', content: promptText },
+            ],
+            true,
+            true,
+            2400
+          );
+          const list = normalizeBattleMcqs(text);
+          if (list.length === 0) {
+            throw new OpenRouterProxyError('Failed to generate battle questions.', 502, 'AI_EMPTY_RESPONSE', true);
+          }
+          return list;
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: promptText,
+            config: {
+              systemInstruction: `Generate exactly ${count} sharp multiple-choice quiz battle questions with 4 options, 0-based correctIndex, and concise explanation.`,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    correctIndex: { type: Type.INTEGER },
+                    explanation: { type: Type.STRING },
+                  },
+                  required: ['question', 'options', 'correctIndex', 'explanation'],
+                },
+              },
+            },
+          });
+          const list = normalizeBattleMcqs(response.text || '[]');
+          if (list.length === 0) {
+            throw new OpenRouterProxyError('Failed to generate battle questions.', 502, 'AI_EMPTY_RESPONSE', true);
+          }
+          return list;
+        }
+      );
+
+      return res.json({ questions });
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/quiz-battle-questions');
     }
   });
 

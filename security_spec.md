@@ -9,6 +9,7 @@
 6. Identity fields (uid, mentorId, userId) must match the authenticated user.
 7. Saved quizzes (`/savedQuizzes/{quizId}`) and lab results (`/labResults/{resultId}`) are private to the owning user (or Admin), require verified email for writes, enforce strict schema + size limits, and keep `id`, `userId`, and `createdAt` immutable.
 8. Exam schedules (`/examSchedules/{examId}`) and study checklist items (`/studyChecklistItems/{taskId}`) are strictly private to the owning user (or Admin), enforce verified-email writes, `id == pathVar`, strict enum/length/integer bounds, server-validated timestamps (`createdAt`, `updatedAt`), and action-scoped `affectedKeys().hasOnly(...)` updates.
+9. 1v1 Quiz Battle rooms (`/quizBattles/{roomCode}`) require strict 4-digit `roomCode` IDs (`^[0-9]{4}$`), allow single-doc `get` for signed-in users with the room code while restricting `list` to host/guest/admin, isolate `join`, `start`, `hostProgress`, and `guestProgress` update branches with monotonic scores/counts, lock immutable `questions` and `createdAt`, enforce terminal `'finished'` state immutability, and require verified email for writes.
 
 ## The "Dirty Dozen" Payloads (Rejected)
 1. **Identity Spoofing**: Student tries to create a Material as a Mentor.

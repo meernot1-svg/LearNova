@@ -22,7 +22,10 @@ import {
   Calculator,
   Cpu,
   BrainCircuit,
-  CalendarDays
+  CalendarDays,
+  FileCheck2,
+  Mic,
+  Swords
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -58,6 +61,9 @@ export default function MobileNavigation() {
 
   const secondaryItems = [
     { to: '/study-planner', icon: CalendarDays, label: 'Study Planner' },
+    { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
+    { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
+    { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
     { to: '/learn-hub', icon: BrainCircuit, label: 'LearnLab Hub' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];

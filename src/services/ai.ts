@@ -190,6 +190,22 @@ export const aiService = {
     return data.mcqs || [];
   },
 
+  async explainWithLanguage(params: {
+    prompt: string;
+    base64Image?: string;
+    mimeType?: string;
+    instruction?: string;
+    language?: string;
+    autoDetectLanguage?: boolean;
+    translateToSindhi?: boolean;
+  }): Promise<{ text: string; detectedLanguage?: string }> {
+    const data = await postJson<{ text: string; detectedLanguage?: string }>('/api/ai/explain', params);
+    return {
+      text: data.text || '',
+      detectedLanguage: data.detectedLanguage,
+    };
+  },
+
   async explainConcept(
     prompt: string,
     base64Image?: string,
@@ -197,14 +213,15 @@ export const aiService = {
     instruction?: string,
     language?: string
   ): Promise<string> {
-    const data = await postJson<{ text: string }>('/api/ai/explain', {
+    const data = await this.explainWithLanguage({
       prompt,
       base64Image,
       mimeType,
       instruction,
       language,
+      autoDetectLanguage: true,
     });
-    return data.text || '';
+    return data.text;
   },
 
   async explainImage(
@@ -295,4 +312,115 @@ export const aiService = {
   }> {
     return await postJson('/api/ai/study-planner', params);
   },
+
+  async gradeHandwriting(params: {
+    base64Image: string;
+    mimeType: string;
+    questionText?: string;
+    subject?: string;
+    maxMarks?: number;
+    boardStandard?: string;
+    language?: string;
+  }): Promise<HandwrittenGradeResult> {
+    return await postJson('/api/ai/grade-handwriting', params);
+  },
+
+  async startVivaSession(params: {
+    subject: string;
+    totalQuestions: number;
+    language?: string;
+    notesText?: string;
+    base64Data?: string;
+    mimeType?: string;
+  }): Promise<VivaStartResult> {
+    return await postJson('/api/ai/viva-examiner', {
+      action: 'start',
+      ...params,
+    });
+  },
+
+  async submitVivaAnswer(params: {
+    subject: string;
+    totalQuestions: number;
+    language?: string;
+    topicSummary: string;
+    keyConcepts: string[];
+    notesText?: string;
+    base64Data?: string;
+    mimeType?: string;
+    question: string;
+    questionNumber: number;
+    spokenTranscript?: string;
+    audioBase64?: string;
+    audioMimeType?: string;
+    previousQa?: Array<{ question: string; studentAnswer: string; score: number }>;
+  }): Promise<VivaAnswerResult> {
+    return await postJson('/api/ai/viva-examiner', {
+      action: 'answer',
+      ...params,
+    });
+  },
+
+  async generateQuizBattleQuestions(params: {
+    subject: string;
+    topic: string;
+    notesText?: string;
+    count?: number;
+    language?: string;
+  }): Promise<QuizBattleQuestion[]> {
+    const data = await postJson<{ questions: QuizBattleQuestion[] }>('/api/ai/quiz-battle-questions', params);
+    return data.questions || [];
+  },
 };
+
+export interface HandwrittenGradeResult {
+  detectedProblem: string;
+  studentAttemptSummary: string;
+  earnedMarks: number;
+  maxMarks: number;
+  percentage: number;
+  gradeLabel: string;
+  examinerVerdict: string;
+  criteriaBreakdown: Array<{
+    criterion: string;
+    earned: number;
+    max: number;
+    note: string;
+  }>;
+  mistakeHighlights: Array<{
+    stepLabel: string;
+    studentWork: string;
+    issueType: 'sign-error' | 'unit-missing' | 'formula-error' | 'calculation-slip' | 'logic-gap' | 'correct';
+    correction: string;
+  }>;
+  correctedSolutionMarkdown: string;
+  improvementTips: string[];
+}
+
+export interface VivaStartResult {
+  topicSummary: string;
+  keyConcepts: string[];
+  firstQuestion: string;
+  spokenPrompt: string;
+}
+
+export interface VivaAnswerResult {
+  transcribedAnswer: string;
+  scoreOutOf10: number;
+  verdict: 'Excellent' | 'Good' | 'Partial' | 'Needs Review';
+  feedback: string;
+  modelAnswer: string;
+  nextQuestion: string;
+  spokenResponse: string;
+  finalStrengths: string[];
+  weakGaps: string[];
+  overallFeedback: string;
+}
+
+export interface QuizBattleQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+

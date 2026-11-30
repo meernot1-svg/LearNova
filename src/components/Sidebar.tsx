@@ -14,7 +14,10 @@ import {
   Calculator,
   Cpu,
   BrainCircuit,
-  CalendarDays
+  CalendarDays,
+  FileCheck2,
+  Mic,
+  Swords
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { clsx, type ClassValue } from 'clsx';
@@ -34,6 +37,9 @@ export default function Sidebar() {
     { to: '/ai-chat', icon: MessageSquare, label: 'AI Chatbot' },
     { to: '/mcqs', icon: FileQuestion, label: 'MCQs Provider' },
     { to: '/explainer', icon: ImageIcon, label: 'AI Explainer' },
+    { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
+    { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
+    { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];
 

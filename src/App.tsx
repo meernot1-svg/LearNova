@@ -23,6 +23,9 @@ import MobileNavigation from './components/MobileNavigation';
 import AdminPanel from './components/AdminPanel';
 import LearnLabHub from './components/LearnLabHub';
 import StudyPlanner from './components/StudyPlanner';
+import HandwrittenGrader from './components/HandwrittenGrader';
+import VivaExaminer from './components/VivaExaminer';
+import QuizBattleRoom from './components/QuizBattleRoom';
 
 // SEO and Public Pages
 import FreeQuizMaker from './components/seo-pages/FreeQuizMaker';
@@ -129,6 +132,24 @@ function AppRoutes() {
         <Route path="/study-planner" element={
           <ProtectedRoute>
             <AppLayout><PageWrapper><StudyPlanner /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/handwritten-grader" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><HandwrittenGrader /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/viva-examiner" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><VivaExaminer /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/quiz-battle" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><QuizBattleRoom /></PageWrapper></AppLayout>
           </ProtectedRoute>
         } />
 

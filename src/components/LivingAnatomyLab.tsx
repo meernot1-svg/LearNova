@@ -42,8 +42,22 @@ const _scratchSize = new THREE.Vector3();
 const _highlightColor = new THREE.Color(0x38bdf8);
 const _hoverColor = new THREE.Color(0x1e3a8a);
 
-type LayerPresetId = 'full' | 'muscular' | 'skeletal' | 'organs' | 'neurovascular' | 'custom';
+type LayerPresetId = 'full' | 'skin' | 'muscular' | 'skeletal' | 'organs' | 'neurovascular' | 'custom';
 type CameraViewPreset = 'front' | 'side' | 'back' | 'top';
+type HumanRegionPreset = 'body' | 'head' | 'thorax' | 'abdomen' | 'legs';
+
+const HUMAN_REGION_CAMERAS: Array<{
+  id: HumanRegionPreset;
+  label: string;
+  position: [number, number, number];
+  target: [number, number, number];
+}> = [
+  { id: 'body', label: 'Full', position: [0.32, 2.08, 4.45], target: [0, 1.75, 0] },
+  { id: 'head', label: 'Head', position: [0.24, 3.06, 1.02], target: [0, 3.02, 0.02] },
+  { id: 'thorax', label: 'Thorax', position: [0.26, 2.28, 1.38], target: [0, 2.24, 0.04] },
+  { id: 'abdomen', label: 'Abdomen', position: [0.24, 1.78, 1.34], target: [0, 1.76, 0.03] },
+  { id: 'legs', label: 'Legs', position: [0.32, 0.92, 2.28], target: [0, 0.82, 0] },
+];
 
 const HUMAN_SUB_ORGAN_MAP: Record<string, { organismId: OrganismId; label: string }> = {
   brain: { organismId: 'human_brain', label: 'Brain Detail' },
@@ -55,8 +69,12 @@ const HUMAN_SUB_ORGAN_MAP: Record<string, { organismId: OrganismId; label: strin
   stomach: { organismId: 'human_digestive', label: 'Digestive Detail' },
   intestines: { organismId: 'human_digestive', label: 'Digestive Detail' },
   kidneys: { organismId: 'human_kidney', label: 'Kidney Detail' },
-  skeleton: { organismId: 'human_skeleton', label: 'Skeleton Detail' },
-  muscles: { organismId: 'human_arm_muscle', label: 'Muscle Detail' },
+  skull: { organismId: 'human_skeleton', label: 'Skeleton Detail' },
+  spine_bones: { organismId: 'human_spine', label: 'Spine Detail' },
+  ribcage: { organismId: 'human_skeleton', label: 'Skeleton Detail' },
+  pelvis_limbs_bones: { organismId: 'human_skeleton', label: 'Skeleton Detail' },
+  muscles_torso: { organismId: 'human_arm_muscle', label: 'Muscle Detail' },
+  muscles_limbs: { organismId: 'human_arm_muscle', label: 'Muscle Detail' },
   outer_body: { organismId: 'human_skin', label: 'Skin Detail' },
 };
 
@@ -65,14 +83,16 @@ const HUMAN_LAYER_PRESETS: Array<{
   label: string;
   hiddenIds: string[];
 }> = [
-  { id: 'full', label: 'Full Body', hiddenIds: [] },
+  { id: 'full', label: 'Full Atlas', hiddenIds: [] },
+  { id: 'skin', label: 'Skin', hiddenIds: ['muscles_torso', 'muscles_limbs'] },
   { id: 'muscular', label: 'Muscular', hiddenIds: ['outer_body'] },
   {
     id: 'skeletal',
     label: 'Skeletal',
     hiddenIds: [
       'outer_body',
-      'muscles',
+      'muscles_torso',
+      'muscles_limbs',
       'brain',
       'nervous_network',
       'eyes_senses',
@@ -86,14 +106,21 @@ const HUMAN_LAYER_PRESETS: Array<{
       'kidneys',
     ],
   },
-  { id: 'organs', label: 'Organs', hiddenIds: ['outer_body', 'muscles', 'skeleton'] },
+  {
+    id: 'organs',
+    label: 'Organs',
+    hiddenIds: ['outer_body', 'muscles_torso', 'muscles_limbs', 'skull', 'spine_bones', 'ribcage', 'pelvis_limbs_bones'],
+  },
   {
     id: 'neurovascular',
     label: 'Vessels & Nerves',
     hiddenIds: [
       'outer_body',
-      'muscles',
-      'skeleton',
+      'muscles_torso',
+      'muscles_limbs',
+      'skull',
+      'ribcage',
+      'pelvis_limbs_bones',
       'lungs',
       'liver',
       'stomach',
@@ -143,9 +170,11 @@ export default function LivingAnatomyLab({
 
   const [organismId, setOrganismId] = useState<OrganismId>(resolvedInitialOrganism);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(
-    ORGANISMS.find((o) => o.id === resolvedInitialOrganism)?.parts[1]?.id ??
-      ORGANISMS.find((o) => o.id === resolvedInitialOrganism)?.parts[0]?.id ??
-      'heart'
+    resolvedInitialOrganism === 'human'
+      ? 'heart'
+      : ORGANISMS.find((o) => o.id === resolvedInitialOrganism)?.parts[1]?.id ??
+          ORGANISMS.find((o) => o.id === resolvedInitialOrganism)?.parts[0]?.id ??
+          'heart'
   );
   const [hoveredPartId, setHoveredPartId] = useState<string | null>(null);
   const [explodeTarget, setExplodeTarget] = useState<number>(0);
@@ -188,6 +217,7 @@ export default function LivingAnatomyLab({
   const hiddenPartIdsRef = useRef(hiddenPartIds);
   const isolatedPartIdRef = useRef(isolatedPartId);
   const humanSystemFilterRef = useRef(humanSystemFilter);
+  const activeLayerPresetRef = useRef(activeLayerPreset);
 
   explodeTargetRef.current = explodeTarget;
   xrayShellRef.current = xrayShell;
@@ -199,10 +229,12 @@ export default function LivingAnatomyLab({
   hiddenPartIdsRef.current = hiddenPartIds;
   isolatedPartIdRef.current = isolatedPartId;
   humanSystemFilterRef.current = humanSystemFilter;
+  activeLayerPresetRef.current = activeLayerPreset;
 
   const sceneApiRef = useRef<{
     loadOrganism: (id: OrganismId) => void;
     focusPart: (partId: string) => void;
+    focusRegion: (regionId: HumanRegionPreset) => void;
     resetCamera: (id?: OrganismId) => void;
     setCameraView: (view: CameraViewPreset) => void;
     applyVisualState: () => void;
@@ -425,7 +457,9 @@ export default function LivingAnatomyLab({
         const pInfo = humanParts.find((p) => p.id === partId);
         const matches = pInfo?.system.toLowerCase().includes(sysFilter.toLowerCase()) ?? false;
         if (matches) return 'visible';
-        if (partId === 'outer_body' || partId === 'muscles') return 'hidden';
+        if (partId === 'outer_body' || partId === 'muscles_torso' || partId === 'muscles_limbs') {
+          return 'hidden';
+        }
         return 'ghosted';
       }
       return 'visible';
@@ -437,6 +471,8 @@ export default function LivingAnatomyLab({
       const hovId = hoveredPartIdRef.current;
       const showShell = xrayShellRef.current;
       const isoId = isolatedPartIdRef.current;
+      const layerPreset = activeLayerPresetRef.current;
+      const sysFilter = humanSystemFilterRef.current;
       const shellSet = new Set(activeSpecimen.shellMeshes);
 
       activeSpecimen.parts.forEach((entry, partId) => {
@@ -461,7 +497,7 @@ export default function LivingAnatomyLab({
 
           if (mode === 'ghosted') {
             mat.transparent = true;
-            mat.opacity = 0.065;
+            mat.opacity = 0.06;
             mat.depthWrite = false;
             if (mat.emissive) {
               const baseEmissive = entry.baseEmissiveMap.get(mesh);
@@ -476,12 +512,15 @@ export default function LivingAnatomyLab({
             if (shellSet.has(mesh)) {
               const keepSolidSkin =
                 isoId === partId ||
-                (currentOrganismId === 'human' && humanSystemFilterRef.current === 'Integumentary');
+                (currentOrganismId === 'human' &&
+                  (layerPreset === 'skin' || sysFilter === 'Integumentary'));
               if (keepSolidSkin) {
-                mat.opacity = 0.78;
+                mat.transparent = false;
+                mat.opacity = 1;
                 mat.depthWrite = true;
               } else if (currentOrganismId === 'human') {
-                mat.opacity = showShell ? 0.2 : 0.72;
+                mat.transparent = showShell;
+                mat.opacity = showShell ? 0.16 : 0.92;
                 mat.depthWrite = !showShell;
               } else if (currentOrganismId === 'fish') {
                 mat.opacity = showShell ? 0.42 : 0.9;
@@ -489,6 +528,43 @@ export default function LivingAnatomyLab({
               } else {
                 mat.opacity = showShell ? 0.34 : 0.88;
                 mat.depthWrite = !showShell;
+              }
+            } else if (mesh.userData?.isCraniumVault) {
+              const solidSkull =
+                isoId === 'skull' ||
+                layerPreset === 'skeletal' ||
+                sysFilter === 'Skeletal';
+              if (solidSkull) {
+                mat.transparent = false;
+                mat.opacity = 1;
+                mat.depthWrite = true;
+              } else {
+                mat.transparent = baseTransparent;
+                mat.opacity = baseOpacity;
+                mat.depthWrite = baseDepthWrite;
+              }
+            } else if (
+              currentOrganismId === 'human' &&
+              (partId === 'muscles_torso' || partId === 'muscles_limbs')
+            ) {
+              const solidMuscles =
+                isoId === partId ||
+                layerPreset === 'muscular' ||
+                sysFilter === 'Muscular' ||
+                !showShell;
+              if (solidMuscles) {
+                mat.transparent = false;
+                mat.opacity = 1;
+                mat.depthWrite = true;
+              } else if (partId === 'muscles_torso') {
+                // Keep thoracic/abdominal window clear in Full Atlas so internal organs & ribcage shine
+                mat.transparent = true;
+                mat.opacity = 0.12;
+                mat.depthWrite = false;
+              } else {
+                mat.transparent = false;
+                mat.opacity = 1;
+                mat.depthWrite = true;
               }
             }
 
@@ -518,6 +594,13 @@ export default function LivingAnatomyLab({
       const def = ORGANISMS.find((o) => o.id === id) ?? ORGANISMS[0];
       camTargetPos.set(...def.defaultCamera.position);
       orbitTargetGoal.set(...def.defaultCamera.target);
+      camTransitionActive = true;
+    };
+
+    const focusRegion = (regionId: HumanRegionPreset) => {
+      const regPreset = HUMAN_REGION_CAMERAS.find((r) => r.id === regionId) ?? HUMAN_REGION_CAMERAS[0];
+      camTargetPos.set(...regPreset.position);
+      orbitTargetGoal.set(...regPreset.target);
       camTransitionActive = true;
     };
 
@@ -604,6 +687,7 @@ export default function LivingAnatomyLab({
     sceneApiRef.current = {
       loadOrganism,
       focusPart,
+      focusRegion,
       resetCamera,
       setCameraView,
       applyVisualState,
@@ -797,6 +881,7 @@ export default function LivingAnatomyLab({
     hiddenPartIds,
     isolatedPartId,
     humanSystemFilter,
+    activeLayerPreset,
     organismId,
   ]);
 
@@ -811,7 +896,10 @@ export default function LivingAnatomyLab({
       setSearchParams({ organism: nextId }, { replace: true });
     }
     const nextOrg = ORGANISMS.find((o) => o.id === nextId) ?? ORGANISMS[0];
-    const defaultPart = nextOrg.parts[1]?.id ?? nextOrg.parts[0]?.id ?? null;
+    const defaultPart =
+      nextId === 'human'
+        ? 'heart'
+        : nextOrg.parts[1]?.id ?? nextOrg.parts[0]?.id ?? null;
     setSelectedPartId(defaultPart);
     setHoveredPartId(null);
     setShowFacts(false);
@@ -857,6 +945,8 @@ export default function LivingAnatomyLab({
     setHumanSystemFilter('all');
     if (presetId === 'full') {
       setXrayShell(true);
+    } else if (presetId === 'skin' || presetId === 'muscular') {
+      setXrayShell(false);
     }
     const firstVisible = activeOrganism.parts.find((p) => !preset.hiddenIds.includes(p.id));
     if (firstVisible && preset.hiddenIds.includes(selectedPartId ?? '')) {
@@ -1005,6 +1095,27 @@ export default function LivingAnatomyLab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 max-w-full">
+          {organismId === 'human' && (
+            <div
+              className="pointer-events-auto hidden lg:flex items-center gap-1 p-1 rounded-2xl border border-white/12 shadow-xl"
+              style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
+            >
+              {HUMAN_REGION_CAMERAS.map((regCam) => (
+                <button
+                  key={regCam.id}
+                  type="button"
+                  onClick={() => {
+                    sceneApiRef.current?.focusRegion(regCam.id);
+                    recordStep(`Focused camera on human ${regCam.label} region.`);
+                  }}
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-semibold text-sky-200/90 hover:text-white hover:bg-sky-500/20 transition-colors whitespace-nowrap"
+                >
+                  {regCam.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Anatomical Plane / Camera Orientation Presets */}
           <div
             className="pointer-events-auto hidden md:flex items-center gap-1 p-1 rounded-2xl border border-white/12 shadow-xl"
