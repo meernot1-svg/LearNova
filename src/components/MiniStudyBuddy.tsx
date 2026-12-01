@@ -100,6 +100,16 @@ const EXPRESSION_LABELS: Record<DetectedExpression, string> = {
   neutral: 'Ready',
 };
 
+const EXPRESSION_URDU_LABELS: Record<DetectedExpression, string> = {
+  focused: 'مگن اور پرعزم',
+  happy: 'خوش اور پرجوش',
+  confused: 'مدد کے لیے تیار',
+  tired: 'تھوڑا آرام چاہیے',
+  stressed: 'ہلکا پھلکا موڈ',
+  curious: 'متجسس',
+  neutral: 'دوستانہ انداز',
+};
+
 function getPageTitle(pathname: string): string {
   const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
   return match ? match.title : 'LearNova Study Workspace';
@@ -177,7 +187,7 @@ function RobotAvatar({
   isThinking,
   isBlinking,
   cameraActive,
-  size = 66,
+  size = 82,
 }: {
   mood: RobotMood;
   isSpeaking: boolean;
@@ -187,7 +197,7 @@ function RobotAvatar({
   size?: number;
 }) {
   const uid = useId().replace(/:/g, '');
-  const accentColor =
+  const irisColor =
     mood === 'happy' || mood === 'encouraging'
       ? '#fbbf24'
       : mood === 'caring'
@@ -196,195 +206,307 @@ function RobotAvatar({
           ? '#34d399'
           : '#38bdf8';
 
-  const secondaryGlow =
+  const irisRim =
     mood === 'happy' || mood === 'encouraging'
-      ? '#fde68a'
+      ? '#f59e0b'
       : mood === 'caring'
-        ? '#fda4af'
+        ? '#f43f5e'
         : mood === 'focused'
-          ? '#6ee7b7'
-          : '#7dd3fc';
+          ? '#10b981'
+          : '#0284c7';
+
+  const cyanGlow = cameraActive ? '#34d399' : '#38bdf8';
+  const pupilOffsetX = isThinking ? 1.8 : 0;
+  const pupilOffsetY = isThinking ? -1.4 : 0;
 
   return (
     <motion.svg
       width={size}
       height={size}
-      viewBox="0 0 88 94"
+      viewBox="0 0 100 106"
       fill="none"
       aria-hidden="true"
       animate={
         isSpeaking
-          ? { y: [0, -3.5, 0], rotate: [0, -2.5, 2.5, 0] }
+          ? { y: [0, -3.5, 0], rotate: [0, -2, 2, 0] }
           : isThinking
-            ? { y: [0, -2, 0], rotate: [-3, 3, -3] }
+            ? { y: [0, -2, 0], rotate: [-2.8, 2.8, -2.8] }
             : { y: [0, -4, 0] }
       }
       transition={{
-        duration: isSpeaking ? 0.52 : isThinking ? 1.15 : 2.9,
+        duration: isSpeaking ? 0.52 : isThinking ? 1.2 : 3.0,
         repeat: Infinity,
         ease: 'easeInOut',
       }}
     >
       <defs>
-        <linearGradient id={`${uid}-shell`} x1="18" y1="18" x2="70" y2="78" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#334155" />
-          <stop offset="52%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#0f172a" />
-        </linearGradient>
-        <linearGradient id={`${uid}-rim`} x1="16" y1="16" x2="72" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.65" />
-          <stop offset="50%" stopColor={accentColor} stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#475569" stopOpacity="0.3" />
-        </linearGradient>
-        <linearGradient id={`${uid}-visor`} x1="20" y1="24" x2="68" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#090f1e" />
-          <stop offset="100%" stopColor="#111c33" />
-        </linearGradient>
-        <linearGradient id={`${uid}-sheen`} x1="20" y1="24" x2="48" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${uid}-orb`} cx="50%" cy="50%" r="50%">
+        {/* Pearl-white ceramic armor shell gradients */}
+        <linearGradient id={`${uid}-pearl`} x1="20" y1="10" x2="80" y2="92" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="45%" stopColor={secondaryGlow} />
-          <stop offset="100%" stopColor={accentColor} />
+          <stop offset="55%" stopColor="#eef2f7" />
+          <stop offset="100%" stopColor="#cbd5e1" />
+        </linearGradient>
+        <linearGradient id={`${uid}-belly`} x1="30" y1="54" x2="70" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f8fafc" />
+          <stop offset="65%" stopColor="#e2e8f0" />
+          <stop offset="100%" stopColor="#94a3b8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-wing`} x1="12" y1="48" x2="34" y2="86" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="65%" stopColor="#e2e8f0" />
+          <stop offset="100%" stopColor="#94a3b8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-dark`} x1="25" y1="20" x2="75" y2="85" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="50%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#090f1e" />
+        </linearGradient>
+        <linearGradient id={`${uid}-beak`} x1="45" y1="45" x2="55" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#e2e8f0" />
+          <stop offset="50%" stopColor="#94a3b8" />
+          <stop offset="100%" stopColor="#334155" />
+        </linearGradient>
+        <radialGradient id={`${uid}-iris`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fef3c7" />
+          <stop offset="52%" stopColor={irisColor} />
+          <stop offset="100%" stopColor={irisRim} />
+        </radialGradient>
+        <radialGradient id={`${uid}-aura`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={cyanGlow} stopOpacity="0.45" />
+          <stop offset="100%" stopColor={cyanGlow} stopOpacity="0" />
         </radialGradient>
       </defs>
 
-      {/* Soft Hover Shadow */}
-      <ellipse cx="44" cy="89" rx="20" ry="3.6" fill="#020617" opacity="0.38" />
+      {/* Soft Ground & Bioluminescent Hover Glow */}
+      <ellipse cx="50" cy="99" rx="24" ry="4" fill="#020617" opacity="0.45" />
+      <motion.ellipse
+        cx="50"
+        cy="56"
+        rx="40"
+        ry="40"
+        fill={`url(#${uid}-aura)`}
+        animate={{ opacity: [0.32, 0.72, 0.32], scale: [0.95, 1.05, 0.95] }}
+        style={{ transformOrigin: '50px 56px' }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      />
 
-      {/* Left & Right Waving Mini Hands */}
+      {/* Articulated Mechanical Owl Talons */}
+      <g stroke="#475569" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M37 86 V93 M37 93 L31 96 M37 93 L37 97 M37 93 L42 96" />
+        <path d="M63 86 V93 M63 93 L58 96 M63 93 L63 97 M63 93 L69 96" />
+      </g>
+
+      {/* Left & Right Sculpted Bionic Feather Wings */}
       <motion.g
         animate={
           isSpeaking || mood === 'happy' || mood === 'encouraging'
-            ? { rotate: [0, -14, 8, 0] }
-            : { rotate: [0, -4, 0] }
+            ? { rotate: [0, -10, 4, 0] }
+            : { rotate: [0, -3, 0] }
         }
-        style={{ transformOrigin: '24px 70px' }}
-        transition={{ duration: isSpeaking ? 0.65 : 2.6, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ transformOrigin: '24px 56px' }}
+        transition={{ duration: isSpeaking ? 0.6 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
       >
-        <rect x="13" y="65" width="9" height="14" rx="4.5" fill={`url(#${uid}-shell)`} stroke="#475569" strokeWidth="1.5" />
-        <circle cx="17.5" cy="75" r="2.2" fill={accentColor} opacity="0.85" />
+        <path
+          d="M25 53 C14 57 9 72 13 84 L19 77 L21 85 L26 76 C28 69 27 59 25 53 Z"
+          fill={`url(#${uid}-wing)`}
+          stroke="#64748b"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        {/* Bioluminescent Wing Circuit Seam */}
+        <path d="M16 64 C14.5 70 14 75 15 80" stroke={cyanGlow} strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
+        <circle cx="22.5" cy="59" r="3.4" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+        <circle cx="22.5" cy="59" r="1.4" fill={cyanGlow} />
       </motion.g>
 
       <motion.g
         animate={
           isSpeaking || mood === 'happy' || mood === 'encouraging'
-            ? { rotate: [0, 16, -8, 0] }
-            : { rotate: [0, 4, 0] }
+            ? { rotate: [0, 10, -4, 0] }
+            : { rotate: [0, 3, 0] }
         }
-        style={{ transformOrigin: '64px 70px' }}
-        transition={{ duration: isSpeaking ? 0.65 : 2.6, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ transformOrigin: '76px 56px' }}
+        transition={{ duration: isSpeaking ? 0.6 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
       >
-        <rect x="66" y="65" width="9" height="14" rx="4.5" fill={`url(#${uid}-shell)`} stroke="#475569" strokeWidth="1.5" />
-        <circle cx="70.5" cy="75" r="2.2" fill={accentColor} opacity="0.85" />
+        <path
+          d="M75 53 C86 57 91 72 87 84 L81 77 L79 85 L74 76 C72 69 73 59 75 53 Z"
+          fill={`url(#${uid}-wing)`}
+          stroke="#64748b"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M84 64 C85.5 70 86 75 85 80" stroke={cyanGlow} strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
+        <circle cx="77.5" cy="59" r="3.4" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+        <circle cx="77.5" cy="59" r="1.4" fill={cyanGlow} />
       </motion.g>
 
-      {/* Compact Rounded Torso with Glowing Nova Core */}
-      <rect x="25" y="61" width="38" height="22" rx="11" fill={`url(#${uid}-shell)`} stroke={`url(#${uid}-rim)`} strokeWidth="1.8" />
-      <rect x="36" y="66.5" width="16" height="10" rx="5" fill="#090f1e" stroke="#334155" strokeWidth="1" />
-      <path d="M44 68.4 L46.2 71.5 L44 74.6 L41.8 71.5 Z" fill={`url(#${uid}-orb)`} />
+      {/* Dark Titanium Inner Core Chassis */}
+      <ellipse cx="50" cy="69" rx="25" ry="20" fill={`url(#${uid}-dark)`} />
 
-      {/* Top Antenna + Glowing Beacon */}
-      <line x1="44" y1="8.5" x2="44" y2="18" stroke="#64748b" strokeWidth="3.2" strokeLinecap="round" />
-      <circle cx="44" cy="7.5" r="6.8" fill={cameraActive ? '#10b981' : accentColor} opacity="0.24" />
-      <circle cx="44" cy="7.5" r="4.3" fill={cameraActive ? '#10b981' : `url(#${uid}-orb)`} />
+      {/* Pearl-White Armored Owl Belly Plate */}
+      <path
+        d="M27 64 C27 56 36 53 50 53 C64 53 73 56 73 64 C73 79 63 89 50 89 C37 89 27 79 27 64 Z"
+        fill={`url(#${uid}-belly)`}
+        stroke="#64748b"
+        strokeWidth="1.5"
+      />
+      {/* Clean Ceramic Panel Seams */}
+      <path d="M35 79 Q50 84 65 79" stroke="#94a3b8" strokeWidth="1" strokeLinecap="round" opacity="0.7" fill="none" />
 
-      {/* Contoured Side Audio Ear Pods */}
-      <rect x="7" y="31" width="8" height="20" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
-      <rect x="9.5" y="36" width="2.8" height="10" rx="1.4" fill={accentColor} opacity="0.85" />
-      <rect x="73" y="31" width="8" height="20" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
-      <rect x="75.7" y="36" width="2.8" height="10" rx="1.4" fill={accentColor} opacity="0.85" />
+      {/* Pulsing Cyan Collar Arc & Nova Heart Core */}
+      <path d="M32 58 Q50 66 68 58" stroke="#1e293b" strokeWidth="4.2" strokeLinecap="round" fill="none" />
+      <motion.path
+        d="M34 58 Q50 65.5 66 58"
+        stroke={cyanGlow}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        fill="none"
+        animate={{ opacity: [0.55, 1, 0.55] }}
+        transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.circle
+        cx="50"
+        cy="71"
+        r="4.2"
+        fill="#0f172a"
+        stroke={irisColor}
+        strokeWidth="1.6"
+        animate={{ scale: [0.95, 1.08, 0.95] }}
+        style={{ transformOrigin: '50px 71px' }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <circle cx="50" cy="71" r="1.8" fill={cyanGlow} />
 
-      {/* Sculpted Head Shell */}
-      <rect x="13" y="17" width="62" height="47" rx="20" fill={`url(#${uid}-shell)`} stroke={`url(#${uid}-rim)`} strokeWidth="2.2" />
+      {/* Sculpted Owl Ear-Tuft Brow Fins (Mood Reactive) */}
+      <motion.path
+        d="M21 26 L12 16 Q21 15 30 21 Z"
+        fill={`url(#${uid}-pearl)`}
+        stroke="#64748b"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        animate={mood === 'curious' || isThinking ? { rotate: -7 } : mood === 'happy' ? { rotate: -3 } : { rotate: 0 }}
+        style={{ transformOrigin: '26px 23px' }}
+      />
+      <motion.path
+        d="M79 26 L88 16 Q79 15 70 21 Z"
+        fill={`url(#${uid}-pearl)`}
+        stroke="#64748b"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        animate={mood === 'curious' || isThinking ? { rotate: 4 } : mood === 'happy' ? { rotate: 3 } : { rotate: 0 }}
+        style={{ transformOrigin: '74px 23px' }}
+      />
 
-      {/* Subtle Forehead Camera Sensor Ring */}
-      <circle cx="44" cy="21.5" r="2.1" fill={cameraActive ? '#10b981' : '#334155'} stroke="#64748b" strokeWidth="0.9" />
+      {/* Rounded Ceramic Owl Head Shell */}
+      <path
+        d="M17 36 C17 18 32 11 50 11 C68 11 83 18 83 36 C83 51 70 59 50 59 C30 59 17 51 17 36 Z"
+        fill={`url(#${uid}-pearl)`}
+        stroke="#64748b"
+        strokeWidth="1.8"
+      />
+      {/* Forehead Crown Seam & Optical Camera Indicator */}
+      <path d="M38 14 Q50 19 62 14" stroke="#cbd5e1" strokeWidth="1.2" fill="none" />
+      <circle cx="50" cy="18.5" r="2.2" fill={cameraActive ? '#10b981' : '#334155'} stroke="#64748b" strokeWidth="0.9" />
 
-      {/* Curved OLED Visor Screen */}
-      <rect x="19" y="25" width="50" height="32" rx="13" fill={`url(#${uid}-visor)`} stroke="#334155" strokeWidth="1.2" />
+      {/* Left & Right Titanium Eye Bezels */}
+      <circle cx="33.5" cy="36" r="13.5" fill={`url(#${uid}-dark)`} stroke="#94a3b8" strokeWidth="1.8" />
+      <circle cx="66.5" cy="36" r="13.5" fill={`url(#${uid}-dark)`} stroke="#94a3b8" strokeWidth="1.8" />
 
-      {/* Diagonal Glass Sheen */}
-      <path d="M22 33 C22 27.5 26.5 25.5 32 25.5 L50 25.5 L26 49 C23 47 22 44 22 40 Z" fill={`url(#${uid}-sheen)`} />
-
-      {/* Expressive Eyes */}
+      {/* Expressive Glass Dome Eyes */}
       {isBlinking ? (
         <>
-          <path d="M27 38 Q32 41 37 38" stroke={accentColor} strokeWidth="2.8" strokeLinecap="round" fill="none" />
-          <path d="M51 38 Q56 41 61 38" stroke={accentColor} strokeWidth="2.8" strokeLinecap="round" fill="none" />
-        </>
-      ) : mood === 'happy' || mood === 'encouraging' ? (
-        <>
-          <path d="M27 39 Q32 32.5 37 39" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
-          <path d="M51 39 Q56 32.5 61 39" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
-        </>
-      ) : mood === 'caring' ? (
-        <>
-          <circle cx="32" cy="38" r="4.3" fill={accentColor} />
-          <circle cx="56" cy="38" r="4.3" fill={accentColor} />
-          <circle cx="33.4" cy="36.5" r="1.5" fill="#ffffff" />
-          <circle cx="57.4" cy="36.5" r="1.5" fill="#ffffff" />
-          <line x1="27" y1="31.5" x2="36" y2="33.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" />
-          <line x1="61" y1="31.5" x2="52" y2="33.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M24 36 Q33.5 41 43 36" stroke={irisColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
+          <path d="M57 36 Q66.5 41 76 36" stroke={irisColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
         </>
       ) : (
         <>
-          <circle cx="32" cy="38" r="4.6" fill={accentColor} />
-          <circle cx="56" cy="38" r="4.6" fill={accentColor} />
-          <circle cx={isThinking ? 34 : 33.4} cy={isThinking ? 36.4 : 36.4} r="1.7" fill="#ffffff" />
-          <circle cx={isThinking ? 58 : 57.4} cy={isThinking ? 36.4 : 36.4} r="1.7" fill="#ffffff" />
+          {/* Glowing Golden/Mood Iris Rings */}
+          <circle cx="33.5" cy="36" r="10.2" fill={`url(#${uid}-iris)`} opacity={mood === 'happy' || mood === 'encouraging' ? 1 : 0.92} />
+          <circle cx="66.5" cy="36" r="10.2" fill={`url(#${uid}-iris)`} opacity={mood === 'happy' || mood === 'encouraging' ? 1 : 0.92} />
+
+          {/* Deep Glossy Pupils */}
+          <circle cx={33.5 + pupilOffsetX} cy={36 + pupilOffsetY} r="6.4" fill="#090d16" />
+          <circle cx={66.5 + pupilOffsetX} cy={36 + pupilOffsetY} r="6.4" fill="#090d16" />
+
+          {/* Cheerful Raised Friendly Brows when happy */}
+          {(mood === 'happy' || mood === 'encouraging') && (
+            <>
+              <path d="M23 21.5 Q33.5 17.5 43.5 21.5" stroke="#64748b" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+              <path d="M56.5 21.5 Q66.5 17.5 77 21.5" stroke="#64748b" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+            </>
+          )}
+
+          {/* Crisp Dual Specular Glass Catchlights */}
+          <ellipse cx={30.3 + pupilOffsetX * 0.5} cy={31.8 + pupilOffsetY * 0.5} rx="3.1" ry="2.2" transform="rotate(-24 30 32)" fill="#ffffff" opacity="0.95" />
+          <circle cx={36.6 + pupilOffsetX * 0.5} cy={38.8 + pupilOffsetY * 0.5} r="1.25" fill="#ffffff" opacity="0.85" />
+          <ellipse cx={63.3 + pupilOffsetX * 0.5} cy={31.8 + pupilOffsetY * 0.5} rx="3.1" ry="2.2" transform="rotate(-24 63 32)" fill="#ffffff" opacity="0.95" />
+          <circle cx={69.6 + pupilOffsetX * 0.5} cy={38.8 + pupilOffsetY * 0.5} r="1.25" fill="#ffffff" opacity="0.85" />
+
+          {/* Subtle Caring / Focused Brow Accent */}
+          {mood === 'caring' && (
+            <>
+              <path d="M23 25 Q30 22.5 38 26" stroke="#fb7185" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+              <path d="M77 25 Q70 22.5 62 26" stroke="#fb7185" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+            </>
+          )}
         </>
       )}
 
-      {/* Warm Rosy Cheeks */}
+      {/* Warm Friendly Rosy Cheek Glow */}
       {(mood === 'happy' || mood === 'encouraging' || mood === 'caring') && (
         <>
-          <ellipse cx="26.5" cy="44.2" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.52" />
-          <ellipse cx="61.5" cy="44.2" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.52" />
+          <ellipse cx="24" cy="49" rx="4.2" ry="2.1" fill="#fb7185" opacity="0.48" />
+          <ellipse cx="76" cy="49" rx="4.2" ry="2.1" fill="#fb7185" opacity="0.48" />
         </>
       )}
 
-      {/* Animated Equalizer Voice Mouth or Smile */}
+      {/* Sleek Chrome Owl Beak */}
+      <motion.g
+        animate={isSpeaking ? { y: [0, 1.3, 0] } : { y: 0 }}
+        transition={{ duration: 0.28, repeat: isSpeaking ? Infinity : 0 }}
+      >
+        <path
+          d="M44.5 43.5 Q50 41 55.5 43.5 L50 52.5 Z"
+          fill={`url(#${uid}-beak)`}
+          stroke="#475569"
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+        <path d="M48 44 L50 49.5" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.65" />
+      </motion.g>
+
+      {/* Modern Holographic Voice Equalizer / Friendly Smile */}
       {isSpeaking ? (
         <g>
-          <rect x="33.5" y="47" width="2.8" height="5" rx="1.4" fill={accentColor}>
-            <animate attributeName="height" values="2.5;7.5;2.5" dur="0.36s" repeatCount="indefinite" />
-            <animate attributeName="y" values="49;46;49" dur="0.36s" repeatCount="indefinite" />
+          <rect x="40" y="64" width="2.4" height="5" rx="1.2" fill={cyanGlow}>
+            <animate attributeName="height" values="2.5;7.5;2.5" dur="0.34s" repeatCount="indefinite" />
+            <animate attributeName="y" values="66.5;64;66.5" dur="0.34s" repeatCount="indefinite" />
           </rect>
-          <rect x="38.2" y="45.5" width="2.8" height="8" rx="1.4" fill={accentColor}>
+          <rect x="44.4" y="62.5" width="2.4" height="8" rx="1.2" fill={irisColor}>
             <animate attributeName="height" values="8;3;8" dur="0.28s" repeatCount="indefinite" />
-            <animate attributeName="y" values="45.5;48.5;45.5" dur="0.28s" repeatCount="indefinite" />
+            <animate attributeName="y" values="62.5;65;62.5" dur="0.28s" repeatCount="indefinite" />
           </rect>
-          <rect x="42.9" y="45" width="2.8" height="9" rx="1.4" fill={accentColor}>
+          <rect x="48.8" y="62" width="2.4" height="9" rx="1.2" fill={cyanGlow}>
             <animate attributeName="height" values="4;9;4" dur="0.31s" repeatCount="indefinite" />
-            <animate attributeName="y" values="48;45;48" dur="0.31s" repeatCount="indefinite" />
+            <animate attributeName="y" values="64.5;62;64.5" dur="0.31s" repeatCount="indefinite" />
           </rect>
-          <rect x="47.6" y="46" width="2.8" height="7" rx="1.4" fill={accentColor}>
-            <animate attributeName="height" values="7;2.8;7" dur="0.34s" repeatCount="indefinite" />
-            <animate attributeName="y" values="46;48.6;46" dur="0.34s" repeatCount="indefinite" />
+          <rect x="53.2" y="62.5" width="2.4" height="8" rx="1.2" fill={irisColor}>
+            <animate attributeName="height" values="7;2.8;7" dur="0.36s" repeatCount="indefinite" />
+            <animate attributeName="y" values="63;65.2;63" dur="0.36s" repeatCount="indefinite" />
           </rect>
-          <rect x="52.3" y="47" width="2.8" height="5" rx="1.4" fill={accentColor}>
+          <rect x="57.6" y="64" width="2.4" height="5" rx="1.2" fill={cyanGlow}>
             <animate attributeName="height" values="3;6.5;3" dur="0.39s" repeatCount="indefinite" />
-            <animate attributeName="y" values="48.5;46.5;48.5" dur="0.39s" repeatCount="indefinite" />
+            <animate attributeName="y" values="65.5;63.5;65.5" dur="0.39s" repeatCount="indefinite" />
           </rect>
         </g>
-      ) : isThinking ? (
-        <circle cx="44" cy="49.5" r="2.7" fill={accentColor} />
-      ) : mood === 'happy' || mood === 'encouraging' ? (
-        <path
-          d="M36 47.5 Q44 54.5 52 47.5 Z"
-          fill={accentColor}
-          opacity="0.92"
-        />
       ) : (
         <path
-          d="M37.5 48.2 Q44 52.8 50.5 48.2"
-          stroke={accentColor}
-          strokeWidth="2.6"
+          d="M44 54.5 Q50 58 56 54.5"
+          stroke={cyanGlow}
+          strokeWidth="1.9"
           strokeLinecap="round"
           fill="none"
+          opacity="0.85"
         />
       )}
     </motion.svg>
@@ -1201,23 +1323,29 @@ export default function MiniStudyBuddy() {
             className="pointer-events-auto w-[380px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-border bg-muted/30 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border border-primary/30 shadow-inner flex items-center justify-center shrink-0">
+            <div className="px-4 py-3.5 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative w-[68px] h-[68px] rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-sky-950/90 border border-sky-400/35 shadow-inner flex items-center justify-center shrink-0 overflow-hidden">
+                  <motion.div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-1 rounded-full bg-sky-400/20 blur-md"
+                    animate={{ opacity: [0.35, 0.8, 0.35], scale: [0.92, 1.08, 0.92] }}
+                    transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+                  />
                   <RobotAvatar
                     mood={robotMood}
                     isSpeaking={isSpeaking}
                     isThinking={isThinking}
                     isBlinking={isBlinking}
                     cameraActive={cameraOn}
-                    size={50}
+                    size={60}
                   />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-foreground truncate">
                     Lumi · {buddyLang === 'ur' ? 'آپ کا دوست' : 'Friendly Buddy'}
                   </h3>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                     {isSpeaking
                       ? buddyLang === 'ur'
                         ? 'بول رہا ہے...'
@@ -1231,7 +1359,7 @@ export default function MiniStudyBuddy() {
                             ? `Recording (${recordSeconds}s)...`
                             : 'Listening...'
                           : cameraOn
-                            ? `Mood: ${EXPRESSION_LABELS[expression]}`
+                            ? `${EXPRESSION_LABELS[expression]} · ${EXPRESSION_URDU_LABELS[expression]}`
                             : getPageTitle(location.pathname)}
                   </p>
                 </div>
@@ -1356,7 +1484,7 @@ export default function MiniStudyBuddy() {
                   />
                   <div className="min-w-0 text-[11px] text-muted-foreground space-y-0.5">
                     <p className="font-semibold text-foreground">
-                      Detected: {EXPRESSION_LABELS[expression]}
+                      {EXPRESSION_LABELS[expression]} · {EXPRESSION_URDU_LABELS[expression]}
                     </p>
                     <p className="leading-snug">
                       Snapshots stay private and are never saved.
@@ -1519,38 +1647,54 @@ export default function MiniStudyBuddy() {
         )}
       </AnimatePresence>
 
-      {/* Enlarged Well-Designed Corner Robot Dock */}
-      <motion.button
-        type="button"
-        onClick={() => {
-          unlockAudio();
-          setShowCornerBubble(false);
-          setIsOpen((prev) => !prev);
-        }}
-        whileHover={{ scale: 1.07, y: -2 }}
-        whileTap={{ scale: 0.94 }}
-        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-        aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
-        title="Lumi — Friendly Urdu / Sindhi / English Robot Companion"
-        className="pointer-events-auto relative w-[74px] h-[74px] sm:w-20 sm:h-20 rounded-[1.35rem] bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-2 border-primary/75 shadow-[0_14px_34px_rgba(0,0,0,0.38)] hover:shadow-[0_18px_40px_rgba(245,158,11,0.28)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <RobotAvatar
-          mood={robotMood}
-          isSpeaking={isSpeaking}
-          isThinking={isThinking}
-          isBlinking={isBlinking}
-          cameraActive={cameraOn}
-          size={68}
+      {/* Enlarged (+20%) Pearl-Chrome Bionic Owl Robot Dock with Soft Glow Pulse */}
+      <div className="pointer-events-auto relative flex items-center justify-center">
+        <motion.div
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute -inset-2.5 rounded-[1.85rem] blur-xl',
+            cameraOn
+              ? 'bg-emerald-400/40'
+              : isSpeaking
+                ? 'bg-amber-400/45'
+                : 'bg-sky-400/40'
+          )}
+          animate={{ opacity: [0.35, 0.78, 0.35], scale: [0.94, 1.08, 0.94] }}
+          transition={{ duration: isSpeaking ? 1.4 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
         />
-        {cameraOn && (
-          <span
-            title="Camera active"
-            className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border border-slate-950"
-          >
-            <Camera size={10} />
-          </span>
-        )}
-      </motion.button>
+
+        <motion.button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            setShowCornerBubble(false);
+            setIsOpen((prev) => !prev);
+          }}
+          whileHover={{ scale: 1.06, y: -2 }}
+          whileTap={{ scale: 0.94 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
+          title="Lumi — Friendly Urdu / Sindhi / English Robot Companion"
+          className="relative w-[88px] h-[88px] sm:w-24 sm:h-24 rounded-[1.65rem] bg-gradient-to-br from-slate-900 via-slate-950 to-sky-950/90 border-2 border-sky-400/55 shadow-[0_16px_38px_rgba(2,6,23,0.45)] hover:border-amber-400/80 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+        >
+          <RobotAvatar
+            mood={robotMood}
+            isSpeaking={isSpeaking}
+            isThinking={isThinking}
+            isBlinking={isBlinking}
+            cameraActive={cameraOn}
+            size={82}
+          />
+          {cameraOn && (
+            <span
+              title="Camera active"
+              className="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border border-slate-950"
+            >
+              <Camera size={11} />
+            </span>
+          )}
+        </motion.button>
+      </div>
     </div>
   );
 }
