@@ -94,9 +94,30 @@
   }
 }
 
+@keyframes lumiGlowPulse {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.1);
+  }
+}
+
 @layer utilities {
   .animate-settle {
     animation: settleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .lumi-glow-pulse {
+    animation: lumiGlowPulse 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  .lumi-glow-pulse-fast {
+    animation: lumiGlowPulse 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
   }
 
   .surface-interactive {

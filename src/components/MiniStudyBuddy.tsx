@@ -69,11 +69,36 @@ const URDU_WELCOME_JOKES = [
   'السلام علیکم! میں لومی ہوں، آپ کا پیارا روبوٹ دوست۔ پڑھائی میں ٹینشن بالکل نہیں لینی، ورنہ دماغ بھی موبائل کی طرح "لو بیٹری" دکھانے لگتا ہے! چلیں ہنستے مسکراتے آگے بڑھتے ہیں۔',
 ];
 
+const URDU_INTERACTIVE_JOKES = [
+  'ایک طالب علم امتحان میں پیپر دیکھ کر مسکرایا اور بولا: سوال تو سارے آتے ہیں، بس جواب بھول گیا ہوں! ہاہاہا! کوئی بات نہیں، آئیں مل کر دہرائی کرتے ہیں۔',
+  'سائنس کے استاد نے پوچھا: بتاؤ آکسیجن کی دریافت سے پہلے لوگ کیسے سانس لیتے تھے؟ شاگرد بولا: سر بس اللہ کے بھروسے، بغیر نام جانے! ہاہاہا!',
+  'ریاضی کے سوال نے بچے سے کہا: مجھے حل کرو! بچہ بولا: بھائی پہلے اپنے مسائل خود حل کر لو، ہر وقت ایکس کو ڈھونڈتے رہتے ہو! ہاہاہا!',
+  'استاد نے پوچھا: بتاؤ بجلی چمکنے کی آواز بعد میں کیوں آتی ہے؟ شاگرد بولا: سر شاید بادل کی فوٹو پہلے کھنچتی ہے اور تالی بعد میں بجتی ہے! ہاہاہا!',
+  'امی بولیں: بیٹا موبائل چھوڑو اور کتاب کھولو! بیٹا بولا: امی میں ای بک پڑھ رہا ہوں، آنکھوں کو دھوکا ہو رہا ہے بس! چلیں اب اصلی پڑھائی کرتے ہیں۔',
+];
+
+const ENGLISH_INTERACTIVE_JOKES = [
+  'Why did the student eat their homework? Because the teacher told them it was a piece of cake!',
+  'Why do atoms never tell the truth? Because they make up everything!',
+  'Why was the math book looking stressed? Because it had way too many problems!',
+];
+
+const SINDHI_INTERACTIVE_JOKES = [
+  'استاد شاگرد کان پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر آسان هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
+  'رياضيءَ جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد چيو: سائين موڊ سٺو هجي ته چار، ٽينشن هجي ته پنج! هاهاها!',
+];
+
+function buildLoginUrduGreeting(name?: string): string {
+  const firstName = name ? name.trim().split(/\s+/)[0] : '';
+  const salutation = firstName ? `السلام علیکم ${firstName}! ` : 'السلام علیکم دوست! ';
+  return `${salutation}LearNova پر دل سے خوش آمدید! میں لومی ہوں، آپ کا پیارا روبوٹ دوست۔ پڑھائی میں ٹینشن نہیں لینی — مجھ پر کلک کریں تو مزے دار لطیفہ سناؤں یا مل کر سبق آسان بنائیں!`;
+}
+
 function buildGreeting(langCode: AppLanguage, name?: string): string {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
   if (langCode === 'ur') {
     const base = URDU_WELCOME_JOKES[Math.floor(Math.random() * URDU_WELCOME_JOKES.length)];
-    return firstName ? `${firstName} بھائی، ${base}` : base;
+    return firstName ? `${firstName} دوست، ${base}` : base;
   }
   if (langCode === 'sd') {
     return firstName
@@ -558,7 +583,10 @@ export default function MiniStudyBuddy() {
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
-  const [hasWelcomed, setHasWelcomed] = useState(false);
+  const welcomedUserIdRef = useRef<string | null>(null);
+  const hasGuestWelcomedRef = useRef(false);
+  const jokeIndexRef = useRef(0);
+  const hasToldInteractionJokeRef = useRef(false);
 
   // Camera state
   const [cameraOn, setCameraOn] = useState(false);
@@ -804,32 +832,93 @@ export default function MiniStudyBuddy() {
     [speakBrowserFallback, stopSpeaking]
   );
 
-  // Automatic warm Urdu welcome & corner bubble when entering the app (StrictMode-safe)
+  // Automatic warm Urdu welcome on app entry & personalized greeting whenever user logs in
   useEffect(() => {
-    if (hiddenRoute || hasWelcomed) return;
+    if (hiddenRoute) return;
 
-    const welcomeMsg = buildGreeting('ur', displayName);
-    initialGreetingRef.current = welcomeMsg;
+    const currentUid = user?.uid || null;
+    if (!currentUid) {
+      welcomedUserIdRef.current = null;
+      if (hasGuestWelcomedRef.current) return;
 
-    const timer = window.setTimeout(() => {
-      setHasWelcomed(true);
-      setMessages([
-        {
-          id: 'welcome',
-          role: 'assistant',
-          text: welcomeMsg,
-        },
-      ]);
-      setCornerBubbleText(welcomeMsg);
+      const guestMsg = buildGreeting('ur', '');
+      initialGreetingRef.current = guestMsg;
+      const guestTimer = window.setTimeout(() => {
+        hasGuestWelcomedRef.current = true;
+        setMessages([{ id: 'welcome_guest', role: 'assistant', text: guestMsg }]);
+        setCornerBubbleText(guestMsg);
+        setShowCornerBubble(true);
+        setRobotMood('happy');
+        if (autoSpeak) {
+          void speakText(guestMsg, 'ur', true);
+        }
+      }, 650);
+      return () => window.clearTimeout(guestTimer);
+    }
+
+    if (welcomedUserIdRef.current === currentUid) return;
+
+    const loginTimer = window.setTimeout(() => {
+      welcomedUserIdRef.current = currentUid;
+      hasToldInteractionJokeRef.current = false;
+      const loginMsg = buildLoginUrduGreeting(displayName);
+      initialGreetingRef.current = loginMsg;
+      setMessages([{ id: `welcome_${currentUid}`, role: 'assistant', text: loginMsg }]);
+      setCornerBubbleText(loginMsg);
       setShowCornerBubble(true);
       setRobotMood('happy');
       if (autoSpeak) {
-        void speakText(welcomeMsg, 'ur', true);
+        void speakText(loginMsg, 'ur', true);
       }
-    }, 650);
+    }, 550);
 
-    return () => window.clearTimeout(timer);
-  }, [autoSpeak, displayName, hasWelcomed, hiddenRoute, speakText]);
+    return () => window.clearTimeout(loginTimer);
+  }, [autoSpeak, displayName, hiddenRoute, speakText, user?.uid]);
+
+  // Interactive joke-telling function triggered when user interacts with Lumi UI
+  const tellInteractiveJoke = useCallback(
+    (preferCornerBubble = false) => {
+      unlockAudio();
+      hasToldInteractionJokeRef.current = true;
+      const pool =
+        buddyLang === 'sd'
+          ? SINDHI_INTERACTIVE_JOKES
+          : buddyLang === 'en'
+            ? ENGLISH_INTERACTIVE_JOKES
+            : URDU_INTERACTIVE_JOKES;
+
+      const idx = jokeIndexRef.current % pool.length;
+      jokeIndexRef.current += 1;
+      const jokeText = pool[idx];
+
+      setRobotMood('happy');
+      setExpression('happy');
+      setMessages((prev) => [
+        ...prev.slice(-14),
+        {
+          id: `joke_${Date.now()}`,
+          role: 'assistant',
+          text: jokeText,
+          quickTip:
+            buddyLang === 'ur'
+              ? 'مسکراتے رہیں — سیکھنے کا مزہ تبھی ہے!'
+              : buddyLang === 'sd'
+                ? 'کلندا رهو — سکڻ جو مزو تڏهن ئي آهي!'
+                : 'Keep smiling — learning is always better with a laugh!',
+        },
+      ]);
+
+      if (preferCornerBubble && !isOpen) {
+        setCornerBubbleText(jokeText);
+        setShowCornerBubble(true);
+      }
+
+      if (autoSpeak) {
+        void speakText(jokeText, buddyLang === 'ur-latn' ? 'ur' : buddyLang);
+      }
+    },
+    [autoSpeak, buddyLang, isOpen, speakText, unlockAudio]
+  );
 
   // If browser blocked initial autoplay before first interaction, play automatically on first pointer tap
   useEffect(() => {
@@ -1296,6 +1385,14 @@ export default function MiniStudyBuddy() {
               </button>
               <button
                 type="button"
+                onClick={() => tellInteractiveJoke(true)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap"
+              >
+                <Laugh size={12} />
+                <span>{buddyLang === 'ur' ? 'لطیفہ سنیں' : 'Joke'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   unlockAudio();
                   setShowCornerBubble(false);
@@ -1322,25 +1419,34 @@ export default function MiniStudyBuddy() {
             aria-label="Lumi Study Companion"
             className="pointer-events-auto w-[380px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
           >
-            {/* Header */}
-            <div className="px-4 py-3.5 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="relative w-[68px] h-[68px] rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-sky-950/90 border border-sky-400/35 shadow-inner flex items-center justify-center shrink-0 overflow-hidden">
-                  <motion.div
+            {/* Header (No square box around Lumi — floating owl with CSS pulse glow) */}
+            <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => tellInteractiveJoke(false)}
+                  title={buddyLang === 'ur' ? 'نیا لطیفہ سننے کے لیے لومی پر کلک کریں' : 'Tap Lumi for a joke'}
+                  aria-label="Tap Lumi for a joke"
+                  className="relative w-[68px] h-[68px] bg-transparent border-0 p-0 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
+                >
+                  <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-1 rounded-full bg-sky-400/20 blur-md"
-                    animate={{ opacity: [0.35, 0.8, 0.35], scale: [0.92, 1.08, 0.92] }}
-                    transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+                    className={cn(
+                      'pointer-events-none absolute inset-1 rounded-full blur-md',
+                      isSpeaking ? 'lumi-glow-pulse-fast bg-amber-400/55' : 'lumi-glow-pulse bg-sky-400/45'
+                    )}
                   />
-                  <RobotAvatar
-                    mood={robotMood}
-                    isSpeaking={isSpeaking}
-                    isThinking={isThinking}
-                    isBlinking={isBlinking}
-                    cameraActive={cameraOn}
-                    size={60}
-                  />
-                </div>
+                  <span className="relative drop-shadow-[0_6px_12px_rgba(2,6,23,0.38)]">
+                    <RobotAvatar
+                      mood={robotMood}
+                      isSpeaking={isSpeaking}
+                      isThinking={isThinking}
+                      isBlinking={isBlinking}
+                      cameraActive={cameraOn}
+                      size={62}
+                    />
+                  </span>
+                </button>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-foreground truncate">
                     Lumi · {buddyLang === 'ur' ? 'آپ کا دوست' : 'Friendly Buddy'}
@@ -1572,7 +1678,11 @@ export default function MiniStudyBuddy() {
                   disabled={isThinking}
                   onClick={() => {
                     unlockAudio();
-                    void askLumi(qp.prompt, cameraOn, undefined, qp.label);
+                    if (qp.id === 'joke') {
+                      tellInteractiveJoke(false);
+                    } else {
+                      void askLumi(qp.prompt, cameraOn, undefined, qp.label);
+                    }
                   }}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
                 >
@@ -1647,20 +1757,18 @@ export default function MiniStudyBuddy() {
         )}
       </AnimatePresence>
 
-      {/* Enlarged (+20%) Pearl-Chrome Bionic Owl Robot Dock with Soft Glow Pulse */}
+      {/* Floating Boxless Pearl-Chrome Bionic Owl Robot with CSS Pulse Glow */}
       <div className="pointer-events-auto relative flex items-center justify-center">
-        <motion.div
+        <div
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute -inset-2.5 rounded-[1.85rem] blur-xl',
-            cameraOn
-              ? 'bg-emerald-400/40'
-              : isSpeaking
-                ? 'bg-amber-400/45'
-                : 'bg-sky-400/40'
+            'pointer-events-none absolute inset-0 rounded-full blur-xl',
+            isSpeaking
+              ? 'lumi-glow-pulse-fast bg-amber-400/55'
+              : cameraOn
+                ? 'lumi-glow-pulse bg-emerald-400/50'
+                : 'lumi-glow-pulse bg-sky-400/50'
           )}
-          animate={{ opacity: [0.35, 0.78, 0.35], scale: [0.94, 1.08, 0.94] }}
-          transition={{ duration: isSpeaking ? 1.4 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
         />
 
         <motion.button
@@ -1668,14 +1776,18 @@ export default function MiniStudyBuddy() {
           onClick={() => {
             unlockAudio();
             setShowCornerBubble(false);
-            setIsOpen((prev) => !prev);
+            const willOpen = !isOpen;
+            setIsOpen(willOpen);
+            if (willOpen && !hasToldInteractionJokeRef.current) {
+              tellInteractiveJoke(false);
+            }
           }}
-          whileHover={{ scale: 1.06, y: -2 }}
+          whileHover={{ scale: 1.07, y: -3 }}
           whileTap={{ scale: 0.94 }}
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
-          title="Lumi — Friendly Urdu / Sindhi / English Robot Companion"
-          className="relative w-[88px] h-[88px] sm:w-24 sm:h-24 rounded-[1.65rem] bg-gradient-to-br from-slate-900 via-slate-950 to-sky-950/90 border-2 border-sky-400/55 shadow-[0_16px_38px_rgba(2,6,23,0.45)] hover:border-amber-400/80 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          title="Lumi — Friendly Urdu / Sindhi / English Owl Companion"
+          className="relative w-[92px] h-[92px] sm:w-[100px] sm:h-[100px] bg-transparent border-0 p-0 rounded-full flex items-center justify-center cursor-pointer drop-shadow-[0_14px_26px_rgba(2,6,23,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           <RobotAvatar
             mood={robotMood}
@@ -1683,12 +1795,12 @@ export default function MiniStudyBuddy() {
             isThinking={isThinking}
             isBlinking={isBlinking}
             cameraActive={cameraOn}
-            size={82}
+            size={88}
           />
           {cameraOn && (
             <span
               title="Camera active"
-              className="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border border-slate-950"
+              className="absolute top-1 left-1 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border border-slate-950"
             >
               <Camera size={11} />
             </span>
