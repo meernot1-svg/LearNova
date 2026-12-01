@@ -585,35 +585,53 @@ export default function MiniStudyBuddy() {
     }
   }, [cameraOn, isOpen]);
 
-  const speakBrowserFallback = useCallback((text: string, langCode: AppLanguage) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setIsSpeaking(false);
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices?.() || [];
-      const desiredPrefix = langCode === 'en' ? 'en' : langCode === 'ur' || langCode === 'ur-latn' ? 'ur' : 'sd';
-      const matchingVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith(desiredPrefix)) ||
-        (langCode === 'sd' ? voices.find((v) => v.lang.toLowerCase().startsWith('ur')) : undefined);
-      if (matchingVoice) {
-        utter.voice = matchingVoice;
-        utter.lang = matchingVoice.lang;
-      } else {
-        utter.lang = langCode === 'en' ? 'en-US' : 'ur-PK';
+  const speakBrowserFallback = useCallback(
+    (text: string, langCode: AppLanguage, queueIfBlocked = false) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setIsSpeaking(false);
+        return;
       }
-      utter.rate = 0.98;
-      utter.pitch = 1.08;
-      utter.onend = () => setIsSpeaking(false);
-      utter.onerror = () => setIsSpeaking(false);
-      setIsSpeaking(true);
-      window.speechSynthesis.speak(utter);
-    } catch {
-      setIsSpeaking(false);
-    }
-  }, []);
+      const hasUserActivation =
+        typeof navigator !== 'undefined' && 'userActivation' in navigator
+          ? Boolean((navigator as any).userActivation?.hasBeenActive)
+          : true;
+      if (queueIfBlocked && !hasUserActivation) {
+        pendingAutoSpeakRef.current = { text, lang: langCode };
+        setIsSpeaking(false);
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices?.() || [];
+        const desiredPrefix =
+          langCode === 'en' ? 'en' : langCode === 'ur' || langCode === 'ur-latn' ? 'ur' : 'sd';
+        const matchingVoice =
+          voices.find((v) => v.lang.toLowerCase().startsWith(desiredPrefix)) ||
+          (langCode === 'sd' ? voices.find((v) => v.lang.toLowerCase().startsWith('ur')) : undefined);
+        if (matchingVoice) {
+          utter.voice = matchingVoice;
+          utter.lang = matchingVoice.lang;
+        } else {
+          utter.lang = langCode === 'en' ? 'en-US' : 'ur-PK';
+        }
+        utter.rate = 0.98;
+        utter.pitch = 1.08;
+        utter.onend = () => setIsSpeaking(false);
+        utter.onerror = (ev: any) => {
+          setIsSpeaking(false);
+          if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
+            pendingAutoSpeakRef.current = { text, lang: langCode };
+          }
+        };
+        setIsSpeaking(true);
+        window.speechSynthesis.speak(utter);
+      } catch {
+        setIsSpeaking(false);
+      }
+    },
+    []
+  );
 
   const speakText = useCallback(
     async (text: string, langCode: AppLanguage, queueIfBlocked = false) => {
@@ -637,7 +655,7 @@ export default function MiniStudyBuddy() {
         });
 
         if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-          speakBrowserFallback(clean, langCode);
+          speakBrowserFallback(clean, langCode, queueIfBlocked);
           return;
         }
 
@@ -645,7 +663,7 @@ export default function MiniStudyBuddy() {
         audioElRef.current = audio;
         audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
         audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => speakBrowserFallback(clean, langCode);
+        audio.onerror = () => speakBrowserFallback(clean, langCode, queueIfBlocked);
         try {
           await audio.play();
           pendingAutoSpeakRef.current = null;
@@ -654,11 +672,11 @@ export default function MiniStudyBuddy() {
           if (queueIfBlocked) {
             pendingAutoSpeakRef.current = { text: clean, lang: langCode };
           } else {
-            speakBrowserFallback(clean, langCode);
+            speakBrowserFallback(clean, langCode, false);
           }
         }
       } catch {
-        speakBrowserFallback(clean, langCode);
+        speakBrowserFallback(clean, langCode, queueIfBlocked);
       }
     },
     [speakBrowserFallback, stopSpeaking]
