@@ -11,8 +11,6 @@ import {
   Dna, 
   Beaker,
   FileQuestion,
-  GraduationCap,
-  RefreshCcw,
   Menu as MenuIcon,
   X as CloseIcon,
   Sun,
@@ -32,6 +30,7 @@ import {
   Network,
   Headphones
 } from 'lucide-react';
+import { Logo } from './Logo';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
@@ -166,11 +165,12 @@ export default function MobileNavigation() {
             >
               {/* Drawer Header */}
               <div className="p-6 border-b border-border flex items-center justify-between">
-                <div className="flex items-center gap-2 font-black text-xl text-primary font-sans">
-                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <GraduationCap size={18} />
-                  </div>
-                  <span className="tracking-tighter">Learnova Menu</span>
+                <div className="flex items-center gap-2.5 font-black text-xl font-sans">
+                  <Logo className="w-9 h-9 text-primary shadow-md shadow-primary/20" />
+                  <span className="tracking-tight">
+                    <span className="text-foreground">Lear</span>
+                    <span className="text-primary">Nova</span>
+                  </span>
                 </div>
                 <button
                   onClick={() => setIsDrawerOpen(false)}
@@ -256,7 +256,13 @@ export default function MobileNavigation() {
                     {themeOptions.map((opt) => (
                       <button
                         key={opt.id}
-                        onClick={() => setTheme(opt.id)}
+                        type="button"
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const x = e.clientX || rect.left + rect.width / 2;
+                          const y = e.clientY || rect.top + rect.height / 2;
+                          setTheme(opt.id, { x, y });
+                        }}
                         className={cn(
                           "flex items-center justify-center gap-1.5 flex-1 py-2 text-xs font-bold rounded-xl transition-all",
                           theme === opt.id 

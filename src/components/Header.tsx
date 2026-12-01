@@ -30,9 +30,12 @@ export default function Header() {
     <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border transition-colors">
       <div className="px-6 md:px-12 h-20 flex items-center justify-between">
         <div className="flex items-center gap-4">
-           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tighter text-primary italic uppercase group whitespace-nowrap shrink-0">
-              <Logo className="w-10 h-10 group-hover:rotate-12 transition-transform duration-300 shadow-xl shadow-primary/20" />
-              <span className="hidden sm:block">Learnova</span>
+           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tight group whitespace-nowrap shrink-0">
+              <Logo className="w-10 h-10 group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300 shadow-lg shadow-primary/20 text-primary" />
+              <span className="hidden sm:inline-flex items-baseline tracking-tight">
+                <span className="text-foreground">Lear</span>
+                <span className="text-primary">Nova</span>
+              </span>
            </Link>
         </div>
 
@@ -60,7 +63,14 @@ export default function Header() {
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setTheme(opt.id)}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = e.clientX || rect.left + rect.width / 2;
+                    const y = e.clientY || rect.top + rect.height / 2;
+                    setTheme(opt.id, { x, y });
+                  }}
+                  aria-label={`${opt.id.charAt(0).toUpperCase() + opt.id.slice(1)} Mode`}
+                  aria-pressed={active}
                   className={`relative p-2 rounded-full transition-colors ${
                     active
                       ? 'text-primary-foreground'
@@ -71,11 +81,17 @@ export default function Header() {
                   {active && (
                     <motion.span
                       layoutId="header-theme-pill"
-                      transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 30 }}
                       className="absolute inset-0 rounded-full bg-primary shadow-md"
                     />
                   )}
-                  <span className="relative z-10 block">{opt.icon}</span>
+                  <motion.span
+                    animate={active ? { rotate: [0, -14, 0], scale: [0.9, 1.12, 1] } : { rotate: 0, scale: 1 }}
+                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative z-10 block"
+                  >
+                    {opt.icon}
+                  </motion.span>
                 </button>
               );
             })}

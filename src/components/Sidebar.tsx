@@ -11,7 +11,6 @@ import {
   Dna, 
   Beaker,
   FileQuestion,
-  GraduationCap,
   Calculator,
   Cpu,
   BrainCircuit,
@@ -25,6 +24,7 @@ import {
   Network,
   Headphones
 } from 'lucide-react';
+import { Logo } from './Logo';
 import { useAuth } from '../hooks/useAuth';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -66,11 +66,12 @@ export default function Sidebar() {
   return (
     <aside className="w-64 border-r border-border flex flex-col hidden lg:flex bg-card h-screen sticky top-0 overflow-hidden">
       <div className="p-8 flex-1 scrollbar-hide overflow-y-auto">
-        <div className="flex items-center gap-2 font-bold text-2xl mb-12 text-primary">
-           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <GraduationCap size={24} />
-           </div>
-           <span className="tracking-tighter">Learnova</span>
+        <div className="flex items-center gap-3 font-black text-2xl mb-10">
+           <Logo className="w-10 h-10 shrink-0 shadow-lg shadow-primary/20 text-primary" />
+           <span className="tracking-tight">
+             <span className="text-foreground">Lear</span>
+             <span className="text-primary">Nova</span>
+           </span>
         </div>
 
         <nav className="space-y-1.5">

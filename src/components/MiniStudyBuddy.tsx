@@ -11,6 +11,7 @@ import {
   Minimize2,
   Send,
   Sparkles,
+  Square,
   Volume2,
   VolumeX,
   X,
@@ -77,7 +78,73 @@ const EXPRESSION_LABELS: Record<DetectedExpression, string> = {
 
 function getPageTitle(pathname: string): string {
   const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
-  return match ? match.title : 'Learnova Study Workspace';
+  return match ? match.title : 'LearNova Study Workspace';
+}
+
+function downsampleAudio(buffer: Float32Array, sampleRate: number, targetRate: number): Float32Array {
+  if (targetRate >= sampleRate) return buffer;
+  const ratio = sampleRate / targetRate;
+  const newLength = Math.round(buffer.length / ratio);
+  const result = new Float32Array(newLength);
+  let offsetResult = 0;
+  let offsetBuffer = 0;
+  while (offsetResult < result.length) {
+    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+    let accum = 0;
+    let count = 0;
+    for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+      accum += buffer[i];
+      count++;
+    }
+    result[offsetResult] = count > 0 ? accum / count : 0;
+    offsetResult++;
+    offsetBuffer = nextOffsetBuffer;
+  }
+  return result;
+}
+
+function encodeWavBase64(chunks: Float32Array[], inputSampleRate: number, targetSampleRate = 16000): string {
+  const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+  const merged = new Float32Array(totalLen);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.length;
+  }
+  const samples = downsampleAudio(merged, inputSampleRate, targetSampleRate);
+  const dataLength = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + dataLength);
+  const view = new DataView(buffer);
+  const writeStr = (pos: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLength, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetSampleRate, true);
+  view.setUint32(28, targetSampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataLength, true);
+
+  let idx = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    idx += 2;
+  }
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
 }
 
 function RobotAvatar({
@@ -234,6 +301,11 @@ export default function MiniStudyBuddy() {
       text: GREETINGS[language] || GREETINGS.en,
     },
   ]);
+  const messagesRef = useRef<BuddyMessage[]>(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const [inputText, setInputText] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -241,24 +313,44 @@ export default function MiniStudyBuddy() {
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
 
-  // Camera state
+  // Camera state (captureVideoRef stays permanently mounted while cameraOn is true)
   const [cameraOn, setCameraOn] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [autoVision, setAutoVision] = useState(true);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const captureVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Voice mic state
+  // Voice mic state (SpeechRecognition OR Audio Clip WAV recorder)
   const [listening, setListening] = useState(false);
+  const [recordingMode, setRecordingMode] = useState<'none' | 'speech' | 'wav'>('none');
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const recognitionRef = useRef<any>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const pcmChunksRef = useRef<Float32Array[]>([]);
+  const sampleRateRef = useRef(44100);
+  const recordTimerRef = useRef<number | null>(null);
 
-  // Audio playback refs
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Shared audio element to preserve gesture unlock across async calls
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const isBusyRef = useRef(false);
 
   const isRtl = language === 'ur' || language === 'sd';
+
+  const unlockAudio = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (!audioElRef.current) {
+      audioElRef.current = new Audio();
+    }
+    try {
+      // Touch audio element synchronously inside gesture
+      audioElRef.current.muted = false;
+    } catch {}
+  }, []);
 
   // Natural blinking loop
   useEffect(() => {
@@ -276,40 +368,65 @@ export default function MiniStudyBuddy() {
     }
   }, [messages, isOpen]);
 
-  // Stop audio & camera on unmount or hidden route
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => {
         try {
           track.stop();
-        } catch {
-          // Ignore stop errors
-        }
+        } catch {}
       });
       streamRef.current = null;
     }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
+    if (captureVideoRef.current) {
+      captureVideoRef.current.srcObject = null;
+    }
+    if (previewVideoRef.current) {
+      previewVideoRef.current.srcObject = null;
     }
     setCameraOn(false);
   }, []);
 
-  const stopSpeaking = useCallback(() => {
-    if (audioRef.current) {
+  const stopMicCleanup = useCallback(() => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recognitionRef.current) {
       try {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      } catch {
-        // Ignore audio stop errors
-      }
-      audioRef.current = null;
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+    if (processorRef.current) {
+      try {
+        processorRef.current.disconnect();
+      } catch {}
+      processorRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
+    setListening(false);
+    setRecordingMode('none');
+    setRecordSeconds(0);
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    if (audioElRef.current) {
+      try {
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
+      } catch {}
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
-      } catch {
-        // Ignore speech synthesis cancel errors
-      }
+      } catch {}
     }
     setIsSpeaking(false);
   }, []);
@@ -317,53 +434,63 @@ export default function MiniStudyBuddy() {
   useEffect(() => {
     if (hiddenRoute) {
       stopCamera();
+      stopMicCleanup();
       stopSpeaking();
       setIsOpen(false);
     }
-  }, [hiddenRoute, stopCamera, stopSpeaking]);
+  }, [hiddenRoute, stopCamera, stopMicCleanup, stopSpeaking]);
 
   useEffect(() => {
     return () => {
       stopCamera();
+      stopMicCleanup();
       stopSpeaking();
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore
-      }
     };
-  }, [stopCamera, stopSpeaking]);
+  }, [stopCamera, stopMicCleanup, stopSpeaking]);
 
-  // Attach active MediaStream to <video> whenever opened/toggled
+  // Attach active MediaStream to both persistent capture <video> and visible preview <video>
   useEffect(() => {
-    if (cameraOn && streamRef.current && videoRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      videoRef.current.play().catch(() => {});
+    if (cameraOn && streamRef.current) {
+      if (captureVideoRef.current && captureVideoRef.current.srcObject !== streamRef.current) {
+        captureVideoRef.current.srcObject = streamRef.current;
+        captureVideoRef.current.play().catch(() => {});
+      }
+      if (isOpen && previewVideoRef.current && previewVideoRef.current.srcObject !== streamRef.current) {
+        previewVideoRef.current.srcObject = streamRef.current;
+        previewVideoRef.current.play().catch(() => {});
+      }
     }
   }, [cameraOn, isOpen]);
 
-  const speakBrowserFallback = useCallback(
-    (text: string, langCode: AppLanguage) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setIsSpeaking(false);
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
+  const speakBrowserFallback = useCallback((text: string, langCode: AppLanguage) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setIsSpeaking(false);
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const desiredPrefix = langCode === 'en' ? 'en' : langCode === 'ur' || langCode === 'ur-latn' ? 'ur' : 'sd';
+      const matchingVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith(desiredPrefix)) ||
+        (langCode === 'sd' ? voices.find((v) => v.lang.toLowerCase().startsWith('ur')) : undefined);
+      if (matchingVoice) {
+        utter.voice = matchingVoice;
+        utter.lang = matchingVoice.lang;
+      } else {
         utter.lang = langCode === 'en' ? 'en-US' : 'ur-PK';
-        utter.rate = 0.98;
-        utter.pitch = 1.08;
-        utter.onend = () => setIsSpeaking(false);
-        utter.onerror = () => setIsSpeaking(false);
-        setIsSpeaking(true);
-        window.speechSynthesis.speak(utter);
-      } catch {
-        setIsSpeaking(false);
       }
-    },
-    []
-  );
+      utter.rate = 0.98;
+      utter.pitch = 1.06;
+      utter.onend = () => setIsSpeaking(false);
+      utter.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utter);
+    } catch {
+      setIsSpeaking(false);
+    }
+  }, []);
 
   const speakText = useCallback(
     async (text: string, langCode: AppLanguage) => {
@@ -391,16 +518,11 @@ export default function MiniStudyBuddy() {
           return;
         }
 
-        const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
-        audioRef.current = audio;
-        audio.onended = () => {
-          audioRef.current = null;
-          setIsSpeaking(false);
-        };
-        audio.onerror = () => {
-          audioRef.current = null;
-          speakBrowserFallback(clean, langCode);
-        };
+        const audio = audioElRef.current || new Audio();
+        audioElRef.current = audio;
+        audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+        audio.onended = () => setIsSpeaking(false);
+        audio.onerror = () => speakBrowserFallback(clean, langCode);
         await audio.play();
       } catch {
         speakBrowserFallback(clean, langCode);
@@ -410,7 +532,7 @@ export default function MiniStudyBuddy() {
   );
 
   const captureCameraFrame = useCallback((): string | null => {
-    const video = videoRef.current;
+    const video = captureVideoRef.current || previewVideoRef.current;
     if (!cameraOn || !video || video.readyState < 2 || video.videoWidth === 0) {
       return null;
     }
@@ -431,25 +553,41 @@ export default function MiniStudyBuddy() {
   }, [cameraOn]);
 
   const askLumi = useCallback(
-    async (userMessage?: string, includeCamera = true) => {
+    async (
+      userMessage?: string,
+      includeCamera = true,
+      audioPayload?: { base64: string; mimeType: string }
+    ) => {
       if (isBusyRef.current) return;
       const trimmed = (userMessage || '').trim();
       const snapshot = includeCamera ? captureCameraFrame() : null;
-      if (!trimmed && !snapshot) return;
+      if (!trimmed && !snapshot && !audioPayload) {
+        if (includeCamera && cameraOn) {
+          setStatusError('Camera is still warming up—tap Check Mood again in a second.');
+        }
+        return;
+      }
 
+      setStatusError(null);
       isBusyRef.current = true;
       setIsThinking(true);
       setRobotMood('thinking');
 
+      const optimisticUserId = `u_${Date.now()}`;
       if (trimmed) {
         setMessages((prev) => [
           ...prev.slice(-14),
-          { id: `u_${Date.now()}`, role: 'user', text: trimmed },
+          { id: optimisticUserId, role: 'user', text: trimmed },
+        ]);
+      } else if (audioPayload) {
+        setMessages((prev) => [
+          ...prev.slice(-14),
+          { id: optimisticUserId, role: 'user', text: 'Voice message sent...' },
         ]);
       }
 
       try {
-        const recentHistory = messages.slice(-6).map((m) => ({
+        const recentHistory = messagesRef.current.slice(-6).map((m) => ({
           role: m.role,
           text: m.text,
         }));
@@ -458,6 +596,8 @@ export default function MiniStudyBuddy() {
           message: trimmed || undefined,
           base64Image: snapshot || undefined,
           mimeType: snapshot ? 'image/jpeg' : undefined,
+          audioBase64: audioPayload?.base64,
+          audioMimeType: audioPayload?.mimeType,
           currentRoute: location.pathname,
           pageTitle: getPageTitle(location.pathname),
           studentName: profile?.displayName || user?.displayName || undefined,
@@ -467,17 +607,22 @@ export default function MiniStudyBuddy() {
 
         setExpression(res.expression);
         setRobotMood(res.robotMood);
-        setMessages((prev) => [
-          ...prev.slice(-14),
-          {
-            id: `a_${Date.now()}`,
-            role: 'assistant',
-            text: res.reply,
-            quickTip: res.quickTip,
-            suggestedRoute: res.suggestedRoute,
-            expression: res.expression,
-          },
-        ]);
+        setMessages((prev) => {
+          const updated = res.transcribedMessage
+            ? prev.map((m) => (m.id === optimisticUserId ? { ...m, text: res.transcribedMessage! } : m))
+            : prev;
+          return [
+            ...updated.slice(-14),
+            {
+              id: `a_${Date.now()}`,
+              role: 'assistant',
+              text: res.reply,
+              quickTip: res.quickTip,
+              suggestedRoute: res.suggestedRoute,
+              expression: res.expression,
+            },
+          ];
+        });
 
         if (!isOpen) {
           setCornerBubbleText(res.reply);
@@ -491,10 +636,15 @@ export default function MiniStudyBuddy() {
         setRobotMood('caring');
         const fallbackErr =
           err?.message || 'I hit a tiny bump connecting right now. Try asking again in a second!';
+        setStatusError(fallbackErr);
         setMessages((prev) => [
           ...prev.slice(-14),
           { id: `err_${Date.now()}`, role: 'assistant', text: fallbackErr },
         ]);
+        if (!isOpen) {
+          setCornerBubbleText(fallbackErr);
+          setShowCornerBubble(true);
+        }
       } finally {
         setIsThinking(false);
         isBusyRef.current = false;
@@ -502,11 +652,11 @@ export default function MiniStudyBuddy() {
     },
     [
       autoSpeak,
+      cameraOn,
       captureCameraFrame,
       isOpen,
       language,
       location.pathname,
-      messages,
       profile?.displayName,
       speakText,
       user?.displayName,
@@ -525,13 +675,14 @@ export default function MiniStudyBuddy() {
   }, [askLumi, autoVision, cameraOn, hiddenRoute, isSpeaking]);
 
   const toggleCamera = async () => {
-    setCameraError(null);
+    unlockAudio();
+    setStatusError(null);
     if (cameraOn) {
       stopCamera();
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera access is not supported in this browser.');
+      setStatusError('Camera access is not supported in this browser.');
       return;
     }
     try {
@@ -541,45 +692,124 @@ export default function MiniStudyBuddy() {
       });
       streamRef.current = stream;
       setCameraOn(true);
-      // Do an initial warm camera check-in once video frame is ready
-      setTimeout(() => {
-        if (!isBusyRef.current) {
-          void askLumi('', true);
+
+      // Poll cleanly for first ready video frame (up to 3.5s) then run initial expression check
+      let attempts = 0;
+      const waitForFrame = () => {
+        attempts++;
+        const v = captureVideoRef.current || previewVideoRef.current;
+        if (v && v.readyState >= 2 && v.videoWidth > 0) {
+          if (!isBusyRef.current) {
+            void askLumi('', true);
+          }
+          return;
         }
-      }, 950);
+        if (attempts < 22 && streamRef.current) {
+          setTimeout(waitForFrame, 160);
+        }
+      };
+      setTimeout(waitForFrame, 250);
     } catch {
-      setCameraError('Camera permission was blocked. Enable camera access to let Lumi see your expression.');
+      setStatusError('Camera permission was blocked. Allow camera access so Lumi can see your expression.');
     }
   };
 
-  const toggleMic = () => {
-    if (listening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore
+  const startWavVoiceRecorder = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
       }
-      setListening(false);
-      return;
-    }
+      audioCtxRef.current = ctx;
+      sampleRateRef.current = ctx.sampleRate;
+      pcmChunksRef.current = [];
 
-    const SpeechRecognitionCtor =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognitionCtor) {
-      setCameraError('Voice mic is unavailable in this browser. Type your message below.');
+      const source = ctx.createMediaStreamSource(stream);
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      processorRef.current = processor;
+      processor.onaudioprocess = (evt) => {
+        const input = evt.inputBuffer.getChannelData(0);
+        pcmChunksRef.current.push(new Float32Array(input));
+      };
+      source.connect(processor);
+      processor.connect(ctx.destination);
+
+      setListening(true);
+      setRecordingMode('wav');
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+    } catch {
+      stopMicCleanup();
+      setStatusError('Microphone permission was denied. Enable mic access or type your message below.');
+    }
+  }, [stopMicCleanup]);
+
+  const stopWavAndSend = useCallback(() => {
+    const chunks = [...pcmChunksRef.current];
+    const sr = sampleRateRef.current;
+    stopMicCleanup();
+    if (chunks.length > 0) {
+      const base64 = encodeWavBase64(chunks, sr, 16000);
+      void askLumi('', cameraOn, { base64, mimeType: 'audio/wav' });
+    }
+  }, [askLumi, cameraOn, stopMicCleanup]);
+
+  const toggleMic = () => {
+    unlockAudio();
+    setStatusError(null);
+
+    if (listening) {
+      if (recordingMode === 'wav') {
+        stopWavAndSend();
+      } else {
+        stopMicCleanup();
+      }
       return;
     }
 
     stopSpeaking();
+
+    const SpeechRecognitionCtor =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    // Chrome/WebSpeech typically lacks sd-PK; use real WAV audio clip transcription for Sindhi or when WebSpeech is unavailable
+    if (!SpeechRecognitionCtor || language === 'sd') {
+      void startWavVoiceRecorder();
+      return;
+    }
+
     const recognition = new SpeechRecognitionCtor();
     const langMeta = LANG_BUTTONS.find((l) => l.code === language);
     recognition.lang = langMeta?.speechLang || 'en-US';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
-    recognition.onstart = () => setListening(true);
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
+    recognition.onstart = () => {
+      setListening(true);
+      setRecordingMode('speech');
+    };
+    recognition.onerror = (evt: any) => {
+      const errCode = String(evt?.error || '');
+      stopMicCleanup();
+      if (errCode === 'language-not-supported' || errCode === 'service-not-allowed' || errCode === 'network') {
+        void startWavVoiceRecorder();
+        return;
+      }
+      if (errCode === 'not-allowed') {
+        setStatusError('Microphone permission blocked. Enable mic access or type your message below.');
+      } else if (errCode && errCode !== 'aborted' && errCode !== 'no-speech') {
+        setStatusError(`Mic error (${errCode}). Tap mic again or type your message.`);
+      }
+    };
+    recognition.onend = () => {
+      setListening(false);
+      setRecordingMode('none');
+    };
     recognition.onresult = (event: any) => {
       const transcript = event?.results?.[0]?.[0]?.transcript?.trim();
       if (transcript) {
@@ -591,12 +821,15 @@ export default function MiniStudyBuddy() {
     try {
       recognition.start();
     } catch {
-      setListening(false);
+      stopMicCleanup();
+      void startWavVoiceRecorder();
     }
   };
 
   const handleLanguageChange = (nextLang: AppLanguage) => {
+    unlockAudio();
     setLanguage(nextLang);
+    setStatusError(null);
     setMessages((prev) => [
       ...prev.slice(-12),
       {
@@ -612,6 +845,7 @@ export default function MiniStudyBuddy() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    unlockAudio();
     const val = inputText.trim();
     if (!val || isThinking) return;
     setInputText('');
@@ -631,10 +865,10 @@ export default function MiniStudyBuddy() {
 
   return (
     <div className="fixed bottom-24 right-4 lg:bottom-5 lg:right-5 z-[120] flex flex-col items-end gap-2.5 pointer-events-none">
-      {/* Keep a hidden live video element mounted even when collapsed if camera is active so periodic auto-checks work seamlessly */}
-      {cameraOn && !isOpen && (
+      {/* Persistent hidden video feed when camera is active so snapshots never fail on toggle */}
+      {cameraOn && (
         <video
-          ref={videoRef}
+          ref={captureVideoRef}
           autoPlay
           muted
           playsInline
@@ -705,9 +939,13 @@ export default function MiniStudyBuddy() {
                       ? 'Speaking...'
                       : isThinking
                         ? 'Thinking...'
-                        : cameraOn
-                          ? `Mood: ${EXPRESSION_LABELS[expression]}`
-                          : getPageTitle(location.pathname)}
+                        : listening
+                          ? recordingMode === 'wav'
+                            ? `Recording voice (${recordSeconds}s)...`
+                            : 'Listening...'
+                          : cameraOn
+                            ? `Mood: ${EXPRESSION_LABELS[expression]}`
+                            : getPageTitle(location.pathname)}
                   </p>
                 </div>
               </div>
@@ -716,6 +954,7 @@ export default function MiniStudyBuddy() {
                 <button
                   type="button"
                   onClick={() => {
+                    unlockAudio();
                     if (isSpeaking) stopSpeaking();
                     setAutoSpeak((v) => !v);
                   }}
@@ -785,7 +1024,10 @@ export default function MiniStudyBuddy() {
                     <button
                       type="button"
                       disabled={isThinking}
-                      onClick={() => void askLumi('', true)}
+                      onClick={() => {
+                        unlockAudio();
+                        void askLumi('', true);
+                      }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                     >
                       <Eye size={13} />
@@ -811,7 +1053,7 @@ export default function MiniStudyBuddy() {
               {cameraOn && (
                 <div className="flex items-center gap-3 pt-1">
                   <video
-                    ref={videoRef}
+                    ref={previewVideoRef}
                     autoPlay
                     muted
                     playsInline
@@ -828,9 +1070,9 @@ export default function MiniStudyBuddy() {
                 </div>
               )}
 
-              {cameraError && (
+              {statusError && (
                 <p className="text-[11px] text-red-600 dark:text-red-400 leading-snug">
-                  {cameraError}
+                  {statusError}
                 </p>
               )}
             </div>
@@ -864,7 +1106,10 @@ export default function MiniStudyBuddy() {
                       <div className="mt-1.5 flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => void speakText(msg.text, language)}
+                          onClick={() => {
+                            unlockAudio();
+                            void speakText(msg.text, language);
+                          }}
                           className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                         >
                           <Volume2 size={11} />
@@ -902,7 +1147,10 @@ export default function MiniStudyBuddy() {
                   key={qp.label}
                   type="button"
                   disabled={isThinking}
-                  onClick={() => void askLumi(qp.prompt, cameraOn)}
+                  onClick={() => {
+                    unlockAudio();
+                    void askLumi(qp.prompt, cameraOn);
+                  }}
                   className="px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted text-[11px] font-medium text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
                 >
                   {qp.label}
@@ -919,15 +1167,28 @@ export default function MiniStudyBuddy() {
                 type="button"
                 onClick={toggleMic}
                 aria-label={listening ? 'Stop voice input' : 'Talk to Lumi'}
-                title={listening ? 'Stop listening' : 'Speak in English, Urdu, or Sindhi'}
+                title={
+                  listening
+                    ? recordingMode === 'wav'
+                      ? 'Tap to stop and send voice message'
+                      : 'Stop listening'
+                    : 'Speak in English, Urdu, or Sindhi'
+                }
                 className={cn(
-                  'p-2.5 rounded-xl transition-colors shrink-0',
+                  'p-2.5 rounded-xl transition-colors shrink-0 inline-flex items-center gap-1',
                   listening
                     ? 'bg-red-600 text-white animate-pulse'
                     : 'bg-muted text-foreground hover:bg-muted/80'
                 )}
               >
-                {listening ? <MicOff size={16} /> : <Mic size={16} />}
+                {listening ? (
+                  recordingMode === 'wav' ? <Square size={15} /> : <MicOff size={16} />
+                ) : (
+                  <Mic size={16} />
+                )}
+                {listening && recordingMode === 'wav' && (
+                  <span className="text-[10px] font-bold tabular-nums">{recordSeconds}s</span>
+                )}
               </button>
 
               <input
@@ -936,11 +1197,15 @@ export default function MiniStudyBuddy() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={
-                  language === 'ur'
-                    ? 'لومی سے پوچھیں...'
-                    : language === 'sd'
-                      ? 'لومي کان پڇو...'
-                      : 'Ask Lumi anything...'
+                  listening
+                    ? recordingMode === 'wav'
+                      ? 'Recording... tap red button to send'
+                      : 'Listening...'
+                    : language === 'ur'
+                      ? 'لومی سے پوچھیں...'
+                      : language === 'sd'
+                        ? 'لومي کان پڇو...'
+                        : 'Ask Lumi anything...'
                 }
                 className="flex-1 min-w-0 px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
               />
@@ -962,6 +1227,7 @@ export default function MiniStudyBuddy() {
       <motion.button
         type="button"
         onClick={() => {
+          unlockAudio();
           setShowCornerBubble(false);
           setIsOpen((prev) => !prev);
         }}

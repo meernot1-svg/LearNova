@@ -33,11 +33,11 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Learnify server listening on http://0.0.0.0:${PORT}`);
+    console.log(`LearNova server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Learnify server:', err);
+  console.error('Failed to start LearNova server:', err);
   process.exit(1);
 });

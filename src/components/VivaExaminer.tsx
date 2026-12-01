@@ -229,6 +229,22 @@ export default function VivaExaminer() {
 
   const isRtl = vivaLang === 'sd' || vivaLang === 'ur';
 
+  const unlockAudio = () => {
+    if (typeof window === 'undefined') return;
+    if (!audioElRef.current) {
+      audioElRef.current = new Audio();
+    }
+    try {
+      audioElRef.current.muted = false;
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (vivaLang === 'sd' || !hasWebSpeech) {
+      setVoiceMode('audio-clip');
+    }
+  }, [vivaLang, hasWebSpeech]);
+
   const stopVoiceOutput = () => {
     if (audioElRef.current) {
       audioElRef.current.pause();
@@ -293,8 +309,9 @@ export default function VivaExaminer() {
             : 'Clear, attentive university oral viva examiner.',
       });
       if (res.audioBase64) {
-        const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
+        const audio = audioElRef.current || new Audio();
         audioElRef.current = audio;
+        audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
         audio.onended = () => setIsSpeaking(false);
         audio.onerror = () => setIsSpeaking(false);
         setIsSpeaking(true);
@@ -311,6 +328,8 @@ export default function VivaExaminer() {
         utter.onerror = () => setIsSpeaking(false);
         setIsSpeaking(true);
         window.speechSynthesis.speak(utter);
+      } else {
+        setIsSpeaking(false);
       }
     } finally {
       setSpeakingLoading(false);
@@ -349,6 +368,7 @@ export default function VivaExaminer() {
       setError('Upload a PDF/image of your notes or paste a study topic to begin.');
       return;
     }
+    unlockAudio();
     stopVoiceOutput();
     setLoading(true);
     setError(null);
@@ -415,8 +435,14 @@ export default function VivaExaminer() {
       };
 
       recognition.onerror = (evt) => {
+        if (evt.error === 'language-not-supported' || evt.error === 'service-not-allowed') {
+          setVoiceMode('audio-clip');
+          setError('Live dictation is unavailable for this language/browser — switched to Record Voice Clip. Tap Speak Your Answer again.');
+          stopRecordingCleanup();
+          return;
+        }
         if (evt.error !== 'aborted' && evt.error !== 'no-speech') {
-          setError(`Microphone dictation error (${evt.error}). Try Voice Clip mode instead.`);
+          setError(`Microphone dictation error (${evt.error}). Try Record Voice Clip mode instead.`);
         }
         setIsRecording(false);
       };
@@ -434,7 +460,8 @@ export default function VivaExaminer() {
         recognition.start();
       } catch {
         setIsRecording(false);
-        setError('Could not access microphone speech recognition.');
+        setVoiceMode('audio-clip');
+        setError('Live dictation failed to start. Switched to Record Voice Clip mode.');
       }
       return;
     }
@@ -445,6 +472,9 @@ export default function VivaExaminer() {
       streamRef.current = stream;
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
       audioCtxRef.current = ctx;
       sampleRateRef.current = ctx.sampleRate;
       pcmChunksRef.current = [];
@@ -469,7 +499,7 @@ export default function VivaExaminer() {
     }
   };
 
-  const stopVoiceReply = () => {
+  const stopVoiceReply = (): { base64: string; mimeType: string; durationSec: number } | null => {
     if (voiceMode === 'audio-clip' && isRecording) {
       const capturedChunks = [...pcmChunksRef.current];
       const sr = sampleRateRef.current;
@@ -477,17 +507,22 @@ export default function VivaExaminer() {
       stopRecordingCleanup();
       if (capturedChunks.length > 0) {
         const base64 = encodeWavBase64(capturedChunks, sr, 16000);
-        setRecordedAudio({ base64, mimeType: 'audio/wav', durationSec: Math.max(1, dur) });
+        const clip = { base64, mimeType: 'audio/wav', durationSec: Math.max(1, dur) };
+        setRecordedAudio(clip);
+        return clip;
       }
-      return;
+      return null;
     }
     stopRecordingCleanup();
+    return null;
   };
 
   const handleSubmitVivaAnswer = async () => {
-    if (isRecording) stopVoiceReply();
+    unlockAudio();
+    const freshClip = isRecording ? stopVoiceReply() : null;
+    const activeAudio = freshClip || recordedAudio;
     const typed = answerText.trim();
-    if (!typed && !recordedAudio) {
+    if (!typed && !activeAudio) {
       setError('Record your spoken viva answer or type your response before submitting.');
       return;
     }
@@ -508,8 +543,8 @@ export default function VivaExaminer() {
         question: currentQuestion,
         questionNumber,
         spokenTranscript: typed || undefined,
-        audioBase64: !typed && recordedAudio ? recordedAudio.base64 : undefined,
-        audioMimeType: !typed && recordedAudio ? recordedAudio.mimeType : undefined,
+        audioBase64: !typed && activeAudio ? activeAudio.base64 : undefined,
+        audioMimeType: !typed && activeAudio ? activeAudio.mimeType : undefined,
         previousQa: turns.map((t) => ({
           question: t.question,
           studentAnswer: t.studentAnswer,

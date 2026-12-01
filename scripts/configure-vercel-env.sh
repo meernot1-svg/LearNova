@@ -54,9 +54,9 @@ if [[ "$OPENROUTER_MODEL_INPUT" == sk-* ]] || [[ "$OPENROUTER_MODEL_INPUT" == AI
   exit 1
 fi
 
-echo "Optional: Enter production APP_URL (default: https://learnify-ten-olive.vercel.app, press Enter to use default):"
+echo "Optional: Enter production APP_URL (default: https://learnova-labs.vercel.app, press Enter to use default):"
 read -r APP_URL_INPUT
-APP_URL_INPUT="${APP_URL_INPUT:-https://learnify-ten-olive.vercel.app}"
+APP_URL_INPUT="${APP_URL_INPUT:-https://learnova-labs.vercel.app}"
 
 upsert_vercel_env "OPENROUTER_API_KEY" "$OPENROUTER_KEY_INPUT"
 if [ -n "$GEMINI_KEY_INPUT" ]; then

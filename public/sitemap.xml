@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Main Home Page -->
   <url>
-    <loc>https://applet-orpin.vercel.app/</loc>
+    <loc>https://learnova-labs.vercel.app/</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -10,49 +10,49 @@
 
   <!-- Public Feature Pages -->
   <url>
-    <loc>https://applet-orpin.vercel.app/free-quiz-maker</loc>
+    <loc>https://learnova-labs.vercel.app/free-quiz-maker</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/ai-quiz-maker</loc>
+    <loc>https://learnova-labs.vercel.app/ai-quiz-maker</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/ai-explainer</loc>
+    <loc>https://learnova-labs.vercel.app/ai-explainer</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/test-generator</loc>
+    <loc>https://learnova-labs.vercel.app/test-generator</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/flashcards</loc>
+    <loc>https://learnova-labs.vercel.app/flashcards</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/chemistry-lab</loc>
+    <loc>https://learnova-labs.vercel.app/chemistry-lab</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/physics-lab</loc>
+    <loc>https://learnova-labs.vercel.app/physics-lab</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/stem-mentoring</loc>
+    <loc>https://learnova-labs.vercel.app/stem-mentoring</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -60,25 +60,25 @@
 
   <!-- Information and Legal Links -->
   <url>
-    <loc>https://applet-orpin.vercel.app/privacy-policy</loc>
+    <loc>https://learnova-labs.vercel.app/privacy-policy</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/terms-of-service</loc>
+    <loc>https://learnova-labs.vercel.app/terms-of-service</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/about-us</loc>
+    <loc>https://learnova-labs.vercel.app/about-us</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/contact-us</loc>
+    <loc>https://learnova-labs.vercel.app/contact-us</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -86,7 +86,7 @@
 
   <!-- Blog Index -->
   <url>
-    <loc>https://applet-orpin.vercel.app/blog</loc>
+    <loc>https://learnova-labs.vercel.app/blog</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -94,61 +94,61 @@
 
   <!-- Individual Articles -->
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/how-to-study-for-a-chemistry-exam</loc>
+    <loc>https://learnova-labs.vercel.app/blog/how-to-study-for-a-chemistry-exam</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/active-recall-vs-passive-rereading</loc>
+    <loc>https://learnova-labs.vercel.app/blog/active-recall-vs-passive-rereading</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/how-ai-quiz-generators-work</loc>
+    <loc>https://learnova-labs.vercel.app/blog/how-ai-quiz-generators-work</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/how-to-model-newtonian-motion-virtually</loc>
+    <loc>https://learnova-labs.vercel.app/blog/how-to-model-newtonian-motion-virtually</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/overcoming-stem-learning-anxiety</loc>
+    <loc>https://learnova-labs.vercel.app/blog/overcoming-stem-learning-anxiety</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/spaced-repetition-leitner-system-neuroscience</loc>
+    <loc>https://learnova-labs.vercel.app/blog/spaced-repetition-leitner-system-neuroscience</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/acid-base-titrations-visual-manual</loc>
+    <loc>https://learnova-labs.vercel.app/blog/acid-base-titrations-visual-manual</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/why-homeschooling-cooperatives-are-adopting-virtual-labs</loc>
+    <loc>https://learnova-labs.vercel.app/blog/why-homeschooling-cooperatives-are-adopting-virtual-labs</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/the-leitner-system-spaced-repetition-history</loc>
+    <loc>https://learnova-labs.vercel.app/blog/the-leitner-system-spaced-repetition-history</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://applet-orpin.vercel.app/blog/how-to-optimize-physics-tests-pacing</loc>
+    <loc>https://learnova-labs.vercel.app/blog/how-to-optimize-physics-tests-pacing</loc>
     <lastmod>2026-07-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

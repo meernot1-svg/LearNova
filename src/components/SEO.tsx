@@ -9,7 +9,7 @@ interface SEOProps {
   schema?: Record<string, any> | Record<string, any>[];
 }
 
-const DEFAULT_DOMAIN = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://applet-orpin.vercel.app');
+const DEFAULT_DOMAIN = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://learnova-labs.vercel.app');
 const DEFAULT_IMAGE = 'https://lh3.googleusercontent.com/d/1mjlHJVtQeSVVmtFMkFwLLCs_ZRMfaOrf'; // Mascot banner
 
 export default function SEO({

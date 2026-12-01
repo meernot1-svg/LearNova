@@ -6,7 +6,6 @@ import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash-lite';
 const PAID_OPENROUTER_MODELS = [
   'google/gemini-2.5-flash-lite',
-  'google/gemini-2.5-flash',
   'google/gemini-3.8-flash',
   'google/gemini-4-hydrogen',
 ];
@@ -191,6 +190,40 @@ function parseJsonSafe(rawText: string): any {
   }
 }
 
+function parseJsonObjectSafe(rawText: string): Record<string, any> | null {
+  if (!rawText || !rawText.trim()) return null;
+  const cleaned = rawText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const tryParse = (candidate: string): Record<string, any> | null => {
+    try {
+      const obj = JSON.parse(candidate);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+    } catch {}
+    try {
+      const noTrailingComma = candidate.replace(/,\s*([}\]])/g, '$1');
+      const obj = JSON.parse(noTrailingComma);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+    } catch {}
+    return null;
+  };
+
+  const direct = tryParse(cleaned);
+  if (direct) return direct;
+
+  const s = cleaned.indexOf('{');
+  const e = cleaned.lastIndexOf('}');
+  if (s !== -1 && e > s) {
+    const sliced = tryParse(cleaned.slice(s, e + 1));
+    if (sliced) return sliced;
+  }
+  return null;
+}
+
 async function callOpenRouter(
   messages: OpenRouterMessage[],
   expectJson = false,
@@ -221,7 +254,7 @@ async function callOpenRouter(
 
   const configuredModel = getConfiguredOpenRouterModel();
   const paidCandidates = preferFast
-    ? ['google/gemini-2.5-flash-lite', 'google/gemini-2.5-flash', ...PAID_OPENROUTER_MODELS]
+    ? ['google/gemini-2.5-flash-lite', 'google/gemini-3.8-flash', ...PAID_OPENROUTER_MODELS]
     : [DEFAULT_OPENROUTER_MODEL, ...PAID_OPENROUTER_MODELS];
 
   const freeCandidates = hasAudioInput
@@ -264,7 +297,7 @@ async function callOpenRouter(
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : '') ||
-    'https://learnify-ten-olive.vercel.app';
+    'https://learnova-labs.vercel.app';
 
   let lastError: OpenRouterProxyError = new OpenRouterProxyError(
     'OpenRouter AI service did not return a valid response.',
@@ -299,9 +332,9 @@ async function callOpenRouter(
         max_tokens: activeMaxTokens,
       };
       if (expectJson) {
-        body.temperature = 0.3;
+        body.temperature = 0.25;
       }
-      if (/gemini-(?:3\.8|4)|gemma-4|reasoning/i.test(model)) {
+      if (!preferFast && /gemini-(?:3\.8|4)|gemma-4|reasoning/i.test(model)) {
         body.reasoning = { effort: 'low' };
       }
 
@@ -313,10 +346,10 @@ async function callOpenRouter(
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
             'HTTP-Referer': appUrl,
-            'X-Title': 'Learnova',
+            'X-Title': 'LearNova',
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(hasMore ? 12000 : 20000),
+          signal: AbortSignal.timeout(hasMore ? 7500 : 12000),
         });
       } catch (networkErr) {
         lastError = classifyNetworkError(networkErr, 'OpenRouter');
@@ -1566,7 +1599,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           (process.env.VERCEL_PROJECT_PRODUCTION_URL
             ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
             : '') ||
-          'https://learnify-ten-olive.vercel.app';
+          'https://learnova-labs.vercel.app';
 
         for (const audioModel of ['openai/gpt-audio-mini', 'openai/gpt-audio']) {
           try {
@@ -1576,7 +1609,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 Authorization: `Bearer ${openRouterKey}`,
                 'Content-Type': 'application/json',
                 'HTTP-Referer': appUrl,
-                'X-Title': 'Learnova',
+                'X-Title': 'LearNova',
               },
               body: JSON.stringify({
                 model: audioModel,
@@ -2285,27 +2318,7 @@ Return ONLY valid JSON matching:
         'ur-latn': 'Conduct the entire oral viva in natural Roman Urdu.',
       };
 
-      const parseObjectJson = (rawText: string) => {
-        const cleaned = rawText
-          .trim()
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        try {
-          const obj = JSON.parse(cleaned);
-          if (obj && typeof obj === 'object') return obj;
-        } catch {}
-        const s = cleaned.indexOf('{');
-        const e = cleaned.lastIndexOf('}');
-        if (s !== -1 && e > s) {
-          try {
-            const obj = JSON.parse(cleaned.slice(s, e + 1));
-            if (obj && typeof obj === 'object') return obj;
-          } catch {}
-        }
-        return null;
-      };
+      const parseObjectJson = parseJsonObjectSafe;
 
       if (action === 'start') {
         if (!notesText && !base64Data) {
@@ -2328,6 +2341,31 @@ Read the uploaded material carefully and return ONLY valid JSON:
           ? `Study Notes (${subject}):\n${notesText}\n\nExtract the key concepts and ask Viva Question 1 of ${totalQuestions}.`
           : `Examine the attached study material (${subject}), summarize the main topic, extract key concepts, and ask Viva Question 1 of ${totalQuestions}.`;
 
+        const normalizeStart = (rawText: string) => {
+          const parsed = parseObjectJson(rawText);
+          const firstQuestion = String(
+            parsed?.firstQuestion || parsed?.question || parsed?.vivaQuestion || ''
+          )
+            .trim()
+            .slice(0, 500);
+          if (!parsed || !firstQuestion) {
+            throw new OpenRouterProxyError(
+              'Could not prepare the viva session. Please try again.',
+              502,
+              'AI_EMPTY_RESPONSE',
+              true
+            );
+          }
+          return {
+            topicSummary: String(parsed.topicSummary || `${subject} Study Notes Viva`).trim().slice(0, 600),
+            keyConcepts: Array.isArray(parsed.keyConcepts)
+              ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 6)
+              : [],
+            firstQuestion,
+            spokenPrompt: String(parsed.spokenPrompt || firstQuestion).trim().slice(0, 600),
+          };
+        };
+
         const startResult = await executeWithAiFallback(
           async () => {
             const parts: OpenRouterContentPart[] = [];
@@ -2341,21 +2379,10 @@ Read the uploaded material carefully and return ONLY valid JSON:
                 { role: 'user', content: parts },
               ],
               true,
-              false,
-              1400
+              true,
+              1100
             );
-            const parsed = parseObjectJson(text);
-            if (!parsed?.firstQuestion) {
-              throw new OpenRouterProxyError('Could not prepare the viva session. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
-            }
-            return {
-              topicSummary: String(parsed.topicSummary || 'Study Notes Viva').trim().slice(0, 600),
-              keyConcepts: Array.isArray(parsed.keyConcepts)
-                ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 6)
-                : [],
-              firstQuestion: String(parsed.firstQuestion).trim().slice(0, 500),
-              spokenPrompt: String(parsed.spokenPrompt || parsed.firstQuestion).trim().slice(0, 600),
-            };
+            return normalizeStart(text);
           },
           async () => {
             const ai = getGeminiClient();
@@ -2383,18 +2410,7 @@ Read the uploaded material carefully and return ONLY valid JSON:
                 },
               },
             });
-            const parsed = parseObjectJson(response.text || '{}');
-            if (!parsed?.firstQuestion) {
-              throw new OpenRouterProxyError('Could not prepare the viva session. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
-            }
-            return {
-              topicSummary: String(parsed.topicSummary || 'Study Notes Viva').trim().slice(0, 600),
-              keyConcepts: Array.isArray(parsed.keyConcepts)
-                ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim()).filter(Boolean).slice(0, 6)
-                : [],
-              firstQuestion: String(parsed.firstQuestion).trim().slice(0, 500),
-              spokenPrompt: String(parsed.spokenPrompt || parsed.firstQuestion).trim().slice(0, 600),
-            };
+            return normalizeStart(response.text || '{}');
           }
         );
 
@@ -2494,29 +2510,25 @@ Read the uploaded material carefully and return ONLY valid JSON:
       const evalSystemPrompt = `You are an Oral Viva Board Examiner conducting Question ${questionNumber} of ${totalQuestions} in ${subject}.
 ${langRules[targetLang]}
 
-Evaluate the student's spoken answer fairly out of 10 based on accuracy, conceptual reasoning, and key terminology:
-- scoreOutOf10: integer 0..10
-- verdict: one of "Excellent" | "Good" | "Partial" | "Needs Review"
-- feedback: 1-2 crisp sentences praising what was right and pointing out missing/inaccurate concepts.
-- modelAnswer: concise ideal 2-3 sentence viva answer for full marks.
-${
-  isFinalQuestion
-    ? `- nextQuestion: "" (empty string since this is the final question)
-- finalStrengths: 2-3 bullet strings summarizing the student's strongest demonstrated concepts
-- weakGaps: 2-3 bullet strings listing concepts to revise
-- overallFeedback: 2-sentence final examiner closing remarks`
-    : `- nextQuestion: Question ${questionNumber + 1} of ${totalQuestions} — must explore a DIFFERENT key concept from the uploaded notes not yet tested above.
-- finalStrengths: []
-- weakGaps: []
-- overallFeedback: ""`
-}
-- spokenResponse: Plain conversational TTS text combining short verbal feedback + ${
-        isFinalQuestion
-          ? 'brief closing encouragement'
-          : `Question ${questionNumber + 1}`
-      } (NO Markdown symbols, max 500 chars).
-
-Return ONLY valid JSON.`;
+Evaluate the student's spoken answer fairly out of 10 based on accuracy, conceptual reasoning, and key terminology.
+Return ONLY a valid JSON object matching this exact structure (no markdown fences, no commentary outside JSON):
+{
+  "scoreOutOf10": 8,
+  "verdict": "Excellent | Good | Partial | Needs Review",
+  "feedback": "1-2 crisp sentences praising what was right and noting any missing concept.",
+  "modelAnswer": "Concise ideal 2-3 sentence viva answer for full marks.",
+  "nextQuestion": ${
+    isFinalQuestion
+      ? '""'
+      : `"Question ${questionNumber + 1} of ${totalQuestions} exploring a DIFFERENT key concept from the notes"`
+  },
+  "spokenResponse": "Plain conversational TTS text (no Markdown, max 480 chars) combining short verbal feedback + ${
+    isFinalQuestion ? 'brief closing encouragement' : `Question ${questionNumber + 1}`
+  }",
+  "finalStrengths": ${isFinalQuestion ? '["strongest demonstrated point 1", "point 2"]' : '[]'},
+  "weakGaps": ${isFinalQuestion ? '["concept to revise 1", "concept 2"]' : '[]'},
+  "overallFeedback": ${isFinalQuestion ? '"2-sentence final examiner closing remarks"' : '""'}
+}`;
 
       const evalUserPrompt = `Topic Summary: ${topicSummary || subject}
 Key Concepts: ${keyConcepts.join(', ') || 'General concepts'}
@@ -2531,7 +2543,7 @@ Student Spoken Answer: ${studentAnswer}`;
         if (!parsed) {
           throw new OpenRouterProxyError('Examiner evaluation returned invalid format. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
         }
-        const rawScore = Number(parsed.scoreOutOf10);
+        const rawScore = Number(parsed.scoreOutOf10 ?? parsed.score);
         const scoreOutOf10 = Number.isFinite(rawScore) ? Math.min(10, Math.max(0, Math.round(rawScore))) : 5;
         const validVerdicts = new Set(['Excellent', 'Good', 'Partial', 'Needs Review']);
         const verdict = validVerdicts.has(String(parsed.verdict))
@@ -2544,21 +2556,33 @@ Student Spoken Answer: ${studentAnswer}`;
           ? 'Partial'
           : 'Needs Review';
 
+        const feedback = String(parsed.feedback || parsed.overallFeedback || 'Answer evaluated.').trim().slice(0, 600);
+        const modelAnswer = String(parsed.modelAnswer || '').trim().slice(0, 800);
+        const nextQuestion = isFinalQuestion
+          ? ''
+          : String(parsed.nextQuestion || parsed.followUpQuestion || `Explain another key concept from ${topicSummary || subject}.`)
+              .trim()
+              .slice(0, 500);
+        const spokenResponse = String(parsed.spokenResponse || `${feedback}${nextQuestion ? ` ${nextQuestion}` : ''}`)
+          .replace(/[#*`]+/g, '')
+          .trim()
+          .slice(0, 700);
+
         return {
           transcribedAnswer: studentAnswer,
           scoreOutOf10,
           verdict,
-          feedback: String(parsed.feedback || 'Answer evaluated.').trim().slice(0, 600),
-          modelAnswer: String(parsed.modelAnswer || '').trim().slice(0, 800),
-          nextQuestion: isFinalQuestion ? '' : String(parsed.nextQuestion || '').trim().slice(0, 500),
-          spokenResponse: String(parsed.spokenResponse || parsed.feedback || '').trim().slice(0, 700),
+          feedback,
+          modelAnswer,
+          nextQuestion,
+          spokenResponse,
           finalStrengths: isFinalQuestion && Array.isArray(parsed.finalStrengths)
             ? parsed.finalStrengths.map((s: unknown) => String(s ?? '').trim()).filter(Boolean).slice(0, 5)
             : [],
           weakGaps: isFinalQuestion && Array.isArray(parsed.weakGaps)
             ? parsed.weakGaps.map((s: unknown) => String(s ?? '').trim()).filter(Boolean).slice(0, 5)
             : [],
-          overallFeedback: isFinalQuestion ? String(parsed.overallFeedback || '').trim().slice(0, 600) : '',
+          overallFeedback: isFinalQuestion ? String(parsed.overallFeedback || feedback).trim().slice(0, 600) : '',
         };
       };
 
@@ -3536,12 +3560,14 @@ Return ONLY valid JSON:
 
   app.post('/api/ai/buddy-coach', async (req, res) => {
     try {
-      const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1200) : '';
+      let message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1200) : '';
       const base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';
       const rawMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/jpeg';
       const mimeType = rawMime === 'image/png' || rawMime === 'image/webp' ? rawMime : 'image/jpeg';
+      const audioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+      const audioMimeType = typeof req.body?.audioMimeType === 'string' ? req.body.audioMimeType.trim() : 'audio/wav';
       const currentRoute = typeof req.body?.currentRoute === 'string' ? req.body.currentRoute.trim().slice(0, 120) : '/dashboard';
-      const pageTitle = typeof req.body?.pageTitle === 'string' ? req.body.pageTitle.trim().slice(0, 120) : 'Learnova Dashboard';
+      const pageTitle = typeof req.body?.pageTitle === 'string' ? req.body.pageTitle.trim().slice(0, 120) : 'LearNova Dashboard';
       const studentName = typeof req.body?.studentName === 'string' ? req.body.studentName.trim().slice(0, 60) : '';
       const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
       const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
@@ -3557,11 +3583,75 @@ Return ONLY valid JSON:
         .filter(Boolean)
         .join('\n');
 
-      if (!message && !base64Image) {
-        return res.status(400).json({ error: 'Send a message or camera frame so Lumi can respond.' });
+      if (!message && !base64Image && !audioBase64) {
+        return res.status(400).json({ error: 'Send a message, voice clip, or camera frame so Lumi can respond.' });
       }
       if (base64Image && base64Image.length > 3_500_000) {
         return res.status(400).json({ error: 'Camera snapshot is too large.' });
+      }
+
+      if (!message && audioBase64) {
+        if (audioBase64.length > 6_000_000) {
+          return res.status(400).json({ error: 'Voice clip is too large. Keep clips under 30 seconds.' });
+        }
+        const allowedAudioTypes = new Set(['audio/wav', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg']);
+        if (!allowedAudioTypes.has(audioMimeType)) {
+          return res.status(400).json({ error: 'Unsupported audio format.' });
+        }
+        const audioFormat = audioMimeType === 'audio/mpeg' ? 'mp3' : audioMimeType.split('/')[1] || 'wav';
+        const transcribePrompt =
+          targetLang === 'sd'
+            ? 'Transcribe the student spoken message accurately in Sindhi script (سنڌي) or English if spoken in English. Return ONLY the plain transcript text.'
+            : targetLang === 'ur'
+            ? 'Transcribe the student spoken message accurately in Urdu script (اردو) or English if spoken in English. Return ONLY the plain transcript text.'
+            : targetLang === 'ur-latn'
+            ? 'Transcribe the student spoken message into clear Roman Urdu or English. Return ONLY the plain transcript text.'
+            : 'Transcribe the student spoken message accurately. Return ONLY the plain transcript text.';
+
+        message = await executeWithAiFallback(
+          async () => {
+            const text = await callOpenRouter(
+              [
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: transcribePrompt },
+                    { type: 'input_audio', input_audio: { data: audioBase64, format: audioFormat } } as any,
+                  ],
+                },
+              ],
+              false,
+              true,
+              300
+            );
+            return text.trim().slice(0, 1000);
+          },
+          async () => {
+            const ai = getGeminiClient();
+            const audioPart = { inlineData: { mimeType: audioMimeType, data: audioBase64 } };
+            const promptPart = { text: transcribePrompt };
+            let lastErr: unknown;
+            for (const audioModel of ['gemini-3.5-transcribe', 'gemini-4-hydrogen']) {
+              try {
+                const r = await ai.models.generateContent({
+                  model: audioModel,
+                  contents: { parts: [audioPart, promptPart] },
+                });
+                const t = (r.text || '').trim();
+                if (t) return t.slice(0, 1000);
+              } catch (err) {
+                lastErr = err;
+              }
+            }
+            throw lastErr || new Error('Voice transcription failed.');
+          }
+        );
+
+        if (!message) {
+          return res.status(422).json({
+            error: 'Could not hear any speech in that clip. Please speak closer to the mic or type your question.',
+          });
+        }
       }
 
       const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
@@ -3571,7 +3661,7 @@ Return ONLY valid JSON:
         'ur-latn': 'Reply strictly in warm, friendly Roman Urdu (e.g., "Aap bilkul theek kar rahe hain, chalo mil kar solve karte hain!").',
       };
 
-      const systemPrompt = `You are Lumi, a cheerful, caring mini study-buddy robot sitting in the corner of the Learnova study app.
+      const systemPrompt = `You are Lumi, a cheerful, caring mini study-buddy robot sitting in the corner of the LearNova study app.
 ${studentName ? `The student's name is ${studentName}.` : ''}
 They are currently on: "${pageTitle}" (route: ${currentRoute}).
 
@@ -3603,25 +3693,8 @@ Return ONLY valid JSON:
         .join('\n\n');
 
       const parseBuddyJson = (rawText: string) => {
-        const cleaned = rawText
-          .trim()
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        let parsed: any = null;
-        try {
-          parsed = JSON.parse(cleaned);
-        } catch {
-          const s = cleaned.indexOf('{');
-          const e = cleaned.lastIndexOf('}');
-          if (s !== -1 && e > s) {
-            try {
-              parsed = JSON.parse(cleaned.slice(s, e + 1));
-            } catch {}
-          }
-        }
-        if (!parsed || typeof parsed !== 'object') {
+        const parsed = parseJsonObjectSafe(rawText);
+        if (!parsed) {
           throw new OpenRouterProxyError('Lumi could not compose a reply. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
         }
 
@@ -3657,7 +3730,14 @@ Return ONLY valid JSON:
         const rawRoute = String(parsed.suggestedRoute || '').trim();
         const suggestedRoute = validRoutes.has(rawRoute) ? rawRoute : '';
 
-        return { expression, robotMood, reply, quickTip, suggestedRoute };
+        return {
+          expression,
+          robotMood,
+          reply,
+          quickTip,
+          suggestedRoute,
+          transcribedMessage: audioBase64 ? message : undefined,
+        };
       };
 
       const result = await executeWithAiFallback(

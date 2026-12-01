@@ -19,7 +19,7 @@ import {
 export const MAX_FIREBASE_STORAGE_BYTES = 50 * 1024 * 1024;
 export const MAX_FIRESTORE_FILE_BYTES = 12 * 1024 * 1024;
 const CHUNK_BINARY_BYTES = 500 * 1024; // 500 KB raw -> ~667 KB base64 (< 750k chars rule limit)
-const STORED_FILE_URL_PREFIX = 'https://learnify.app/stored-files/';
+const STORED_FILE_URL_PREFIX = 'https://learnova.app/stored-files/';
 
 let cachedStorageCheck: { available: boolean; checkedAt: number } | null = null;
 

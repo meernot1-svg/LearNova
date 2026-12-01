@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 # Sitemap Location
-Sitemap: https://learnify-ten-olive.vercel.app/sitemap.xml
+Sitemap: https://learnova-labs.vercel.app/sitemap.xml

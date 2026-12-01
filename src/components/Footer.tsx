@@ -9,9 +9,12 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12 sm:gap-8 mb-16">
         {/* Brand Column */}
         <div className="flex flex-col gap-4">
-          <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tighter uppercase italic text-primary">
-            <Logo className="w-10 h-10 shadow-xl shadow-primary/10" />
-            Learnova
+          <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tight">
+            <Logo className="w-10 h-10 shadow-lg shadow-primary/15 text-primary" />
+            <span>
+              <span className="text-foreground">Lear</span>
+              <span className="text-primary">Nova</span>
+            </span>
           </Link>
           <p className="text-sm text-muted-foreground font-medium leading-relaxed max-w-xs">
             The ultimate ecosystem for interactive mastery. Engineered for deep-learning retention, high-fidelity STEM simulations, and dynamic AI-powered training.

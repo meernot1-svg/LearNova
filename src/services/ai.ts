@@ -428,6 +428,8 @@ export const aiService = {
     message?: string;
     base64Image?: string;
     mimeType?: string;
+    audioBase64?: string;
+    audioMimeType?: string;
     currentRoute?: string;
     pageTitle?: string;
     studentName?: string;
@@ -572,5 +574,6 @@ export interface BuddyCoachResult {
   reply: string;
   quickTip: string;
   suggestedRoute: string;
+  transcribedMessage?: string;
 }
 

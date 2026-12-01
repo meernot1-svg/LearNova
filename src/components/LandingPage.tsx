@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Users, Brain, FlaskConical, Terminal, GraduationCap } from 'lucide-react';
 import Header from './Header';
-import { Logo } from './Logo';
 import { useAuth } from '../hooks/useAuth';
 import SEO from './SEO';
 import Footer from './Footer';
@@ -30,7 +29,7 @@ export default function LandingPage() {
     }
   };
 
-  const SITE_URL = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://applet-orpin.vercel.app');
+  const SITE_URL = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://learnova-labs.vercel.app');
 
   const homepageSchema = [
     {
@@ -100,7 +99,7 @@ export default function LandingPage() {
               <span className="text-[#f4b400]">Potential</span>
             </h1>
             <h2 className="text-[35px] sm:text-[55px] md:text-[90px] leading-none text-foreground font-[800] m-0 tracking-tighter mb-10 opacity-90">
-              with Learnova
+              with <span className="text-foreground">Lear</span><span className="text-primary">Nova</span>
             </h2>
             
             <motion.p 

@@ -27,7 +27,7 @@ export default function BlogDetail() {
     );
   }
 
-  const SITE_URL = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://applet-orpin.vercel.app');
+  const SITE_URL = (import.meta as any).env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://learnova-labs.vercel.app');
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",

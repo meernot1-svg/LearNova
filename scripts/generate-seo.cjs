@@ -7,7 +7,7 @@ const rawSiteUrl =
   process.env.APP_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '') ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
-  'https://learnify-ten-olive.vercel.app';
+  'https://learnova-labs.vercel.app';
 const SITE_URL = rawSiteUrl.replace(/\/$/, '');
 
 console.log(`[SEO Generator] Using SITE_URL: ${SITE_URL}`);
