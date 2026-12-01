@@ -1540,7 +1540,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const aiBeta = getGeminiClient();
             const r = await aiBeta.models.generateContent({
               model: 'gemini-3.8-flash-lite-tts',
-              contents: `Speak warmly as a Sindhi STEM teacher:\n\n${text}`,
+              contents: `${style}:\n\n${text}`,
               config: {
                 responseModalities: ['AUDIO'],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -1621,8 +1621,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 messages: [
                   {
                     role: 'system',
-                    content:
-                      'You are a warm Sindhi STEM teacher voice narrator. Read the user-provided Sindhi lesson word-for-word naturally and clearly in Sindhi pronunciation with zero extra commentary.',
+                    content: `You are a natural voice narrator (${style}). Read the user-provided text word-for-word clearly in its original language with zero extra commentary.`,
                   },
                   {
                     role: 'user',
@@ -3655,22 +3654,23 @@ Return ONLY valid JSON:
       }
 
       const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
-        en: 'Reply strictly in warm, simple conversational English.',
-        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm friendly tone and NO Urdu mixing.',
-        ur: 'Reply strictly in natural, warm conversational Urdu script (اردو: آپ، بہت اچھا، شاباش) suitable for speaking aloud.',
-        'ur-latn': 'Reply strictly in warm, friendly Roman Urdu (e.g., "Aap bilkul theek kar rahe hain, chalo mil kar solve karte hain!").',
+        en: 'Reply strictly in warm, witty, friendly conversational English.',
+        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone, with NO Urdu mixing.',
+        ur: 'Reply strictly in natural, warm, witty Pakistani Urdu script (اردو: اسلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). Speak like a cheerful close friend — crack lighthearted clean jokes when asked or to cheer them up, chat warmly, and explain things simply.',
+        'ur-latn': 'Reply strictly in warm, witty Roman Urdu (e.g., "Salam dost! Tension nahi leni, hum mil kar crack kar lenge!").',
       };
 
-      const systemPrompt = `You are Lumi, a cheerful, caring mini study-buddy robot sitting in the corner of the LearNova study app.
+      const systemPrompt = `You are Lumi, a cheerful, witty, caring mini companion robot sitting in the corner of the LearNova study app.
 ${studentName ? `The student's name is ${studentName}.` : ''}
 They are currently on: "${pageTitle}" (route: ${currentRoute}).
 
 ${langRules[targetLang]}
 
 Rules:
-- Keep "reply" VERY short, easy, friendly, and conversational (1 to 3 short sentences, max 45 words) so it feels natural when spoken aloud!
+- Talk with the student like a real warm, fun friend! If they want to chat, laugh, or ask for a joke (لطیفہ / joke), tell a short, clean, clever joke (especially student/science/daily life humor) and keep the vibe uplifting.
+- Keep "reply" lively, crisp, easy, and conversational (1 to 3 short sentences, max 55 words) so it sounds wonderful when spoken aloud!
 - Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
-- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive study friend (e.g., encourage them, suggest a quick water break if tired, or offer simple step-by-step help if confused). If face isn't clearly visible, set "expression" to "neutral" and respond kindly to their study context.
+- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend (crack a gentle smile/joke if stressed or tired, celebrate if happy, or offer easy help if confused). If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
 - Also provide a super short 1-line "quickTip" (max 12 words) in the same language.
 - Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/study-planner", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mistake-vault", "/mock-exam", "/formula-studio", "/mind-map", "/audio-revision", ""]. Otherwise use "".
 
@@ -3678,8 +3678,8 @@ Return ONLY valid JSON:
 {
   "expression": "focused | happy | confused | tired | stressed | curious | neutral",
   "robotMood": "happy | encouraging | thinking | focused | caring | curious",
-  "reply": "Short warm spoken reply...",
-  "quickTip": "Short 1-line study tip",
+  "reply": "Short warm friendly spoken reply...",
+  "quickTip": "Short 1-line tip or cheerful note",
   "suggestedRoute": ""
 }`;
 

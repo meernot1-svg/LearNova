@@ -79,12 +79,12 @@ const SUBJECT_METADATA: Array<{
   {
     key: 'biology',
     label: 'Biology',
-    labName: '3D Anatomy & Cell Lab',
-    route: '/subject/biology?tab=tool&lab=body',
+    labName: '3D Cell & Wet Lab',
+    route: '/subject/biology?tab=tool&lab=cell',
     modules: [
-      { id: 'body', title: '3D Human Anatomy', focus: 'Organ systems, skeleton & circulation', route: '/subject/biology?tab=tool&lab=body' },
       { id: 'cell', title: '3D Cell Explorer', focus: 'Mitochondria, nucleus & membranes', route: '/subject/biology?tab=tool&lab=cell' },
       { id: 'build-cell', title: 'Build-a-Cell Challenge', focus: 'Organelle assembly & function check', route: '/subject/biology?tab=tool&lab=build-cell' },
+      { id: 'wetlab', title: 'Microscope & DNA Lab', focus: 'Cellular slides, osmosis & DNA extraction', route: '/subject/biology?tab=tool&lab=wetlab' },
     ],
   },
   {

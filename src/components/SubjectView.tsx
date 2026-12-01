@@ -35,9 +35,7 @@ import { Material, Subject } from '../types';
 import { MaterialViewer } from './Dashboard';
 import PythonIDE from './PythonIDE';
 import VirtualLab from './VirtualLab';
-import LivingAnatomyLab from './LivingAnatomyLab';
 import ExperimentCountdownTimer from './ExperimentCountdownTimer';
-import { OrganismId } from '../data/livingAnatomyData';
 import { cn } from '../lib/utils';
 
 import Cell3DLab from './labs/biology/Cell3DLab';
@@ -58,7 +56,7 @@ import MathLabSuite from './labs/math/MathLabSuite';
 import ElectricalLabSuite from './labs/electrical/ElectricalLabSuite';
 import { AILabCompanion } from './labs/AILabCompanion';
 
-type BioSubLab = 'body' | 'cell' | 'build-cell' | 'wetlab';
+type BioSubLab = 'cell' | 'build-cell' | 'wetlab';
 type ChemSubLab = 'molecules' | 'reactions' | 'ph' | 'beaker';
 type PhysSubLab =
   | 'solar'
@@ -83,8 +81,7 @@ export default function SubjectView() {
   );
 
   // Subject-specific StudyFi lab module states
-  const [bioSubLab, setBioSubLab] = useState<BioSubLab>('body');
-  const [biologyOrganism, setBiologyOrganism] = useState<OrganismId>('human');
+  const [bioSubLab, setBioSubLab] = useState<BioSubLab>('cell');
   const [chemSubLab, setChemSubLab] = useState<ChemSubLab>('molecules');
   const [physSubLab, setPhysSubLab] = useState<PhysSubLab>('solar');
   const [csSubLab, setCsSubLab] = useState<CsSubLab>('ide');
@@ -94,7 +91,7 @@ export default function SubjectView() {
     const requestedLab = searchParams.get('lab');
     if (requestedTab === 'tool') setActiveTab('tool');
     if (requestedLab) {
-      if (id === 'biology' && ['body', 'cell', 'build-cell', 'wetlab'].includes(requestedLab)) {
+      if (id === 'biology' && ['cell', 'build-cell', 'wetlab'].includes(requestedLab)) {
         setBioSubLab(requestedLab as BioSubLab);
         setActiveTab('tool');
       } else if (id === 'chemistry' && ['molecules', 'reactions', 'ph', 'beaker'].includes(requestedLab)) {
@@ -142,7 +139,7 @@ export default function SubjectView() {
       label: 'Biology',
       icon: Dna,
       color: 'text-green-500',
-      toolLabel: 'Biology 3D & Lab',
+      toolLabel: 'Biology Cell & Wet Lab',
     },
     chemistry: {
       label: 'Chemistry',
@@ -223,53 +220,31 @@ export default function SubjectView() {
         </div>
       </header>
 
-      {/* Biology-only 3D Anatomy & Cell Launch Bar (never placed on dashboard/landing) */}
+      {/* Biology-only Cell & Microscopy Launch Bar */}
       {id === 'biology' && (
         <div className="bg-card border border-border rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-green-600 dark:text-green-400">
-              <Box size={15} />
-              <span>Body Anatomy 3D · Cell 3D · Build a Cell</span>
+              <Dna size={15} />
+              <span>Cell 3D · Build a Cell · Microscope &amp; Wet Lab</span>
             </div>
             <h2 className="text-xl font-bold tracking-tight">
-              Interactive Biology 3D Studio
+              Interactive Biology Cell &amp; Lab Studio
             </h2>
             <p className="text-sm text-muted-foreground max-w-2xl">
-              Inspect 103 living anatomical models with human system filters, explore Animal, Plant, and Bacterial cells in 3D, or test yourself in the Build a Cell organelle challenge.
+              Explore Animal, Plant, and Bacterial cells in 3D, test yourself in the Build a Cell organelle challenge, or run microscope and DNA extraction experiments.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0 lg:max-w-lg lg:justify-end">
-            {(
-              [
-                { org: 'human', label: 'Human Body' },
-                { org: 'human_brain', label: 'Brain' },
-                { org: 'human_heart', label: 'Heart' },
-                { org: 'plant', label: 'Plant' },
-                { org: 'fish', label: 'Bony Fish' },
-              ] as { org: OrganismId; label: string }[]
-            ).map((item) => (
-              <button
-                key={item.org}
-                type="button"
-                onClick={() => {
-                  setBiologyOrganism(item.org);
-                  setBioSubLab('body');
-                  setActiveTab('tool');
-                }}
-                className="px-3 py-1.5 rounded-xl border border-border bg-muted/50 hover:bg-primary hover:text-primary-foreground hover:border-primary text-xs font-bold transition-all"
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 shrink-0 lg:justify-end">
             <button
               type="button"
               onClick={() => {
                 setBioSubLab('cell');
                 setActiveTab('tool');
               }}
-              className="px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all"
             >
-              Cell 3D
+              Cell 3D Explorer
             </button>
             <button
               type="button"
@@ -277,19 +252,19 @@ export default function SubjectView() {
                 setBioSubLab('build-cell');
                 setActiveTab('tool');
               }}
-              className="px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 text-teal-600 dark:text-teal-300 hover:bg-teal-500 hover:text-white text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl border border-teal-500/40 bg-teal-500/10 text-teal-600 dark:text-teal-300 hover:bg-teal-500 hover:text-white text-xs font-bold transition-all"
             >
               Build a Cell
             </button>
             <button
               type="button"
               onClick={() => {
-                setBioSubLab('body');
+                setBioSubLab('wetlab');
                 setActiveTab('tool');
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-green-600 text-white hover:bg-green-500 text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl bg-green-600 text-white hover:bg-green-500 text-xs font-bold transition-all"
             >
-              Open All 103 in 3D
+              Microscope &amp; Lab Bench
             </button>
           </div>
         </div>
@@ -356,11 +331,11 @@ export default function SubjectView() {
                         }}
                       />
                       <StaticTopicCard
-                        title="Living Anatomy 3D Explorer"
-                        description="Inspect human organ systems and 103 living species with exploded views and X-ray mode."
+                        title="Microscope & DNA Extraction Lab"
+                        description="Inspect cellular slides under a compound microscope, test osmosis, and isolate DNA in the wet lab."
                         icon={<Microscope />}
                         onExplore={() => {
-                          setBioSubLab('body');
+                          setBioSubLab('wetlab');
                           setActiveTab('tool');
                         }}
                       />
@@ -459,7 +434,6 @@ export default function SubjectView() {
               <div className="space-y-6">
                 <SubLabSwitcher
                   items={[
-                    { id: 'body', label: 'Body Anatomy 3D', icon: Box },
                     { id: 'cell', label: 'Cell 3D Explorer', icon: Dna },
                     { id: 'build-cell', label: 'Build a Cell', icon: Puzzle },
                     { id: 'wetlab', label: 'Microscope & Lab Bench', icon: Microscope },
@@ -475,9 +449,6 @@ export default function SubjectView() {
                   />
                 )}
 
-                {bioSubLab === 'body' && (
-                  <LivingAnatomyLab embedded initialOrganism={biologyOrganism} />
-                )}
                 {bioSubLab === 'cell' && <Cell3DLab />}
                 {bioSubLab === 'build-cell' && <BuildCellLab />}
                 {bioSubLab === 'wetlab' && (
@@ -583,7 +554,7 @@ export default function SubjectView() {
                         : id || 'physics'
               }
               onSelectSubLab={(next) => {
-                if (id === 'biology' && ['body', 'cell', 'build-cell', 'wetlab'].includes(next)) {
+                if (id === 'biology' && ['cell', 'build-cell', 'wetlab'].includes(next)) {
                   setBioSubLab(next as BioSubLab);
                 } else if (id === 'chemistry' && ['molecules', 'reactions', 'ph', 'beaker'].includes(next)) {
                   setChemSubLab(next as ChemSubLab);

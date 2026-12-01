@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -6,6 +6,8 @@ import {
   CameraOff,
   ChevronRight,
   Eye,
+  Laugh,
+  MessageCircleHeart,
   Mic,
   MicOff,
   Minimize2,
@@ -17,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { useLanguage, type AppLanguage } from '../hooks/useLanguage';
+import { type AppLanguage } from '../hooks/useLanguage';
 import { aiService, type BuddyCoachResult } from '../services/ai';
 import { cn } from '../lib/utils';
 
@@ -32,6 +34,8 @@ interface BuddyMessage {
   suggestedRoute?: string;
   expression?: DetectedExpression;
 }
+
+const BUDDY_LANG_STORAGE_KEY = 'learnova_buddy_lang';
 
 const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/dashboard', title: 'Student Dashboard' },
@@ -53,18 +57,38 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
 ];
 
 const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: string }> = [
-  { code: 'en', shortLabel: 'EN', speechLang: 'en-US' },
   { code: 'ur', shortLabel: 'اردو', speechLang: 'ur-PK' },
+  { code: 'en', shortLabel: 'EN', speechLang: 'en-US' },
   { code: 'sd', shortLabel: 'سنڌي', speechLang: 'sd-PK' },
   { code: 'ur-latn', shortLabel: 'Roman', speechLang: 'ur-PK' },
 ];
 
-const GREETINGS: Record<AppLanguage, string> = {
-  en: 'Hi! I am Lumi, your study buddy. Turn on my camera or mic anytime and let us solve things together.',
-  ur: 'سلام! میں لومی ہوں، آپ کا اسٹڈی دوست۔ کیمرہ یا مائیک آن کریں، ہم مل کر آسانی سے پڑھیں گے۔',
-  sd: 'سلام! مان لومي آهيان، توهان جو پڙهائي وارو دوست. ڪئميرا يا مائيڪ آن ڪريو، اچو ته گڏجي سکون.',
-  'ur-latn': 'Salam! Main Lumi hoon, aapka study buddy. Camera ya mic on karein, hum mil kar aasani se solve karenge!',
-};
+const URDU_WELCOME_JOKES = [
+  'السلام علیکم دوست! میں لومی ہوں، آپ کا خوش مزاج ساتھی۔ کتاب سے ڈرنا نہیں، کیونکہ استاد کہتے ہیں جو سوتا ہے وہ کھوتا ہے... پر امتحان سے ایک رات پہلے جاگنے والا سب یاد کر لیتا ہے! آئیں گپ شپ کریں یا پڑھائی شروع کریں۔',
+  'خوش آمدید دوست! میں لومی ہوں۔ ایک لطیفہ سنیں: استاد نے پوچھا نیوٹن کے سر پر سیب گرا تو اس نے کشش ثقل دریافت کی، اگر تمہارے سر پر گرتا تو؟ شاگرد بولا سر ہم تو دھو کر کھا جاتے! بتائیں آج کس موضوع پر گپ شپ کریں؟',
+  'السلام علیکم! میں لومی ہوں، آپ کا پیارا روبوٹ دوست۔ پڑھائی میں ٹینشن بالکل نہیں لینی، ورنہ دماغ بھی موبائل کی طرح "لو بیٹری" دکھانے لگتا ہے! چلیں ہنستے مسکراتے آگے بڑھتے ہیں۔',
+];
+
+function buildGreeting(langCode: AppLanguage, name?: string): string {
+  const firstName = name ? name.trim().split(/\s+/)[0] : '';
+  if (langCode === 'ur') {
+    const base = URDU_WELCOME_JOKES[Math.floor(Math.random() * URDU_WELCOME_JOKES.length)];
+    return firstName ? `${firstName} بھائی، ${base}` : base;
+  }
+  if (langCode === 'sd') {
+    return firstName
+      ? `سلام ${firstName}! مان لومي آهيان، توهان جو کلندڙ پڙهائي دوست. اچو ته گڏجي ڳالهيون ڪيون، کلون ۽ سولائي سان سکون!`
+      : 'سلام دوست! مان لومي آهيان، توهان جو کلندڙ پڙهائي دوست. اچو ته گڏجي ڳالهيون ڪيون، لطيفا ٻڌون ۽ سولائي سان سکون!';
+  }
+  if (langCode === 'ur-latn') {
+    return firstName
+      ? `Salam ${firstName}! Main Lumi hoon, aapka friendly dost. Tension bilkul nahi leni — aayein gap-shap karein, joke sunein aur aasani se padhein!`
+      : 'Salam dost! Main Lumi hoon, aapka friendly robot buddy. Aayein gap-shap karein, halka sa joke sunein aur mil kar padhein!';
+  }
+  return firstName
+    ? `Hey ${firstName}! I am Lumi, your friendly corner buddy. Ask me for a joke, chat anytime, or turn on my camera so we can study together!`
+    : 'Hey there! I am Lumi, your cheerful corner buddy. Ask me for a joke, chat anytime, or turn on my camera so we can study together!';
+}
 
 const EXPRESSION_LABELS: Record<DetectedExpression, string> = {
   focused: 'Focused',
@@ -153,7 +177,7 @@ function RobotAvatar({
   isThinking,
   isBlinking,
   cameraActive,
-  size = 46,
+  size = 66,
 }: {
   mood: RobotMood;
   isSpeaking: boolean;
@@ -162,125 +186,213 @@ function RobotAvatar({
   cameraActive: boolean;
   size?: number;
 }) {
+  const uid = useId().replace(/:/g, '');
   const accentColor =
     mood === 'happy' || mood === 'encouraging'
-      ? '#facc15'
+      ? '#fbbf24'
       : mood === 'caring'
         ? '#fb7185'
         : mood === 'focused'
           ? '#34d399'
           : '#38bdf8';
 
+  const secondaryGlow =
+    mood === 'happy' || mood === 'encouraging'
+      ? '#fde68a'
+      : mood === 'caring'
+        ? '#fda4af'
+        : mood === 'focused'
+          ? '#6ee7b7'
+          : '#7dd3fc';
+
   return (
     <motion.svg
       width={size}
       height={size}
-      viewBox="0 0 64 64"
+      viewBox="0 0 88 94"
       fill="none"
       aria-hidden="true"
       animate={
         isSpeaking
-          ? { y: [0, -3, 0], rotate: [0, -2, 2, 0] }
+          ? { y: [0, -3.5, 0], rotate: [0, -2.5, 2.5, 0] }
           : isThinking
             ? { y: [0, -2, 0], rotate: [-3, 3, -3] }
-            : { y: [0, -3, 0] }
+            : { y: [0, -4, 0] }
       }
       transition={{
-        duration: isSpeaking ? 0.55 : isThinking ? 1.2 : 2.8,
+        duration: isSpeaking ? 0.52 : isThinking ? 1.15 : 2.9,
         repeat: Infinity,
         ease: 'easeInOut',
       }}
     >
-      {/* Antenna */}
-      <line x1="32" y1="6" x2="32" y2="14" stroke="#64748b" strokeWidth="2.8" strokeLinecap="round" />
-      <circle cx="32" cy="5.5" r="3.5" fill={cameraActive ? '#10b981' : accentColor} />
+      <defs>
+        <linearGradient id={`${uid}-shell`} x1="18" y1="18" x2="70" y2="78" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="52%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#0f172a" />
+        </linearGradient>
+        <linearGradient id={`${uid}-rim`} x1="16" y1="16" x2="72" y2="62" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.65" />
+          <stop offset="50%" stopColor={accentColor} stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#475569" stopOpacity="0.3" />
+        </linearGradient>
+        <linearGradient id={`${uid}-visor`} x1="20" y1="24" x2="68" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#090f1e" />
+          <stop offset="100%" stopColor="#111c33" />
+        </linearGradient>
+        <linearGradient id={`${uid}-sheen`} x1="20" y1="24" x2="48" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={`${uid}-orb`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="45%" stopColor={secondaryGlow} />
+          <stop offset="100%" stopColor={accentColor} />
+        </radialGradient>
+      </defs>
 
-      {/* Ears */}
-      <rect x="6" y="27" width="6" height="14" rx="3" fill="#334155" />
-      <rect x="52" y="27" width="6" height="14" rx="3" fill="#334155" />
+      {/* Soft Hover Shadow */}
+      <ellipse cx="44" cy="89" rx="20" ry="3.6" fill="#020617" opacity="0.38" />
 
-      {/* Head Shell */}
-      <rect x="11" y="14" width="42" height="38" rx="14" fill="#1e293b" stroke="#475569" strokeWidth="2" />
+      {/* Left & Right Waving Mini Hands */}
+      <motion.g
+        animate={
+          isSpeaking || mood === 'happy' || mood === 'encouraging'
+            ? { rotate: [0, -14, 8, 0] }
+            : { rotate: [0, -4, 0] }
+        }
+        style={{ transformOrigin: '24px 70px' }}
+        transition={{ duration: isSpeaking ? 0.65 : 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <rect x="13" y="65" width="9" height="14" rx="4.5" fill={`url(#${uid}-shell)`} stroke="#475569" strokeWidth="1.5" />
+        <circle cx="17.5" cy="75" r="2.2" fill={accentColor} opacity="0.85" />
+      </motion.g>
 
-      {/* Visor Screen */}
-      <rect x="16" y="21" width="32" height="22" rx="9" fill="#0f172a" />
+      <motion.g
+        animate={
+          isSpeaking || mood === 'happy' || mood === 'encouraging'
+            ? { rotate: [0, 16, -8, 0] }
+            : { rotate: [0, 4, 0] }
+        }
+        style={{ transformOrigin: '64px 70px' }}
+        transition={{ duration: isSpeaking ? 0.65 : 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <rect x="66" y="65" width="9" height="14" rx="4.5" fill={`url(#${uid}-shell)`} stroke="#475569" strokeWidth="1.5" />
+        <circle cx="70.5" cy="75" r="2.2" fill={accentColor} opacity="0.85" />
+      </motion.g>
 
-      {/* Eyes */}
+      {/* Compact Rounded Torso with Glowing Nova Core */}
+      <rect x="25" y="61" width="38" height="22" rx="11" fill={`url(#${uid}-shell)`} stroke={`url(#${uid}-rim)`} strokeWidth="1.8" />
+      <rect x="36" y="66.5" width="16" height="10" rx="5" fill="#090f1e" stroke="#334155" strokeWidth="1" />
+      <path d="M44 68.4 L46.2 71.5 L44 74.6 L41.8 71.5 Z" fill={`url(#${uid}-orb)`} />
+
+      {/* Top Antenna + Glowing Beacon */}
+      <line x1="44" y1="8.5" x2="44" y2="18" stroke="#64748b" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="44" cy="7.5" r="6.8" fill={cameraActive ? '#10b981' : accentColor} opacity="0.24" />
+      <circle cx="44" cy="7.5" r="4.3" fill={cameraActive ? '#10b981' : `url(#${uid}-orb)`} />
+
+      {/* Contoured Side Audio Ear Pods */}
+      <rect x="7" y="31" width="8" height="20" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
+      <rect x="9.5" y="36" width="2.8" height="10" rx="1.4" fill={accentColor} opacity="0.85" />
+      <rect x="73" y="31" width="8" height="20" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
+      <rect x="75.7" y="36" width="2.8" height="10" rx="1.4" fill={accentColor} opacity="0.85" />
+
+      {/* Sculpted Head Shell */}
+      <rect x="13" y="17" width="62" height="47" rx="20" fill={`url(#${uid}-shell)`} stroke={`url(#${uid}-rim)`} strokeWidth="2.2" />
+
+      {/* Subtle Forehead Camera Sensor Ring */}
+      <circle cx="44" cy="21.5" r="2.1" fill={cameraActive ? '#10b981' : '#334155'} stroke="#64748b" strokeWidth="0.9" />
+
+      {/* Curved OLED Visor Screen */}
+      <rect x="19" y="25" width="50" height="32" rx="13" fill={`url(#${uid}-visor)`} stroke="#334155" strokeWidth="1.2" />
+
+      {/* Diagonal Glass Sheen */}
+      <path d="M22 33 C22 27.5 26.5 25.5 32 25.5 L50 25.5 L26 49 C23 47 22 44 22 40 Z" fill={`url(#${uid}-sheen)`} />
+
+      {/* Expressive Eyes */}
       {isBlinking ? (
         <>
-          <line x1="21" y1="30" x2="27" y2="30" stroke={accentColor} strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="37" y1="30" x2="43" y2="30" stroke={accentColor} strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M27 38 Q32 41 37 38" stroke={accentColor} strokeWidth="2.8" strokeLinecap="round" fill="none" />
+          <path d="M51 38 Q56 41 61 38" stroke={accentColor} strokeWidth="2.8" strokeLinecap="round" fill="none" />
         </>
       ) : mood === 'happy' || mood === 'encouraging' ? (
         <>
-          <path d="M21 31 Q24 27 27 31" stroke={accentColor} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <path d="M37 31 Q40 27 43 31" stroke={accentColor} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          <path d="M27 39 Q32 32.5 37 39" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
+          <path d="M51 39 Q56 32.5 61 39" stroke={accentColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
         </>
       ) : mood === 'caring' ? (
         <>
-          <circle cx="24" cy="30" r="3.1" fill={accentColor} />
-          <circle cx="40" cy="30" r="3.1" fill={accentColor} />
-          <line x1="20" y1="25.5" x2="27" y2="27" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
-          <line x1="44" y1="25.5" x2="37" y2="27" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="32" cy="38" r="4.3" fill={accentColor} />
+          <circle cx="56" cy="38" r="4.3" fill={accentColor} />
+          <circle cx="33.4" cy="36.5" r="1.5" fill="#ffffff" />
+          <circle cx="57.4" cy="36.5" r="1.5" fill="#ffffff" />
+          <line x1="27" y1="31.5" x2="36" y2="33.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" />
+          <line x1="61" y1="31.5" x2="52" y2="33.5" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round" />
         </>
       ) : (
         <>
-          <circle cx="24" cy="30" r="3.3" fill={accentColor} />
-          <circle cx="40" cy="30" r="3.3" fill={accentColor} />
-          <circle cx="25" cy="29" r="1.1" fill="#ffffff" />
-          <circle cx="41" cy="29" r="1.1" fill="#ffffff" />
+          <circle cx="32" cy="38" r="4.6" fill={accentColor} />
+          <circle cx="56" cy="38" r="4.6" fill={accentColor} />
+          <circle cx={isThinking ? 34 : 33.4} cy={isThinking ? 36.4 : 36.4} r="1.7" fill="#ffffff" />
+          <circle cx={isThinking ? 58 : 57.4} cy={isThinking ? 36.4 : 36.4} r="1.7" fill="#ffffff" />
         </>
       )}
 
-      {/* Blush cheeks when happy/caring */}
+      {/* Warm Rosy Cheeks */}
       {(mood === 'happy' || mood === 'encouraging' || mood === 'caring') && (
         <>
-          <ellipse cx="20.5" cy="34.5" rx="2.3" ry="1.3" fill="#fb7185" opacity="0.55" />
-          <ellipse cx="43.5" cy="34.5" rx="2.3" ry="1.3" fill="#fb7185" opacity="0.55" />
+          <ellipse cx="26.5" cy="44.2" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.52" />
+          <ellipse cx="61.5" cy="44.2" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.52" />
         </>
       )}
 
-      {/* Animated Mouth / Voice Bars */}
+      {/* Animated Equalizer Voice Mouth or Smile */}
       {isSpeaking ? (
         <g>
-          <rect x="25" y="36" width="2.4" height="4.5" rx="1.2" fill={accentColor}>
-            <animate attributeName="height" values="2;6;2" dur="0.35s" repeatCount="indefinite" />
-            <animate attributeName="y" values="38;35;38" dur="0.35s" repeatCount="indefinite" />
+          <rect x="33.5" y="47" width="2.8" height="5" rx="1.4" fill={accentColor}>
+            <animate attributeName="height" values="2.5;7.5;2.5" dur="0.36s" repeatCount="indefinite" />
+            <animate attributeName="y" values="49;46;49" dur="0.36s" repeatCount="indefinite" />
           </rect>
-          <rect x="29.3" y="35" width="2.4" height="6" rx="1.2" fill={accentColor}>
-            <animate attributeName="height" values="6;2.5;6" dur="0.28s" repeatCount="indefinite" />
-            <animate attributeName="y" values="35;37.5;35" dur="0.28s" repeatCount="indefinite" />
+          <rect x="38.2" y="45.5" width="2.8" height="8" rx="1.4" fill={accentColor}>
+            <animate attributeName="height" values="8;3;8" dur="0.28s" repeatCount="indefinite" />
+            <animate attributeName="y" values="45.5;48.5;45.5" dur="0.28s" repeatCount="indefinite" />
           </rect>
-          <rect x="33.6" y="35.5" width="2.4" height="5" rx="1.2" fill={accentColor}>
-            <animate attributeName="height" values="3;6.5;3" dur="0.32s" repeatCount="indefinite" />
-            <animate attributeName="y" values="37;34.8;37" dur="0.32s" repeatCount="indefinite" />
+          <rect x="42.9" y="45" width="2.8" height="9" rx="1.4" fill={accentColor}>
+            <animate attributeName="height" values="4;9;4" dur="0.31s" repeatCount="indefinite" />
+            <animate attributeName="y" values="48;45;48" dur="0.31s" repeatCount="indefinite" />
           </rect>
-          <rect x="37.8" y="36.5" width="2.4" height="3.5" rx="1.2" fill={accentColor}>
-            <animate attributeName="height" values="5;2;5" dur="0.38s" repeatCount="indefinite" />
-            <animate attributeName="y" values="35.5;38;35.5" dur="0.38s" repeatCount="indefinite" />
+          <rect x="47.6" y="46" width="2.8" height="7" rx="1.4" fill={accentColor}>
+            <animate attributeName="height" values="7;2.8;7" dur="0.34s" repeatCount="indefinite" />
+            <animate attributeName="y" values="46;48.6;46" dur="0.34s" repeatCount="indefinite" />
+          </rect>
+          <rect x="52.3" y="47" width="2.8" height="5" rx="1.4" fill={accentColor}>
+            <animate attributeName="height" values="3;6.5;3" dur="0.39s" repeatCount="indefinite" />
+            <animate attributeName="y" values="48.5;46.5;48.5" dur="0.39s" repeatCount="indefinite" />
           </rect>
         </g>
       ) : isThinking ? (
-        <circle cx="32" cy="38" r="2.2" fill={accentColor} />
+        <circle cx="44" cy="49.5" r="2.7" fill={accentColor} />
+      ) : mood === 'happy' || mood === 'encouraging' ? (
+        <path
+          d="M36 47.5 Q44 54.5 52 47.5 Z"
+          fill={accentColor}
+          opacity="0.92"
+        />
       ) : (
         <path
-          d="M27 37 Q32 41 37 37"
+          d="M37.5 48.2 Q44 52.8 50.5 48.2"
           stroke={accentColor}
-          strokeWidth="2.2"
+          strokeWidth="2.6"
           strokeLinecap="round"
           fill="none"
         />
       )}
-
-      {/* Little Collar / Neck */}
-      <rect x="24" y="53" width="16" height="5" rx="2.5" fill="#475569" />
     </motion.svg>
   );
 }
 
 export default function MiniStudyBuddy() {
   const { user, profile } = useAuth();
-  const { language, setLanguage } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -288,6 +400,18 @@ export default function MiniStudyBuddy() {
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/registration') ||
     location.pathname.startsWith('/admin');
+
+  // Lumi defaults to Urdu so it automatically welcomes and jokes warmly in Urdu on screen
+  const [buddyLang, setBuddyLang] = useState<AppLanguage>(() => {
+    try {
+      const saved = localStorage.getItem(BUDDY_LANG_STORAGE_KEY) as AppLanguage | null;
+      if (saved && LANG_BUTTONS.some((o) => o.code === saved)) return saved;
+    } catch {}
+    return 'ur';
+  });
+
+  const displayName = profile?.displayName || user?.displayName || '';
+  const initialGreetingRef = useRef<string>(buildGreeting(buddyLang, displayName));
 
   const [isOpen, setIsOpen] = useState(false);
   const [robotMood, setRobotMood] = useState<RobotMood>('happy');
@@ -298,7 +422,7 @@ export default function MiniStudyBuddy() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: GREETINGS[language] || GREETINGS.en,
+      text: initialGreetingRef.current,
     },
   ]);
   const messagesRef = useRef<BuddyMessage[]>(messages);
@@ -312,8 +436,9 @@ export default function MiniStudyBuddy() {
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
+  const [hasWelcomed, setHasWelcomed] = useState(false);
 
-  // Camera state (captureVideoRef stays permanently mounted while cameraOn is true)
+  // Camera state
   const [cameraOn, setCameraOn] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [autoVision, setAutoVision] = useState(true);
@@ -334,12 +459,12 @@ export default function MiniStudyBuddy() {
   const sampleRateRef = useRef(44100);
   const recordTimerRef = useRef<number | null>(null);
 
-  // Shared audio element to preserve gesture unlock across async calls
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const pendingAutoSpeakRef = useRef<{ text: string; lang: AppLanguage } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const isBusyRef = useRef(false);
 
-  const isRtl = language === 'ur' || language === 'sd';
+  const isRtl = buddyLang === 'ur' || buddyLang === 'sd';
 
   const unlockAudio = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -347,7 +472,6 @@ export default function MiniStudyBuddy() {
       audioElRef.current = new Audio();
     }
     try {
-      // Touch audio element synchronously inside gesture
       audioElRef.current.muted = false;
     } catch {}
   }, []);
@@ -357,7 +481,7 @@ export default function MiniStudyBuddy() {
     const interval = setInterval(() => {
       setIsBlinking(true);
       setTimeout(() => setIsBlinking(false), 150);
-    }, 3400);
+    }, 3200);
     return () => clearInterval(interval);
   }, []);
 
@@ -448,7 +572,6 @@ export default function MiniStudyBuddy() {
     };
   }, [stopCamera, stopMicCleanup, stopSpeaking]);
 
-  // Attach active MediaStream to both persistent capture <video> and visible preview <video>
   useEffect(() => {
     if (cameraOn && streamRef.current) {
       if (captureVideoRef.current && captureVideoRef.current.srcObject !== streamRef.current) {
@@ -482,7 +605,7 @@ export default function MiniStudyBuddy() {
         utter.lang = langCode === 'en' ? 'en-US' : 'ur-PK';
       }
       utter.rate = 0.98;
-      utter.pitch = 1.06;
+      utter.pitch = 1.08;
       utter.onend = () => setIsSpeaking(false);
       utter.onerror = () => setIsSpeaking(false);
       setIsSpeaking(true);
@@ -493,7 +616,7 @@ export default function MiniStudyBuddy() {
   }, []);
 
   const speakText = useCallback(
-    async (text: string, langCode: AppLanguage) => {
+    async (text: string, langCode: AppLanguage, queueIfBlocked = false) => {
       const clean = text.trim();
       if (!clean) return;
       stopSpeaking();
@@ -501,10 +624,10 @@ export default function MiniStudyBuddy() {
 
       const stylePrompt =
         langCode === 'sd'
-          ? 'Warm, cheerful, friendly Sindhi study buddy speaking kindly to a student.'
+          ? 'Warm, cheerful, playful Sindhi study buddy speaking kindly and smiling.'
           : langCode === 'ur' || langCode === 'ur-latn'
-            ? 'Warm, cheerful, friendly Pakistani Urdu study buddy speaking kindly to a student.'
-            : 'Warm, cheerful, friendly young study companion robot speaking briefly and encouragingly.';
+            ? 'Warm, cheerful, witty Pakistani Urdu companion robot speaking happily and smiling.'
+            : 'Warm, cheerful, witty study companion robot speaking briefly and smiling.';
 
       try {
         const res = await aiService.synthesizeVoice({
@@ -523,13 +646,64 @@ export default function MiniStudyBuddy() {
         audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
         audio.onended = () => setIsSpeaking(false);
         audio.onerror = () => speakBrowserFallback(clean, langCode);
-        await audio.play();
+        try {
+          await audio.play();
+          pendingAutoSpeakRef.current = null;
+        } catch {
+          setIsSpeaking(false);
+          if (queueIfBlocked) {
+            pendingAutoSpeakRef.current = { text: clean, lang: langCode };
+          } else {
+            speakBrowserFallback(clean, langCode);
+          }
+        }
       } catch {
         speakBrowserFallback(clean, langCode);
       }
     },
     [speakBrowserFallback, stopSpeaking]
   );
+
+  // Automatic warm Urdu welcome & corner bubble when entering the app (StrictMode-safe)
+  useEffect(() => {
+    if (hiddenRoute || hasWelcomed) return;
+
+    const welcomeMsg = buildGreeting('ur', displayName);
+    initialGreetingRef.current = welcomeMsg;
+
+    const timer = window.setTimeout(() => {
+      setHasWelcomed(true);
+      setMessages([
+        {
+          id: 'welcome',
+          role: 'assistant',
+          text: welcomeMsg,
+        },
+      ]);
+      setCornerBubbleText(welcomeMsg);
+      setShowCornerBubble(true);
+      setRobotMood('happy');
+      if (autoSpeak) {
+        void speakText(welcomeMsg, 'ur', true);
+      }
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [autoSpeak, displayName, hasWelcomed, hiddenRoute, speakText]);
+
+  // If browser blocked initial autoplay before first interaction, play automatically on first pointer tap
+  useEffect(() => {
+    const handleFirstInteraction = () => {
+      const pending = pendingAutoSpeakRef.current;
+      if (pending && autoSpeak) {
+        pendingAutoSpeakRef.current = null;
+        unlockAudio();
+        void speakText(pending.text, pending.lang, false);
+      }
+    };
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
+    return () => window.removeEventListener('pointerdown', handleFirstInteraction);
+  }, [autoSpeak, speakText, unlockAudio]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;
@@ -556,14 +730,15 @@ export default function MiniStudyBuddy() {
     async (
       userMessage?: string,
       includeCamera = true,
-      audioPayload?: { base64: string; mimeType: string }
+      audioPayload?: { base64: string; mimeType: string },
+      displayOverride?: string
     ) => {
       if (isBusyRef.current) return;
       const trimmed = (userMessage || '').trim();
       const snapshot = includeCamera ? captureCameraFrame() : null;
       if (!trimmed && !snapshot && !audioPayload) {
         if (includeCamera && cameraOn) {
-          setStatusError('Camera is still warming up—tap Check Mood again in a second.');
+          setStatusError('کیمرہ ابھی آن ہو رہا ہے — ایک سیکنڈ بعد دوبارہ چیک کریں۔');
         }
         return;
       }
@@ -574,10 +749,11 @@ export default function MiniStudyBuddy() {
       setRobotMood('thinking');
 
       const optimisticUserId = `u_${Date.now()}`;
-      if (trimmed) {
+      const visibleUserText = displayOverride || trimmed;
+      if (visibleUserText) {
         setMessages((prev) => [
           ...prev.slice(-14),
-          { id: optimisticUserId, role: 'user', text: trimmed },
+          { id: optimisticUserId, role: 'user', text: visibleUserText },
         ]);
       } else if (audioPayload) {
         setMessages((prev) => [
@@ -600,8 +776,8 @@ export default function MiniStudyBuddy() {
           audioMimeType: audioPayload?.mimeType,
           currentRoute: location.pathname,
           pageTitle: getPageTitle(location.pathname),
-          studentName: profile?.displayName || user?.displayName || undefined,
-          language,
+          studentName: displayName || undefined,
+          language: buddyLang,
           history: recentHistory,
         });
 
@@ -630,12 +806,12 @@ export default function MiniStudyBuddy() {
         }
 
         if (autoSpeak) {
-          void speakText(res.reply, language);
+          void speakText(res.reply, buddyLang);
         }
       } catch (err: any) {
         setRobotMood('caring');
         const fallbackErr =
-          err?.message || 'I hit a tiny bump connecting right now. Try asking again in a second!';
+          err?.message || 'ابھی رابطے میں تھوڑا سا مسئلہ آیا ہے، ایک لمحے بعد دوبارہ کوشش کریں!';
         setStatusError(fallbackErr);
         setMessages((prev) => [
           ...prev.slice(-14),
@@ -652,14 +828,13 @@ export default function MiniStudyBuddy() {
     },
     [
       autoSpeak,
+      buddyLang,
       cameraOn,
       captureCameraFrame,
+      displayName,
       isOpen,
-      language,
       location.pathname,
-      profile?.displayName,
       speakText,
-      user?.displayName,
     ]
   );
 
@@ -693,7 +868,6 @@ export default function MiniStudyBuddy() {
       streamRef.current = stream;
       setCameraOn(true);
 
-      // Poll cleanly for first ready video frame (up to 3.5s) then run initial expression check
       let attempts = 0;
       const waitForFrame = () => {
         attempts++;
@@ -777,15 +951,14 @@ export default function MiniStudyBuddy() {
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-    // Chrome/WebSpeech typically lacks sd-PK; use real WAV audio clip transcription for Sindhi or when WebSpeech is unavailable
-    if (!SpeechRecognitionCtor || language === 'sd') {
+    if (!SpeechRecognitionCtor || buddyLang === 'sd') {
       void startWavVoiceRecorder();
       return;
     }
 
     const recognition = new SpeechRecognitionCtor();
-    const langMeta = LANG_BUTTONS.find((l) => l.code === language);
-    recognition.lang = langMeta?.speechLang || 'en-US';
+    const langMeta = LANG_BUTTONS.find((l) => l.code === buddyLang);
+    recognition.lang = langMeta?.speechLang || 'ur-PK';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
@@ -828,18 +1001,23 @@ export default function MiniStudyBuddy() {
 
   const handleLanguageChange = (nextLang: AppLanguage) => {
     unlockAudio();
-    setLanguage(nextLang);
+    setBuddyLang(nextLang);
+    try {
+      localStorage.setItem(BUDDY_LANG_STORAGE_KEY, nextLang);
+    } catch {}
     setStatusError(null);
+    const nextGreeting = buildGreeting(nextLang, displayName);
     setMessages((prev) => [
       ...prev.slice(-12),
       {
         id: `lang_${Date.now()}`,
         role: 'assistant',
-        text: GREETINGS[nextLang] || GREETINGS.en,
+        text: nextGreeting,
       },
     ]);
+    setRobotMood('happy');
     if (autoSpeak) {
-      void speakText(GREETINGS[nextLang] || GREETINGS.en, nextLang);
+      void speakText(nextGreeting, nextLang);
     }
   };
 
@@ -852,20 +1030,79 @@ export default function MiniStudyBuddy() {
     void askLumi(val, cameraOn);
   };
 
-  const quickPrompts = useMemo(
-    () => [
-      { label: 'Guide me here', prompt: `Guide me simply on how to use ${getPageTitle(location.pathname)}.` },
-      { label: 'I feel stuck', prompt: 'I feel stuck right now. Give me one simple encouraging tip to restart.' },
-      { label: 'Motivate me', prompt: 'Give me quick friendly study motivation!' },
-    ],
-    [location.pathname]
-  );
+  const quickPrompts = useMemo(() => {
+    const pageTitle = getPageTitle(location.pathname);
+    if (buddyLang === 'ur') {
+      return [
+        {
+          id: 'joke',
+          label: 'لطیفہ سناؤ',
+          icon: Laugh,
+          prompt: 'مجھے ایک مزے دار، صاف ستھرا اور ہنسانے والا اردو لطیفہ سنائیں!',
+        },
+        {
+          id: 'chat',
+          label: 'گپ شپ کریں',
+          icon: MessageCircleHeart,
+          prompt: 'سلام لومی! آج میرا موڈ اچھا کرنے کے لیے دوستانہ گپ شپ کریں۔',
+        },
+        {
+          id: 'guide',
+          label: 'پڑھائی میں مدد',
+          icon: Sparkles,
+          prompt: `مجھے آسان اردو میں بتائیں کہ ${pageTitle} پر کیسے پڑھیں؟`,
+        },
+      ];
+    }
+    if (buddyLang === 'sd') {
+      return [
+        {
+          id: 'joke',
+          label: 'لطيفو ٻڌاءِ',
+          icon: Laugh,
+          prompt: 'مونکي هڪ مزيدار ۽ صاف سٿرو سنڌي لطيفو ٻڌاءِ!',
+        },
+        {
+          id: 'chat',
+          label: 'حال احوال',
+          icon: MessageCircleHeart,
+          prompt: 'سلام لومي! اچو ته دوستانه ڳالهه ٻولهه ڪيون.',
+        },
+        {
+          id: 'guide',
+          label: 'پڙهائي ۾ مدد',
+          icon: Sparkles,
+          prompt: `سولي سنڌي ۾ ٻڌاءِ ته ${pageTitle} ڪيئن استعمال ڪجي؟`,
+        },
+      ];
+    }
+    return [
+      {
+        id: 'joke',
+        label: 'Tell a joke',
+        icon: Laugh,
+        prompt: 'Tell me a funny, clean student or science joke to make me smile!',
+      },
+      {
+        id: 'chat',
+        label: 'Chat with me',
+        icon: MessageCircleHeart,
+        prompt: 'Hey Lumi! Let us have a quick friendly chat and boost my energy.',
+      },
+      {
+        id: 'guide',
+        label: 'Guide me here',
+        icon: Sparkles,
+        prompt: `Guide me simply on how to use ${pageTitle}.`,
+      },
+    ];
+  }, [buddyLang, location.pathname]);
 
   if (hiddenRoute) return null;
 
   return (
-    <div className="fixed bottom-24 right-4 lg:bottom-5 lg:right-5 z-[120] flex flex-col items-end gap-2.5 pointer-events-none">
-      {/* Persistent hidden video feed when camera is active so snapshots never fail on toggle */}
+    <div className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[120] flex flex-col items-end gap-3 pointer-events-none">
+      {/* Persistent hidden video feed when camera is active */}
       {cameraOn && (
         <video
           ref={captureVideoRef}
@@ -876,15 +1113,15 @@ export default function MiniStudyBuddy() {
         />
       )}
 
-      {/* Corner speech bubble when minimized */}
+      {/* Friendly Corner Speech Bubble when minimized */}
       <AnimatePresence>
         {!isOpen && showCornerBubble && cornerBubbleText && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.94 }}
+            initial={{ opacity: 0, y: 10, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.94 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto max-w-[260px] bg-card border border-border rounded-2xl p-3 shadow-xl text-xs text-foreground relative"
+            exit={{ opacity: 0, y: 8, scale: 0.94 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto w-[290px] max-w-[calc(100vw-2rem)] bg-card/95 backdrop-blur-xl border border-border rounded-2xl p-3.5 shadow-2xl text-xs text-foreground relative"
           >
             <button
               type="button"
@@ -892,23 +1129,49 @@ export default function MiniStudyBuddy() {
               aria-label="Dismiss Lumi message"
               className="absolute top-2 right-2 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             >
-              <X size={12} />
+              <X size={13} />
             </button>
             <p
               dir={isRtl ? 'rtl' : 'ltr'}
-              className="pr-5 leading-relaxed cursor-pointer"
+              className="pr-5 leading-relaxed cursor-pointer text-[12.5px]"
               onClick={() => {
+                unlockAudio();
                 setShowCornerBubble(false);
                 setIsOpen(true);
               }}
             >
               {cornerBubbleText}
             </p>
+            <div className="mt-2.5 pt-2 border-t border-border/70 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  void speakText(cornerBubbleText, buddyLang);
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
+              >
+                <Volume2 size={12} />
+                <span>{buddyLang === 'ur' ? 'آواز سنیں' : 'Listen'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  setShowCornerBubble(false);
+                  setIsOpen(true);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground hover:text-primary transition-colors whitespace-nowrap"
+              >
+                <span>{buddyLang === 'ur' ? 'بات کریں' : 'Chat'}</span>
+                <ChevronRight size={12} />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Expanded Mini Robot Companion Panel */}
+      {/* Expanded Lumi Companion Panel */}
       <AnimatePresence>
         {isOpen && (
           <motion.section
@@ -917,31 +1180,37 @@ export default function MiniStudyBuddy() {
             exit={{ opacity: 0, y: 12, scale: 0.95 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Lumi Study Companion"
-            className="pointer-events-auto w-[345px] max-w-[calc(100vw-2rem)] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+            className="pointer-events-auto w-[380px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Header */}
-            <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-slate-900/95 border border-border flex items-center justify-center shrink-0">
+            <div className="px-4 py-3.5 border-b border-border bg-muted/30 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border border-primary/30 shadow-inner flex items-center justify-center shrink-0">
                   <RobotAvatar
                     mood={robotMood}
                     isSpeaking={isSpeaking}
                     isThinking={isThinking}
                     isBlinking={isBlinking}
                     cameraActive={cameraOn}
-                    size={40}
+                    size={50}
                   />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-foreground truncate">Lumi · Study Buddy</h3>
+                  <h3 className="text-sm font-bold text-foreground truncate">
+                    Lumi · {buddyLang === 'ur' ? 'آپ کا دوست' : 'Friendly Buddy'}
+                  </h3>
                   <p className="text-[11px] text-muted-foreground truncate">
                     {isSpeaking
-                      ? 'Speaking...'
+                      ? buddyLang === 'ur'
+                        ? 'بول رہا ہے...'
+                        : 'Speaking...'
                       : isThinking
-                        ? 'Thinking...'
+                        ? buddyLang === 'ur'
+                          ? 'سوچ رہا ہے...'
+                          : 'Thinking...'
                         : listening
                           ? recordingMode === 'wav'
-                            ? `Recording voice (${recordSeconds}s)...`
+                            ? `Recording (${recordSeconds}s)...`
                             : 'Listening...'
                           : cameraOn
                             ? `Mood: ${EXPRESSION_LABELS[expression]}`
@@ -961,37 +1230,37 @@ export default function MiniStudyBuddy() {
                   title={autoSpeak ? 'Mute voice replies' : 'Enable voice replies'}
                   aria-label={autoSpeak ? 'Mute voice replies' : 'Enable voice replies'}
                   className={cn(
-                    'p-2 rounded-lg transition-colors',
+                    'p-2 rounded-xl transition-colors',
                     autoSpeak
                       ? 'text-primary bg-primary/10 hover:bg-primary/20'
                       : 'text-muted-foreground hover:bg-muted'
                   )}
                 >
-                  {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  {autoSpeak ? <Volume2 size={16} /> : <VolumeX size={16} />}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
                   title="Minimize Lumi"
                   aria-label="Minimize Lumi"
-                  className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 >
-                  <Minimize2 size={15} />
+                  <Minimize2 size={16} />
                 </button>
               </div>
             </div>
 
             {/* Language Selector Row */}
             <div className="px-3.5 py-2 border-b border-border flex items-center justify-between gap-2 bg-background">
-              <div className="flex items-center gap-1 p-0.5 bg-muted rounded-lg flex-1">
+              <div className="flex items-center gap-1 p-0.5 bg-muted rounded-xl flex-1">
                 {LANG_BUTTONS.map((opt) => (
                   <button
                     key={opt.code}
                     type="button"
                     onClick={() => handleLanguageChange(opt.code)}
                     className={cn(
-                      'flex-1 py-1 px-1.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap',
-                      language === opt.code
+                      'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap',
+                      buddyLang === opt.code
                         ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
@@ -1016,7 +1285,15 @@ export default function MiniStudyBuddy() {
                   )}
                 >
                   {cameraOn ? <Camera size={14} /> : <CameraOff size={14} />}
-                  <span>{cameraOn ? 'Camera On' : 'See My Expression'}</span>
+                  <span>
+                    {cameraOn
+                      ? buddyLang === 'ur'
+                        ? 'کیمرہ آن ہے'
+                        : 'Camera On'
+                      : buddyLang === 'ur'
+                        ? 'چہرہ دیکھیں'
+                        : 'See My Expression'}
+                  </span>
                 </button>
 
                 {cameraOn && (
@@ -1071,14 +1348,14 @@ export default function MiniStudyBuddy() {
               )}
 
               {statusError && (
-                <p className="text-[11px] text-red-600 dark:text-red-400 leading-snug">
+                <p dir={isRtl ? 'rtl' : 'ltr'} className="text-[11px] text-red-600 dark:text-red-400 leading-snug">
                   {statusError}
                 </p>
               )}
             </div>
 
             {/* Conversation Feed */}
-            <div className="px-3.5 py-3 space-y-2.5 max-h-56 overflow-y-auto custom-scrollbar bg-background">
+            <div className="px-3.5 py-3 space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar bg-background">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -1090,7 +1367,7 @@ export default function MiniStudyBuddy() {
                   <div
                     dir={isRtl ? 'rtl' : 'ltr'}
                     className={cn(
-                      'max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed',
+                      'max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed',
                       msg.role === 'user'
                         ? 'bg-primary text-primary-foreground font-medium'
                         : 'bg-muted text-foreground'
@@ -1108,21 +1385,21 @@ export default function MiniStudyBuddy() {
                           type="button"
                           onClick={() => {
                             unlockAudio();
-                            void speakText(msg.text, language);
+                            void speakText(msg.text, buddyLang);
                           }}
-                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                         >
-                          <Volume2 size={11} />
-                          <span>Listen</span>
+                          <Volume2 size={12} />
+                          <span>{buddyLang === 'ur' ? 'سنیں' : 'Listen'}</span>
                         </button>
                         {msg.suggestedRoute && (
                           <button
                             type="button"
                             onClick={() => navigate(msg.suggestedRoute!)}
-                            className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary hover:underline"
+                            className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-primary hover:underline"
                           >
                             <span>Open tool</span>
-                            <ChevronRight size={11} />
+                            <ChevronRight size={12} />
                           </button>
                         )}
                       </div>
@@ -1134,26 +1411,27 @@ export default function MiniStudyBuddy() {
               {isThinking && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
                   <Sparkles size={13} className="text-primary animate-spin" />
-                  <span>Lumi is thinking...</span>
+                  <span>{buddyLang === 'ur' ? 'لومی سوچ رہا ہے...' : 'Lumi is thinking...'}</span>
                 </div>
               )}
               <div ref={chatEndRef} />
             </div>
 
-            {/* Quick Prompts */}
+            {/* Quick Joke / Chat / Guide Prompts */}
             <div className="px-3.5 py-2 border-t border-border flex items-center gap-1.5 overflow-x-auto scrollbar-hide bg-muted/20">
               {quickPrompts.map((qp) => (
                 <button
-                  key={qp.label}
+                  key={qp.id}
                   type="button"
                   disabled={isThinking}
                   onClick={() => {
                     unlockAudio();
-                    void askLumi(qp.prompt, cameraOn);
+                    void askLumi(qp.prompt, cameraOn, undefined, qp.label);
                   }}
-                  className="px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted text-[11px] font-medium text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
                 >
-                  {qp.label}
+                  <qp.icon size={12} className="text-primary shrink-0" />
+                  <span>{qp.label}</span>
                 </button>
               ))}
             </div>
@@ -1172,7 +1450,7 @@ export default function MiniStudyBuddy() {
                     ? recordingMode === 'wav'
                       ? 'Tap to stop and send voice message'
                       : 'Stop listening'
-                    : 'Speak in English, Urdu, or Sindhi'
+                    : 'Speak in Urdu, Sindhi, or English'
                 }
                 className={cn(
                   'p-2.5 rounded-xl transition-colors shrink-0 inline-flex items-center gap-1',
@@ -1201,11 +1479,11 @@ export default function MiniStudyBuddy() {
                     ? recordingMode === 'wav'
                       ? 'Recording... tap red button to send'
                       : 'Listening...'
-                    : language === 'ur'
-                      ? 'لومی سے پوچھیں...'
-                      : language === 'sd'
-                        ? 'لومي کان پڇو...'
-                        : 'Ask Lumi anything...'
+                    : buddyLang === 'ur'
+                      ? 'لومی سے بات کریں یا لطیفہ مانگیں...'
+                      : buddyLang === 'sd'
+                        ? 'لومي سان ڳالهايو يا لطيفو پڇو...'
+                        : 'Talk to Lumi or ask for a joke...'
                 }
                 className="flex-1 min-w-0 px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
               />
@@ -1223,7 +1501,7 @@ export default function MiniStudyBuddy() {
         )}
       </AnimatePresence>
 
-      {/* Minimized Corner Robot Dock Button */}
+      {/* Enlarged Well-Designed Corner Robot Dock */}
       <motion.button
         type="button"
         onClick={() => {
@@ -1231,12 +1509,12 @@ export default function MiniStudyBuddy() {
           setShowCornerBubble(false);
           setIsOpen((prev) => !prev);
         }}
-        whileHover={{ scale: 1.06 }}
+        whileHover={{ scale: 1.07, y: -2 }}
         whileTap={{ scale: 0.94 }}
         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
-        title="Lumi — Camera & Voice Study Buddy (English / اردو / سنڌي)"
-        className="pointer-events-auto relative w-14 h-14 rounded-2xl bg-slate-900 border-2 border-primary/70 shadow-xl hover:shadow-2xl flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        title="Lumi — Friendly Urdu / Sindhi / English Robot Companion"
+        className="pointer-events-auto relative w-[74px] h-[74px] sm:w-20 sm:h-20 rounded-[1.35rem] bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-2 border-primary/75 shadow-[0_14px_34px_rgba(0,0,0,0.38)] hover:shadow-[0_18px_40px_rgba(245,158,11,0.28)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <RobotAvatar
           mood={robotMood}
@@ -1244,14 +1522,14 @@ export default function MiniStudyBuddy() {
           isThinking={isThinking}
           isBlinking={isBlinking}
           cameraActive={cameraOn}
-          size={44}
+          size={68}
         />
         {cameraOn && (
           <span
             title="Camera active"
-            className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow"
+            className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border border-slate-950"
           >
-            <Camera size={9} />
+            <Camera size={10} />
           </span>
         )}
       </motion.button>

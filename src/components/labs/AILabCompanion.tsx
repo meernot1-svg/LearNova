@@ -46,9 +46,9 @@ const VALIDATED_TEMPLATES: Record<string, TemplatePreset[]> = {
     { id: 'reactions', label: 'Reaction Enthalpy & Balancing', subLab: 'reactions', topic: 'Exothermic vs endothermic activation energy' },
   ],
   biology: [
-    { id: 'body', label: 'Cardiopulmonary 3D System', subLab: 'body', topic: 'Cardiac cycle lub-dub and pulmonary gas exchange' },
     { id: 'cell', label: 'Organelle Structure 3D', subLab: 'cell', topic: 'Mitochondria, ER, and Golgi transport pathways' },
     { id: 'build-cell', label: 'Assemble Eukaryotic Cell', subLab: 'build-cell', topic: 'Organelle identification and cellular function' },
+    { id: 'wetlab', label: 'Microscope & DNA Extraction', subLab: 'wetlab', topic: 'Cellular microscopy, osmosis, and DNA precipitation' },
   ],
   computer: [
     { id: 'ide', label: 'Algorithm Trace & Sandboxed Code', subLab: 'ide', topic: 'Recursion, sorting, and DOM interactivity' },
