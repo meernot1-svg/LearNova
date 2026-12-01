@@ -30,7 +30,7 @@ import {
   Network,
   Headphones
 } from 'lucide-react';
-import { Logo } from './Logo';
+import { Logo, BrandWordmark } from './Logo';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
@@ -167,10 +167,7 @@ export default function MobileNavigation() {
               <div className="p-6 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-2.5 font-black text-xl font-sans">
                   <Logo className="w-9 h-9 text-primary shadow-md shadow-primary/20" />
-                  <span className="tracking-tight">
-                    <span className="text-foreground">Lear</span>
-                    <span className="text-primary">Nova</span>
-                  </span>
+                  <BrandWordmark />
                 </div>
                 <button
                   onClick={() => setIsDrawerOpen(false)}

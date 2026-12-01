@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
 import { auth } from '../lib/firebase';
-import { Logo } from './Logo';
+import { Logo, BrandWordmark } from './Logo';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export default function Header() {
@@ -32,10 +32,7 @@ export default function Header() {
         <div className="flex items-center gap-4">
            <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tight group whitespace-nowrap shrink-0">
               <Logo className="w-10 h-10 group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300 shadow-lg shadow-primary/20 text-primary" />
-              <span className="hidden sm:inline-flex items-baseline tracking-tight">
-                <span className="text-foreground">Lear</span>
-                <span className="text-primary">Nova</span>
-              </span>
+              <BrandWordmark className="hidden sm:inline-flex" />
            </Link>
         </div>
 

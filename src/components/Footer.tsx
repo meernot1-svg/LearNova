@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
-import { Logo } from './Logo';
+import { Logo, BrandWordmark } from './Logo';
 
 export default function Footer() {
   return (
@@ -11,10 +11,7 @@ export default function Footer() {
         <div className="flex flex-col gap-4">
           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tight">
             <Logo className="w-10 h-10 shadow-lg shadow-primary/15 text-primary" />
-            <span>
-              <span className="text-foreground">Lear</span>
-              <span className="text-primary">Nova</span>
-            </span>
+            <BrandWordmark />
           </Link>
           <p className="text-sm text-muted-foreground font-medium leading-relaxed max-w-xs">
             The ultimate ecosystem for interactive mastery. Engineered for deep-learning retention, high-fidelity STEM simulations, and dynamic AI-powered training.

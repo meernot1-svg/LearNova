@@ -1,10 +1,20 @@
 import React from 'react';
 import { motion } from 'motion/react';
 
+export const BrandWordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`inline-flex items-baseline tracking-tight whitespace-nowrap ${className}`}>
+    <span className="text-foreground">Lear</span>
+    <span className="text-sky-600 dark:text-sky-400">N</span>
+    <span className="text-orange-600 dark:text-orange-400">ova</span>
+  </span>
+);
+
 export const Logo: React.FC<{ className?: string }> = ({ className = 'w-10 h-10' }) => {
   const uid = React.useId().replace(/:/g, '');
   const bgId = `ln-bg-${uid}`;
-  const novaId = `ln-nova-${uid}`;
+  const learId = `ln-lear-${uid}`;
+  const nId = `ln-n-${uid}`;
+  const ovaId = `ln-ova-${uid}`;
   const arcId = `ln-arc-${uid}`;
 
   return (
@@ -26,14 +36,24 @@ export const Logo: React.FC<{ className?: string }> = ({ className = 'w-10 h-10'
             <stop offset="0%" stopColor="#0f172a" />
             <stop offset="100%" stopColor="#020617" />
           </linearGradient>
-          <linearGradient id={novaId} x1="20" y1="18" x2="82" y2="82" gradientUnits="userSpaceOnUse">
+          <linearGradient id={learId} x1="20" y1="24" x2="54" y2="76" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#fef08a" />
-            <stop offset="45%" stopColor="#facc15" />
+            <stop offset="50%" stopColor="#facc15" />
             <stop offset="100%" stopColor="#f59e0b" />
+          </linearGradient>
+          <linearGradient id={nId} x1="42" y1="30" x2="70" y2="72" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#7dd3fc" />
+            <stop offset="55%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#0284c7" />
+          </linearGradient>
+          <linearGradient id={ovaId} x1="60" y1="14" x2="84" y2="38" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#fdba74" />
+            <stop offset="50%" stopColor="#fb923c" />
+            <stop offset="100%" stopColor="#ea580c" />
           </linearGradient>
           <linearGradient id={arcId} x1="16" y1="74" x2="84" y2="24" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#38bdf8" />
-            <stop offset="100%" stopColor="#facc15" />
+            <stop offset="100%" stopColor="#fb923c" />
           </linearGradient>
         </defs>
 
@@ -59,30 +79,30 @@ export const Logo: React.FC<{ className?: string }> = ({ className = 'w-10 h-10'
           transform="rotate(-28 50 50)"
           stroke={`url(#${arcId})`}
           strokeWidth="3.2"
-          strokeOpacity="0.55"
+          strokeOpacity="0.6"
           strokeLinecap="round"
         />
 
-        {/* Ascending Geometric Prism / Monogram "L + N" */}
+        {/* Ascending Geometric Prism / Monogram "L" (unchanged gold) + "N" (sky cyan) */}
         <path
           d="M27 28V67C27 70.3137 29.6863 73 33 73H52"
-          stroke={`url(#${novaId})`}
+          stroke={`url(#${learId})`}
           strokeWidth="7.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
         <path
           d="M44 73V33L67 68V35"
-          stroke="#f8fafc"
+          stroke={`url(#${nId})`}
           strokeWidth="6.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
-        {/* 4-Point Nova Spark Star */}
+        {/* 4-Point Nova Spark Star (coral-orange accent matching "ova") */}
         <path
           d="M72 15L74.8 22.2L82 25L74.8 27.8L72 35L69.2 27.8L62 25L69.2 22.2L72 15Z"
-          fill={`url(#${novaId})`}
+          fill={`url(#${ovaId})`}
         />
       </svg>
     </motion.div>

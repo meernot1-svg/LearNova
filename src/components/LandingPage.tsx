@@ -6,6 +6,7 @@ import Header from './Header';
 import { useAuth } from '../hooks/useAuth';
 import SEO from './SEO';
 import Footer from './Footer';
+import { BrandWordmark } from './Logo';
 
 export default function LandingPage() {
   const { user, profile } = useAuth();
@@ -99,7 +100,7 @@ export default function LandingPage() {
               <span className="text-[#f4b400]">Potential</span>
             </h1>
             <h2 className="text-[35px] sm:text-[55px] md:text-[90px] leading-none text-foreground font-[800] m-0 tracking-tighter mb-10 opacity-90">
-              with <span className="text-foreground">Lear</span><span className="text-primary">Nova</span>
+              with <BrandWordmark />
             </h2>
             
             <motion.p 
