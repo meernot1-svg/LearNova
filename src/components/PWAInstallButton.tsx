@@ -62,7 +62,7 @@ export const PWAInstallButton: React.FC = () => {
           type="button"
           onClick={promptInstall}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-black uppercase tracking-wider hover:bg-primary/90 transition-colors shadow-sm cursor-pointer"
-          title="Install Learnify for offline access"
+          title="Install Learnova for offline access"
         >
           <Download className="w-3 h-3" />
           <span className="hidden sm:inline">{t('installApp')}</span>
@@ -72,7 +72,7 @@ export const PWAInstallButton: React.FC = () => {
       {isInstalled && isOnline && pendingCount === 0 && (
         <span
           className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-bold uppercase tracking-wider"
-          title="Learnify installed and synced"
+          title="Learnova installed and synced"
         >
           <CheckCircle2 className="w-3 h-3" />
           App Ready

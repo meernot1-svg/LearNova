@@ -12,6 +12,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { db, auth, OperationType, handleFirestoreError } from '../lib/firebase';
+import { deleteStoredFileByUrl } from './fileUpload';
 import { UserProfile, Material, Course, Progress, Subject, StudyReminder } from '../types';
 
 const READ_TIMEOUT = 20000;
@@ -382,7 +383,12 @@ export const dbService = {
   async deleteMaterial(id: string): Promise<void> {
     const path = `materials/${id}`;
     try {
+      const existingSnap = await withTimeout(getDoc(doc(db, 'materials', id)), READ_TIMEOUT);
+      const url = existingSnap.exists() ? (existingSnap.data() as Material)?.url : undefined;
       await withTimeout(deleteDoc(doc(db, 'materials', id)), WRITE_TIMEOUT);
+      if (url) {
+        await deleteStoredFileByUrl(url);
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -393,10 +399,14 @@ export const dbService = {
     try {
       const mats = await withTimeout(getDocs(collection(db, 'materials')), READ_TIMEOUT);
       const courses = await withTimeout(getDocs(collection(db, 'courses')), READ_TIMEOUT);
+      const storedUrls = mats.docs
+        .map((d) => (d.data() as Material)?.url)
+        .filter((u): u is string => Boolean(u));
       await withTimeout(
         Promise.all([...mats.docs.map((d) => deleteDoc(d.ref)), ...courses.docs.map((d) => deleteDoc(d.ref))]),
         WRITE_TIMEOUT
       );
+      await Promise.all(storedUrls.map((u) => deleteStoredFileByUrl(u)));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }

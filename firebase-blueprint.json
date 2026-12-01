@@ -196,6 +196,56 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "roomCode", "subject", "topic", "language", "status", "hostId", "hostName", "hostScore", "hostAnswered", "hostAnswers", "hostFinishedAtMs", "guestId", "guestName", "guestScore", "guestAnswered", "guestAnswers", "guestFinishedAtMs", "questions", "questionDurationSeconds", "startedAtMs", "createdAt", "updatedAt"]
+    },
+    "MistakeVaultItem": {
+      "title": "MistakeVaultItem",
+      "description": "User-owned mistake entry with spaced-repetition review schedule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "source": { "type": "string", "enum": ["mcq", "battle", "grader", "manual"] },
+        "question": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "studentAnswer": { "type": "string", "maxLength": 400 },
+        "correctAnswer": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "explanation": { "type": "string", "maxLength": 800 },
+        "intervalDays": { "type": "integer" },
+        "repetitions": { "type": "integer" },
+        "mastered": { "type": "boolean" },
+        "nextReviewAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "source", "question", "studentAnswer", "correctAnswer", "explanation", "intervalDays", "repetitions", "mastered", "nextReviewAt", "createdAt", "updatedAt"]
+    },
+    "StoredFile": {
+      "title": "StoredFile",
+      "description": "Metadata for a locally uploaded study file stored in chunked Firestore documents when Firebase Storage is disabled.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sizeBytes": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fileName", "mimeType", "sizeBytes", "chunkCount", "uploadedBy", "createdAt"]
+    },
+    "StoredFileChunk": {
+      "title": "StoredFileChunk",
+      "description": "Base64-encoded binary slice of a StoredFile document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "integer" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "index", "data", "uploadedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -242,6 +292,18 @@
     "/quizBattles/{roomCode}": {
       "schema": "QuizBattle",
       "description": "Real-time 1v1 quiz battle sprint rooms keyed by a 4-digit room code."
+    },
+    "/mistakeVault/{mistakeId}": {
+      "schema": "MistakeVaultItem",
+      "description": "User-owned mistake records with spaced-repetition review intervals."
+    },
+    "/storedFiles/{fileId}": {
+      "schema": "StoredFile",
+      "description": "Metadata for uploaded PDF/video files hosted in Firestore chunks."
+    },
+    "/storedFiles/{fileId}/chunks/{chunkId}": {
+      "schema": "StoredFileChunk",
+      "description": "Ordered base64 binary chunks for a StoredFile."
     }
   }
 }

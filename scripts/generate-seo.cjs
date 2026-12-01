@@ -16,15 +16,15 @@ console.log(`[SEO Generator] Using SITE_URL: ${SITE_URL}`);
 const staticRoutes = [
   {
     path: "",
-    title: "Learnify | Free AI Quiz Maker & Interactive Chemistry Lab Online",
-    description: "Discover Learnify, the ultimate free AI quiz maker and virtual science lab platform. Conduct realistic organic chemistry labs online, simulate physics practical experiments, study interactive flashcards, and enjoy peer-to-peer STEM mentoring.",
+    title: "Learnova | Free AI Quiz Maker & Interactive Chemistry Lab Online",
+    description: "Discover Learnova, the ultimate free AI quiz maker and virtual science lab platform. Conduct realistic organic chemistry labs online, simulate physics practical experiments, study interactive flashcards, and enjoy peer-to-peer STEM mentoring.",
     h1: "Free AI Quiz Maker & Virtual Chemistry Lab",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4 text-center">
         <h1 class="text-[40px] sm:text-[65px] md:text-[100px] leading-[0.9] font-[900] tracking-tighter mb-4 text-foreground">Unlock Your <br/><span class="text-[#f4b400]">Potential</span></h1>
-        <h2 class="text-[35px] sm:text-[55px] md:text-[90px] leading-none text-foreground font-[800] tracking-tighter mb-10 opacity-90">with Learnify</h2>
+        <h2 class="text-[35px] sm:text-[55px] md:text-[90px] leading-none text-foreground font-[800] tracking-tighter mb-10 opacity-90">with Learnova</h2>
         <p class="text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto mb-10">
-          Learnify is the ultimate ecosystem for interactive mastery. Engineered for deep-learning retention and high-frequency engagement.
+          Learnova is the ultimate ecosystem for interactive mastery. Engineered for deep-learning retention and high-frequency engagement.
         </p>
         <div class="flex flex-wrap justify-center gap-4">
           <a href="/login" class="px-8 py-4 rounded-xl bg-primary text-primary-foreground font-black uppercase tracking-widest text-sm">Initialize Journey</a>
@@ -35,7 +35,7 @@ const staticRoutes = [
     schema: {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "Learnify",
+      "name": "Learnova",
       "url": `${SITE_URL}/`,
       "description": "Smart Virtual Science Labs & Free AI Quiz Maker Platform featuring interactive chemistry labs online, virtual experiment simulations, exam generators, and study planners.",
       "applicationCategory": "EducationalApplication",
@@ -48,7 +48,7 @@ const staticRoutes = [
       },
       "creator": {
         "@type": "Organization",
-        "name": "Learnify",
+        "name": "Learnova",
         "url": `${SITE_URL}/`
       },
       "featureList": [
@@ -63,18 +63,18 @@ const staticRoutes = [
   },
   {
     path: "free-quiz-maker",
-    title: "Free Quiz Maker - Build Interactive Quizzes | Learnify",
-    description: "Create highly interactive and custom quizzes with Learnify's free quiz maker. Build automated multiple-choice tests, export results, and track progress.",
+    title: "Free Quiz Maker - Build Interactive Quizzes | Learnova",
+    description: "Create highly interactive and custom quizzes with Learnova's free quiz maker. Build automated multiple-choice tests, export results, and track progress.",
     h1: "Design Perfect Tests Instantly with our Free Quiz Maker",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
         <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Design Perfect Tests Instantly with our <span class="text-[#f4b400]">Free Quiz Maker</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          The Learnify free quiz maker enables educators, students, and lifelong learners to construct, run, and analyze multiple-choice evaluations seamlessly. Build knowledge retention and ace your classes.
+          The Learnova free quiz maker enables educators, students, and lifelong learners to construct, run, and analyze multiple-choice evaluations seamlessly. Build knowledge retention and ace your classes.
         </p>
-        <h2 class="text-2xl font-black uppercase tracking-tight text-foreground mt-10 mb-4">What is the Learnify Free Quiz Maker?</h2>
+        <h2 class="text-2xl font-black uppercase tracking-tight text-foreground mt-10 mb-4">What is the Learnova Free Quiz Maker?</h2>
         <p class="text-muted-foreground leading-relaxed mb-4">
-          The Learnify free quiz maker is a high-frequency, responsive testing suite engineered specifically to maximize educational recall. It allows anyone to input learning materials and output structural multiple-choice tests, complete with detailed scientific rationales.
+          The Learnova free quiz maker is a high-frequency, responsive testing suite engineered specifically to maximize educational recall. It allows anyone to input learning materials and output structural multiple-choice tests, complete with detailed scientific rationales.
         </p>
         <h3 class="text-xl font-bold uppercase mt-8 mb-3">Who is This Free Testing Solution For?</h3>
         <ul class="list-disc pl-6 space-y-2 text-muted-foreground">
@@ -93,7 +93,7 @@ const staticRoutes = [
           "name": "Is this quiz maker completely free to use?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes! Learnify provides a completely free quiz maker to help students test their knowledge and mentors generate robust multiple-choice assessments without any licensing fees."
+            "text": "Yes! Learnova provides a completely free quiz maker to help students test their knowledge and mentors generate robust multiple-choice assessments without any licensing fees."
           }
         },
         {
@@ -110,14 +110,14 @@ const staticRoutes = [
   },
   {
     path: "ai-quiz-maker",
-    title: "AI Quiz Maker - Generate Smart Assessments | Learnify",
+    title: "AI Quiz Maker - Generate Smart Assessments | Learnova",
     description: "Generate high-yield quizzes and multiple choice questions from any text using our advanced AI Quiz Maker. Perfect for teachers, students, and exam prep.",
     h1: "Generate Smart Exams with our AI Quiz Maker",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
         <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Generate Smart Exams with our <span class="text-[#f4b400]">AI Quiz Maker</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          Learnify's advanced AI quiz maker utilizes cutting-edge artificial intelligence to transform your textbooks, lecture notes, and PDFs into customized, rigorous multiple-choice questions (MCQs) and detailed diagnostic explanations.
+          Learnova's advanced AI quiz maker utilizes cutting-edge artificial intelligence to transform your textbooks, lecture notes, and PDFs into customized, rigorous multiple-choice questions (MCQs) and detailed diagnostic explanations.
         </p>
         <h2 class="text-2xl font-black uppercase tracking-tight mt-10 mb-4">How does the AI Quiz Maker work?</h2>
         <p class="text-muted-foreground leading-relaxed mb-4">
@@ -129,7 +129,7 @@ const staticRoutes = [
   },
   {
     path: "ai-explainer",
-    title: "AI Science Practical Explainer & Study Helper | Learnify",
+    title: "AI Science Practical Explainer & Study Helper | Learnova",
     description: "Get step-by-step scientific explanations and practical lab walk-throughs with our AI Science Explainer.",
     h1: "AI Science Practical Explainer & Study Helper",
     body: `
@@ -144,7 +144,7 @@ const staticRoutes = [
   },
   {
     path: "test-generator",
-    title: "Custom Paper Builder & Exam Test Generator | Learnify",
+    title: "Custom Paper Builder & Exam Test Generator | Learnova",
     description: "Design custom test papers, exams, and assessments with our flexible Test Generator. Export high-quality exam sheets with answer keys.",
     h1: "Custom Paper Builder & Exam Test Generator",
     body: `
@@ -159,7 +159,7 @@ const staticRoutes = [
   },
   {
     path: "flashcards",
-    title: "Interactive Spaced Repetition Flashcards | Learnify",
+    title: "Interactive Spaced Repetition Flashcards | Learnova",
     description: "Accelerate your active recall study sessions with our Leitner-system interactive flashcards. Boost memory retention for physics, chemistry, and biology.",
     h1: "Active Recall Flashcards & Spaced Repetition",
     body: `
@@ -174,7 +174,7 @@ const staticRoutes = [
   },
   {
     path: "chemistry-lab",
-    title: "Chemistry Lab Online - Virtual Interactive Simulator | Learnify",
+    title: "Chemistry Lab Online - Virtual Interactive Simulator | Learnova",
     description: "Conduct realistic chemistry experiments in our virtual chemistry lab online. Simulate reactions, titration, and molecular bonds safely.",
     h1: "Interactive Chemistry Lab Online & Simulation Sandbox",
     body: `
@@ -189,7 +189,7 @@ const staticRoutes = [
   },
   {
     path: "physics-lab",
-    title: "Physics Lab Online - Kinematics & Mechanics Simulator | Learnify",
+    title: "Physics Lab Online - Kinematics & Mechanics Simulator | Learnova",
     description: "Explore gravity, friction, drag, and projectile motion in our 2D interactive virtual physics lab simulator.",
     h1: "Interactive Physics Lab Online & Vector Simulator",
     body: `
@@ -204,8 +204,8 @@ const staticRoutes = [
   },
   {
     path: "stem-mentoring",
-    title: "STEM Peer Mentoring & Academic Network | Learnify",
-    description: "Connect with verified mentors and peer study groups for chemistry, physics, biology, and computer science on Learnify.",
+    title: "STEM Peer Mentoring & Academic Network | Learnova",
+    description: "Connect with verified mentors and peer study groups for chemistry, physics, biology, and computer science on Learnova.",
     h1: "STEM Mentoring & Peer-to-Peer Study Network",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
@@ -219,14 +219,14 @@ const staticRoutes = [
   },
   {
     path: "about-us",
-    title: "About Learnify - Smart Educational Science Platform",
-    description: "Learn about the mission, pedagogy panel, and educational philosophy behind the Learnify AI quiz maker and virtual science labs.",
-    h1: "About Learnify: Empowering STEM Education",
+    title: "About Learnova - Smart Educational Science Platform",
+    description: "Learn about the mission, pedagogy panel, and educational philosophy behind the Learnova AI quiz maker and virtual science labs.",
+    h1: "About Learnova: Empowering STEM Education",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">About <span class="text-[#f4b400]">Learnify</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">About <span class="text-[#f4b400]">Learnova</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          Learnify was founded to democratize elite STEM training and active-recall studying. We combine interactive science simulations, automated quiz generators, and community-driven mentoring to build an accessible, high-performance learning ecosystem.
+          Learnova was founded to democratize elite STEM training and active-recall studying. We combine interactive science simulations, automated quiz generators, and community-driven mentoring to build an accessible, high-performance learning ecosystem.
         </p>
       </div>
     `,
@@ -234,8 +234,8 @@ const staticRoutes = [
   },
   {
     path: "contact-us",
-    title: "Contact Learnify - STEM Support & Feedback",
-    description: "Get in touch with the Learnify academic panel and support team. Send us your feedback, inquiries, or support tickets.",
+    title: "Contact Learnova - STEM Support & Feedback",
+    description: "Get in touch with the Learnova academic panel and support team. Send us your feedback, inquiries, or support tickets.",
     h1: "Contact Our STEM Academic Panel",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
@@ -249,14 +249,14 @@ const staticRoutes = [
   },
   {
     path: "privacy-policy",
-    title: "Privacy Policy | Learnify",
-    description: "Read the Learnify Privacy Policy to understand how we secure and protect your student progress data, profile details, and account security.",
-    h1: "Learnify Privacy Policy",
+    title: "Privacy Policy | Learnova",
+    description: "Read the Learnova Privacy Policy to understand how we secure and protect your student progress data, profile details, and account security.",
+    h1: "Learnova Privacy Policy",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Learnify <span class="text-[#f4b400]">Privacy Policy</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Learnova <span class="text-[#f4b400]">Privacy Policy</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          At Learnify, student and user privacy is our highest priority. This policy outlines how we handle, process, and secure your cloud-synchronized progress, achievements, and account details in accordance with general data protection standards.
+          At Learnova, student and user privacy is our highest priority. This policy outlines how we handle, process, and secure your cloud-synchronized progress, achievements, and account details in accordance with general data protection standards.
         </p>
       </div>
     `,
@@ -264,14 +264,14 @@ const staticRoutes = [
   },
   {
     path: "terms-of-service",
-    title: "Terms of Service | Learnify",
-    description: "Review the Learnify Terms of Service outlining the code of conduct, academic integrity guidelines, and usage terms for our virtual science labs.",
-    h1: "Learnify Terms of Service",
+    title: "Terms of Service | Learnova",
+    description: "Review the Learnova Terms of Service outlining the code of conduct, academic integrity guidelines, and usage terms for our virtual science labs.",
+    h1: "Learnova Terms of Service",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Learnify <span class="text-[#f4b400]">Terms of Service</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Learnova <span class="text-[#f4b400]">Terms of Service</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          By using the Learnify platform, virtual laboratories, and AI-powered quiz generators, you agree to our terms of service, user code of conduct, and academic integrity policies designed to foster a safe, supportive, and effective learning environment.
+          By using the Learnova platform, virtual laboratories, and AI-powered quiz generators, you agree to our terms of service, user code of conduct, and academic integrity policies designed to foster a safe, supportive, and effective learning environment.
         </p>
       </div>
     `,
@@ -279,12 +279,12 @@ const staticRoutes = [
   },
   {
     path: "blog",
-    title: "Learnify Blog - Study Science, Active Recall & STEM Guides",
-    description: "Read original STEM articles, chemistry guides, physics tutorials, and active recall studies on the official Learnify learning blog.",
-    h1: "The Learnify Academic Blog",
+    title: "Learnova Blog - Study Science, Active Recall & STEM Guides",
+    description: "Read original STEM articles, chemistry guides, physics tutorials, and active recall studies on the official Learnova learning blog.",
+    h1: "The Learnova Academic Blog",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">The Learnify <span class="text-[#f4b400]">Academic Blog</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">The Learnova <span class="text-[#f4b400]">Academic Blog</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
           Discover original educational research, spaced repetition studies, STEM tutorial guides, and lab walk-throughs written by our pedagogy panel.
         </p>
@@ -294,14 +294,14 @@ const staticRoutes = [
   },
   {
     path: "login",
-    title: "Login to Learnify - Access Virtual Labs & Quiz Dashboard",
-    description: "Log in to your Learnify account to access your personalized dashboard, track study points, complete interactive courses, and contact mentors.",
-    h1: "Login to Learnify",
+    title: "Login to Learnova - Access Virtual Labs & Quiz Dashboard",
+    description: "Log in to your Learnova account to access your personalized dashboard, track study points, complete interactive courses, and contact mentors.",
+    h1: "Login to Learnova",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4 text-center">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Login to <span class="text-[#f4b400]">Learnify</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Login to <span class="text-[#f4b400]">Learnova</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          Access your personalized STEM learning dashboard. Sync your progress, manage reminders, view verified courses, and resume active recall training on Learnify.
+          Access your personalized STEM learning dashboard. Sync your progress, manage reminders, view verified courses, and resume active recall training on Learnova.
         </p>
       </div>
     `,
@@ -309,14 +309,14 @@ const staticRoutes = [
   },
   {
     path: "registration",
-    title: "Register for Learnify - Start Learning Science & Building Quizzes",
-    description: "Create your free Learnify account today. Choose your role as Student or Mentor, choose your topics of interest, and start your STEM learning journey.",
-    h1: "Join the Learnify Learning Platform",
+    title: "Register for Learnova - Start Learning Science & Building Quizzes",
+    description: "Create your free Learnova account today. Choose your role as Student or Mentor, choose your topics of interest, and start your STEM learning journey.",
+    h1: "Join the Learnova Learning Platform",
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4 text-center">
-        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Join the <span class="text-[#f4b400]">Learnify Learning Platform</span></h1>
+        <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-6">Join the <span class="text-[#f4b400]">Learnova Learning Platform</span></h1>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">
-          Create your free account on Learnify today to start tracking study progress, earning achievements, accessing organic chemistry or physics simulations, and generating AI-powered assessments.
+          Create your free account on Learnova today to start tracking study progress, earning achievements, accessing organic chemistry or physics simulations, and generating AI-powered assessments.
         </p>
       </div>
     `,
@@ -383,16 +383,16 @@ const allRoutes = [...staticRoutes];
 blogArticles.forEach(article => {
   allRoutes.push({
     path: `blog/${article.slug}`,
-    title: `${article.title} | Learnify Academic Blog`,
+    title: `${article.title} | Learnova Academic Blog`,
     description: article.description,
     h1: article.title,
     body: `
       <div class="max-w-4xl mx-auto py-12 px-4">
         <h1 class="text-3xl sm:text-5xl font-black uppercase tracking-tight text-foreground mb-4">${article.title}</h1>
-        <p class="text-sm text-muted-foreground uppercase tracking-widest font-black mb-8">Learnify Academic Publications</p>
+        <p class="text-sm text-muted-foreground uppercase tracking-widest font-black mb-8">Learnova Academic Publications</p>
         <p class="text-lg text-muted-foreground leading-relaxed mb-6">${article.description}</p>
         <p class="text-muted-foreground leading-relaxed">
-          Read the complete scientific research guide and active-recall analysis in the interactive Learnify dashboard. Login to practice and test your STEM proficiency under exam simulated pacing metrics.
+          Read the complete scientific research guide and active-recall analysis in the interactive Learnova dashboard. Login to practice and test your STEM proficiency under exam simulated pacing metrics.
         </p>
       </div>
     `,
@@ -456,7 +456,7 @@ function generatePrerenderedHtml(route) {
       "url": fullUrl,
       "publisher": {
         "@type": "Organization",
-        "name": "Learnify",
+        "name": "Learnova",
         "logo": "https://lh3.googleusercontent.com/d/1mjlHJVtQeSVVmtFMkFwLLCs_ZRMfaOrf"
       }
     };
@@ -470,7 +470,7 @@ function generatePrerenderedHtml(route) {
   const prerenderedBody = `
     <header class="border-b border-border bg-card py-4 px-6 flex justify-between items-center">
       <a href="/" class="text-xl font-black uppercase text-foreground tracking-widest flex items-center gap-2">
-        <span class="text-primary">LEARNIFY</span>
+        <span class="text-primary">LEARNOVA</span>
       </a>
       <nav class="hidden md:flex gap-6 text-sm font-bold uppercase tracking-wider text-muted-foreground">
         <a href="/free-quiz-maker" class="hover:text-primary">Quiz Maker</a>
@@ -486,7 +486,7 @@ function generatePrerenderedHtml(route) {
     </main>
 
     <footer class="border-t border-border bg-card py-10 px-6 text-center text-xs text-muted-foreground">
-      <p class="mb-4 font-bold uppercase tracking-widest">&copy; 2026 LEARNIFY. ALL RIGHTS RESERVED.</p>
+      <p class="mb-4 font-bold uppercase tracking-widest">&copy; 2026 LEARNOVA. ALL RIGHTS RESERVED.</p>
       <div class="flex justify-center gap-6 font-semibold uppercase tracking-wider mb-4">
         <a href="/privacy-policy" class="hover:text-primary">Privacy Policy</a>
         <a href="/terms-of-service" class="hover:text-primary">Terms of Service</a>

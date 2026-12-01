@@ -67,7 +67,7 @@ export default function AIQuizMaker() {
         "name": "How does the AI quiz maker extract questions?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The Learnify AI quiz maker reads uploaded text or PDFs and utilizes advanced generative language models (like Gemini) to extract primary concepts, creating structured multiple-choice questions with educational rationales."
+          "text": "The Learnova AI quiz maker reads uploaded text or PDFs and utilizes advanced generative language models (like Gemini) to extract primary concepts, creating structured multiple-choice questions with educational rationales."
         }
       },
       {
@@ -84,8 +84,8 @@ export default function AIQuizMaker() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="AI Quiz Maker - Generate Exams with Intelligence | Learnify"
-        description="Save hours of studying with the Learnify AI quiz maker. Instantly convert lectures, notes, and PDFs into customized multiple-choice tests with step-by-step rationales."
+        title="AI Quiz Maker - Generate Exams with Intelligence | Learnova"
+        description="Save hours of studying with the Learnova AI quiz maker. Instantly convert lectures, notes, and PDFs into customized multiple-choice tests with step-by-step rationales."
         canonicalPath="/ai-quiz-maker"
         schema={faqSchema}
       />
@@ -129,9 +129,9 @@ export default function AIQuizMaker() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify AI Quiz Maker?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova AI Quiz Maker?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>ai quiz maker</strong> is an automated educational companion designed to eliminate study friction. Instead of wasting time manually crafting index cards or guessing what will appear on final tests, our algorithm leverages state-of-the-art deep language parsing to extract core cognitive nodes from your materials.
+                The Learnova <strong>ai quiz maker</strong> is an automated educational companion designed to eliminate study friction. Instead of wasting time manually crafting index cards or guessing what will appear on final tests, our algorithm leverages state-of-the-art deep language parsing to extract core cognitive nodes from your materials.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By uploading lectures, syllabus PDFs, or typing a general query, you get immediate access to professional-tier multiple choice questions. This platform isn't just about outputting questions; it's about providing deep explanatory pathways that explain *why* an answer is correct. This methodology aligns directly with the highest standards of cognitive learning science.

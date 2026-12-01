@@ -42,7 +42,7 @@ export default function ChemistryLab() {
         "name": "Are the chemical thermodynamics physically accurate?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! The Learnify chemistry simulation equations calculate stoichiometric ratios, kinetic activation energy, and gas laws dynamically, replicating real-world thermodynamics."
+          "text": "Yes! The Learnova chemistry simulation equations calculate stoichiometric ratios, kinetic activation energy, and gas laws dynamically, replicating real-world thermodynamics."
         }
       },
       {
@@ -59,8 +59,8 @@ export default function ChemistryLab() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Virtual Chemistry Lab - Interactive Molecular Reactions | Learnify"
-        description="Run acid-base titrations, balance stoichiometric equations, and witness high-fidelity molecular bonds safely inside the Learnify virtual chemistry lab."
+        title="Virtual Chemistry Lab - Interactive Molecular Reactions | Learnova"
+        description="Run acid-base titrations, balance stoichiometric equations, and witness high-fidelity molecular bonds safely inside the Learnova virtual chemistry lab."
         canonicalPath="/chemistry-lab"
         schema={faqSchema}
       />
@@ -79,7 +79,7 @@ export default function ChemistryLab() {
             </h1>
 
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto font-medium leading-relaxed mb-10">
-              Conduct volatile experiments with absolute safety. The Learnify virtual chemistry lab integrates stoichiometric stoichiometry algorithms, gas pressure dynamics, and pH titration curves into a stunning web sandbox.
+              Conduct volatile experiments with absolute safety. The Learnova virtual chemistry lab integrates stoichiometric stoichiometry algorithms, gas pressure dynamics, and pH titration curves into a stunning web sandbox.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -104,9 +104,9 @@ export default function ChemistryLab() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify Virtual Chemistry Lab?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova Virtual Chemistry Lab?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>chemistry lab</strong> is a digital playground built to deliver visceral scientific understanding without the risks or material costs of physical glass setups. Standard high school curricula frequently skip tactile laboratory experiments due to safety regulations and budget caps. Our browser-based simulation suite levels the playing field globally.
+                The Learnova <strong>chemistry lab</strong> is a digital playground built to deliver visceral scientific understanding without the risks or material costs of physical glass setups. Standard high school curricula frequently skip tactile laboratory experiments due to safety regulations and budget caps. Our browser-based simulation suite levels the playing field globally.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 Using real thermodynamic calculations, the engine models variables like temperature, molecular weights, and reaction enthalpy. Students don't just see a text summary of a reaction—they add reagents, watch heat signatures spike, and observe color transitions dynamically, solidifying core STEM principles.

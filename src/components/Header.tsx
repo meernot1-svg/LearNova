@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { GraduationCap, Sun, Moon, Zap, LogIn, UserPlus, LogOut } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Sun, Moon, Zap, LogIn, UserPlus, LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
@@ -29,9 +30,9 @@ export default function Header() {
     <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border transition-colors">
       <div className="px-6 md:px-12 h-20 flex items-center justify-between">
         <div className="flex items-center gap-4">
-           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tighter text-primary italic uppercase group">
+           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tighter text-primary italic uppercase group whitespace-nowrap shrink-0">
               <Logo className="w-10 h-10 group-hover:rotate-12 transition-transform duration-300 shadow-xl shadow-primary/20" />
-              <span className="hidden sm:block">Learnify</span>
+              <span className="hidden sm:block">Learnova</span>
            </Link>
         </div>
 
@@ -52,21 +53,32 @@ export default function Header() {
             ))}
           </select>
 
-          <div className="flex items-center bg-muted/50 rounded-full p-1 border border-border">
-            {themeOptions.map((opt) => (
-              <button
-                key={opt.id}
-                onClick={() => setTheme(opt.id)}
-                className={`p-2 rounded-full transition-all ${
-                  theme === opt.id 
-                    ? 'bg-primary text-primary-foreground shadow-lg scale-110' 
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-                title={`${opt.id.charAt(0).toUpperCase() + opt.id.slice(1)} Mode`}
-              >
-                {opt.icon}
-              </button>
-            ))}
+          <div className="flex items-center bg-muted/50 rounded-full p-1 border border-border relative">
+            {themeOptions.map((opt) => {
+              const active = theme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTheme(opt.id)}
+                  className={`relative p-2 rounded-full transition-colors ${
+                    active
+                      ? 'text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  title={`${opt.id.charAt(0).toUpperCase() + opt.id.slice(1)} Mode`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="header-theme-pill"
+                      transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-primary shadow-md"
+                    />
+                  )}
+                  <span className="relative z-10 block">{opt.icon}</span>
+                </button>
+              );
+            })}
           </div>
 
           {!user ? (

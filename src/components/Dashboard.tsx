@@ -23,8 +23,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { dbService, isAdminEmail } from '../services/db';
-import { storage, db, OperationType, handleFirestoreError } from '../lib/firebase';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import {
+  extractStoredFileId,
+  fetchStoredFileBlob,
+  LoadedStoredFile,
+  uploadStudyFile,
+} from '../services/fileUpload';
+import { db, OperationType, handleFirestoreError } from '../lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Material, Course, Progress, Subject, UserProfile } from '../types';
 import { cn } from '../lib/utils';
@@ -690,12 +695,67 @@ export function MaterialViewer({
   const [loadError, setLoadError] = useState(false);
   const [completed, setCompleted] = useState(isCompleted);
   const safeUrl = getSafeHttpUrl(material.url);
-  const youtubeEmbedUrl = safeUrl ? getYouTubeEmbedUrl(safeUrl) : null;
+  const storedFileId = safeUrl ? extractStoredFileId(safeUrl) : null;
+  const [storedFile, setStoredFile] = useState<LoadedStoredFile | null>(null);
+  const [storedLoading, setStoredLoading] = useState(Boolean(storedFileId));
+  const [storedLoadPct, setStoredLoadPct] = useState(0);
+  const [storedError, setStoredError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!storedFileId) {
+      setStoredFile(null);
+      setStoredLoading(false);
+      setStoredError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    setStoredLoading(true);
+    setStoredError(null);
+    setStoredLoadPct(0);
+
+    fetchStoredFileBlob(storedFileId, (pct) => {
+      if (!cancelled) setStoredLoadPct(pct);
+    })
+      .then((loaded) => {
+        if (cancelled) {
+          URL.revokeObjectURL(loaded.blobUrl);
+          return;
+        }
+        createdUrl = loaded.blobUrl;
+        setStoredFile(loaded);
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setStoredError(err?.message || 'Unable to load uploaded study file.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStoredLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [storedFileId]);
+
+  const effectiveUrl = storedFileId ? storedFile?.blobUrl || null : safeUrl;
+  const youtubeEmbedUrl = !storedFileId && safeUrl ? getYouTubeEmbedUrl(safeUrl) : null;
   const isDirectVideo = Boolean(
-    safeUrl && (safeUrl.match(/\.(mp4|webm|ogg)(\?|$)/i) || (material.type === 'video' && !youtubeEmbedUrl))
+    effectiveUrl &&
+      (storedFile?.mimeType.startsWith('video/') ||
+        effectiveUrl.match(/\.(mp4|webm|ogg)(\?|$)/i) ||
+        (material.type === 'video' && !youtubeEmbedUrl))
   );
-  const isFirebaseMedia = Boolean(
-    safeUrl && (safeUrl.match(/\.pdf(\?|$)/i) || safeUrl.includes('?alt=media'))
+  const isDirectEmbeddable = Boolean(
+    effectiveUrl &&
+      (storedFileId ||
+        effectiveUrl.match(/\.pdf(\?|$)/i) ||
+        effectiveUrl.includes('?alt=media'))
   );
 
   return (
@@ -729,11 +789,11 @@ export function MaterialViewer({
               </p>
             </div>
           </div>
-          {safeUrl && (
+          {effectiveUrl && (
             <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto shrink-0">
               <a
-                href={safeUrl}
-                download
+                href={effectiveUrl}
+                download={storedFile?.fileName || true}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 md:flex-none justify-center px-4 py-2.5 bg-muted border border-border text-foreground rounded-xl text-xs font-medium hover:bg-muted/80 transition-colors flex items-center gap-2 whitespace-nowrap"
@@ -742,7 +802,7 @@ export function MaterialViewer({
                 Download
               </a>
               <a
-                href={safeUrl}
+                href={effectiveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 md:flex-none justify-center px-4 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 whitespace-nowrap"
@@ -755,20 +815,36 @@ export function MaterialViewer({
         </div>
 
         <div className="flex-1 bg-black/20 flex flex-col items-center justify-center relative group overflow-hidden p-4">
-          {loadError || !safeUrl ? (
+          {storedLoading ? (
+            <div className="text-center p-6 sm:p-10 max-w-sm w-full bg-card border border-border rounded-2xl shadow-xl space-y-3">
+              <div className="w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+              <p className="text-sm font-semibold text-foreground">Loading study material...</p>
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all duration-200"
+                  style={{ width: `${Math.max(8, storedLoadPct)}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums">{storedLoadPct}% ready</p>
+            </div>
+          ) : storedError || loadError || !effectiveUrl ? (
             <div className="text-center p-6 sm:p-10 max-w-md bg-card border border-border rounded-2xl shadow-xl">
               <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto mb-5">
                 <AlertCircle size={28} />
               </div>
-              <h4 className="text-lg font-bold text-foreground mb-2">Display Restricted</h4>
+              <h4 className="text-lg font-bold text-foreground mb-2">
+                {storedError ? 'Unable to Load File' : 'Display Restricted'}
+              </h4>
               <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-                {safeUrl
-                  ? 'Browser safety settings are preventing direct embedding. Open the resource in a new tab for full access.'
-                  : 'This material has an invalid or unsupported URL format.'}
+                {storedError
+                  ? storedError
+                  : safeUrl
+                    ? 'Browser safety settings are preventing direct embedding. Open the resource in a new tab for full access.'
+                    : 'This material has an invalid or unsupported URL format.'}
               </p>
-              {safeUrl && (
+              {effectiveUrl && (
                 <a
-                  href={safeUrl}
+                  href={effectiveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block w-full py-3 bg-primary text-primary-foreground rounded-xl font-semibold text-xs text-center"
@@ -792,15 +868,15 @@ export function MaterialViewer({
               className="w-full h-full max-h-[70vh] rounded-xl shadow-2xl"
               onError={() => setLoadError(true)}
             >
-              <source src={safeUrl} />
+              <source src={effectiveUrl} type={storedFile?.mimeType} />
               Your browser does not support the video tag.
             </video>
           ) : (
             <iframe
               src={
-                isFirebaseMedia
-                  ? safeUrl
-                  : `https://docs.google.com/viewer?url=${encodeURIComponent(safeUrl)}&embedded=true`
+                isDirectEmbeddable
+                  ? effectiveUrl
+                  : `https://docs.google.com/viewer?url=${encodeURIComponent(effectiveUrl)}&embedded=true`
               }
               title={material.title}
               className="w-full h-full border-none bg-white rounded-xl shadow-inner"
@@ -923,10 +999,10 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadType, setUploadType] = useState<'link' | 'file'>('link');
-  const progressRef = useRef(0);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setUploadError(null);
 
@@ -937,52 +1013,18 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
 
     setUploading(true);
     setProgress(0);
-    progressRef.current = 0;
-    
-    let attempts = 0;
-    const uploadInterval = setInterval(() => {
-      attempts++;
-      if (progressRef.current < 2 && attempts >= 3) {
-        clearInterval(uploadInterval);
-        setUploadError('Direct storage upload stalled. Switched to URL Link mode — paste a Google Drive or cloud URL instead.');
-        setUploading(false);
-        setUploadType('link');
-        setProgress(0);
-      }
-    }, 4000);
-    
-    try {
-      const folder = type === 'video' ? 'videos' : 'materials';
-      const storageRef = ref(storage, `${folder}/${Date.now()}_${file.name}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
+    const kind: 'video' | 'pdf' | 'book' =
+      type === 'video' ? 'video' : type === 'pdf' ? 'pdf' : 'book';
 
-      uploadTask.on('state_changed', 
-        (snapshot) => {
-          const p = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          const rounded = Math.round(p);
-          setProgress(rounded);
-          progressRef.current = rounded;
-          if (rounded > 10) clearInterval(uploadInterval);
-        }, 
-        (error: any) => {
-          clearInterval(uploadInterval);
-          console.error('Upload error:', error);
-          setUploadError('File upload failed. Please paste a direct https:// link instead.');
-          setUploading(false);
-          setProgress(0);
-        }, 
-        async () => {
-          clearInterval(uploadInterval);
-          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-          setUrl(downloadURL);
-          setUploading(false);
-          setProgress(100);
-        }
-      );
-    } catch (err) {
-      clearInterval(uploadInterval);
-      console.error('Setup error:', err);
-      setUploadError('Unable to initialize storage upload. Please use a direct URL.');
+    try {
+      const { url: uploadedUrl } = await uploadStudyFile(file, kind, setProgress);
+      setUrl(uploadedUrl);
+      setProgress(100);
+    } catch (err: any) {
+      console.error('Upload error:', err);
+      setUploadError(err?.message || 'File upload failed. Please paste a direct https:// link instead.');
+      setProgress(0);
+    } finally {
       setUploading(false);
     }
   };

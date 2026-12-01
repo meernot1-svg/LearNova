@@ -58,7 +58,7 @@ export default function StemMentoring() {
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How are mentors verified on Learnify?",
+        "name": "How are mentors verified on Learnova?",
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Every mentor undergoes a strict academic verification check. They must submit academic degrees, undergo coding skill testing (for computer science tracks), and demonstrate pedagogical proficiency before they can share study materials on our network."
@@ -69,7 +69,7 @@ export default function StemMentoring() {
         "name": "Can I sign up to be a mentor myself?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! Learnify welcomes applications from professional tutors, high school teachers, and university professors. Click register, select the 'Mentor' role, and submit your credentials."
+          "text": "Yes! Learnova welcomes applications from professional tutors, high school teachers, and university professors. Click register, select the 'Mentor' role, and submit your credentials."
         }
       }
     ]
@@ -78,8 +78,8 @@ export default function StemMentoring() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="STEM Mentoring - Certified Science & Coding Tutors | Learnify"
-        description="Connect with professional, fully-certified instructors online via Learnify STEM mentoring. Review customized curriculum guides, stream classes, and master subjects."
+        title="STEM Mentoring - Certified Science & Coding Tutors | Learnova"
+        description="Connect with professional, fully-certified instructors online via Learnova STEM mentoring. Review customized curriculum guides, stream classes, and master subjects."
         canonicalPath="/stem-mentoring"
         schema={faqSchema}
       />
@@ -123,9 +123,9 @@ export default function StemMentoring() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is Learnify STEM Mentoring?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is Learnova STEM Mentoring?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>stem mentoring</strong> system is an elite, verified network of scientific minds, engineered to bypass standard public education deficiencies. In classical classrooms, a single instructor handles 30+ students, forcing a generalized learning speed. Our platform matches students into tailored active-recall channels, ensuring complete subject mastery.
+                The Learnova <strong>stem mentoring</strong> system is an elite, verified network of scientific minds, engineered to bypass standard public education deficiencies. In classical classrooms, a single instructor handles 30+ students, forcing a generalized learning speed. Our platform matches students into tailored active-recall channels, ensuring complete subject mastery.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By allowing students to directly access curated homework matrices, syllabus pathways, and real-time review queues, we remove operational friction. Mentors can push custom multiple choice files directly into your dashboard, and analyze your performance on our virtual simulation platforms.
@@ -184,7 +184,7 @@ export default function StemMentoring() {
                           <span className="text-[10px] font-black uppercase tracking-widest text-yellow-600">Mentor Contact Channel</span>
                           <h4 className="text-xl font-black uppercase tracking-tight">Connect with {selectedMentor.name}</h4>
                           <p className="text-xs text-muted-foreground leading-relaxed mb-4">
-                            Dr. Sarah Vance will review your request and share a direct scheduling link to your Learnify dashboard profile.
+                            Dr. Sarah Vance will review your request and share a direct scheduling link to your Learnova dashboard profile.
                           </p>
 
                           <div className="space-y-3">

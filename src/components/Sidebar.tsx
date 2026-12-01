@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { 
   LayoutDashboard, 
   MessageSquare, 
@@ -17,7 +18,12 @@ import {
   CalendarDays,
   FileCheck2,
   Mic,
-  Swords
+  Swords,
+  BookMarked,
+  FileSpreadsheet,
+  Sigma,
+  Network,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { clsx, type ClassValue } from 'clsx';
@@ -40,6 +46,11 @@ export default function Sidebar() {
     { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
     { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
     { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
+    { to: '/mistake-vault', icon: BookMarked, label: 'Mistake Vault' },
+    { to: '/mock-exam', icon: FileSpreadsheet, label: 'Board Mock Exam' },
+    { to: '/formula-studio', icon: Sigma, label: 'Formula Studio' },
+    { to: '/mind-map', icon: Network, label: 'Mind-Map Visuals' },
+    { to: '/audio-revision', icon: Headphones, label: 'Audio Podcast' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];
 
@@ -59,41 +70,63 @@ export default function Sidebar() {
            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
               <GraduationCap size={24} />
            </div>
-           <span className="tracking-tighter">Learnify</span>
+           <span className="tracking-tighter">Learnova</span>
         </div>
 
         <nav className="space-y-1.5">
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] mb-4 px-3 opacity-50">Main Menu</p>
+          <p className="text-[11px] font-semibold text-muted-foreground mb-3 px-3">Main Menu</p>
           {navItems.map(item => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) => cn(
-                "flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-all group",
+                "relative flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold transition-colors group",
                 isActive 
-                  ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-[1.02]" 
+                  ? "text-primary-foreground" 
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
-              <item.icon size={18} className={cn("transition-transform group-hover:scale-110")} />
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-2xl bg-primary shadow-md shadow-primary/20"
+                    />
+                  )}
+                  <item.icon size={18} className="relative z-10 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
+                  <span className="relative z-10 truncate">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
 
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] mt-10 mb-4 px-3 opacity-50">Academic Subjects</p>
+          <p className="text-[11px] font-semibold text-muted-foreground mt-8 mb-3 px-3">Academic Subjects</p>
           {subjectItems.map(item => (
             <NavLink
               key={item.id}
               to={`/subject/${item.id}`}
               className={({ isActive }) => cn(
-                "flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-all group",
+                "relative flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold transition-colors group",
                 isActive 
-                  ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-[1.02]" 
+                  ? "text-primary-foreground" 
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
-              <item.icon size={18} className={cn("transition-transform group-hover:scale-110")} />
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-2xl bg-primary shadow-md shadow-primary/20"
+                    />
+                  )}
+                  <item.icon size={18} className="relative z-10 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
+                  <span className="relative z-10 truncate">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -103,20 +136,17 @@ export default function Sidebar() {
         {profile && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-4 bg-card p-3 rounded-2xl border border-border shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-lg shadow-inner">
+              <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-lg shadow-inner shrink-0">
                 {profile.displayName?.[0] || 'U'}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold truncate leading-none mb-1">{profile.displayName}</p>
-                <div className="flex items-center gap-1.5">
-                   <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{profile.role}</p>
-                </div>
+                <p className="text-[11px] font-medium text-muted-foreground capitalize">{profile.role}</p>
               </div>
             </div>
-            <div className="mt-3 text-center">
-              <span className="text-[10px] font-black uppercase tracking-[0.15em] text-muted-foreground/30 font-sans">
-                Created by <span className="text-primary italic font-black">Safiullah</span>
+            <div className="mt-2 text-center">
+              <span className="text-[11px] font-semibold text-muted-foreground/60 font-sans">
+                Created by <span className="text-primary font-bold">Safiullah</span>
               </span>
             </div>
           </div>

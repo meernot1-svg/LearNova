@@ -25,7 +25,12 @@ import {
   CalendarDays,
   FileCheck2,
   Mic,
-  Swords
+  Swords,
+  BookMarked,
+  FileSpreadsheet,
+  Sigma,
+  Network,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -64,6 +69,11 @@ export default function MobileNavigation() {
     { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
     { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
     { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
+    { to: '/mistake-vault', icon: BookMarked, label: 'Mistake Vault' },
+    { to: '/mock-exam', icon: FileSpreadsheet, label: 'Board Mock Exam' },
+    { to: '/formula-studio', icon: Sigma, label: 'Formula Studio' },
+    { to: '/mind-map', icon: Network, label: 'Mind-Map Visuals' },
+    { to: '/audio-revision', icon: Headphones, label: 'Audio Podcast' },
     { to: '/learn-hub', icon: BrainCircuit, label: 'LearnLab Hub' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];
@@ -160,7 +170,7 @@ export default function MobileNavigation() {
                   <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
                     <GraduationCap size={18} />
                   </div>
-                  <span className="tracking-tighter">Learnify Menu</span>
+                  <span className="tracking-tighter">Learnova Menu</span>
                 </div>
                 <button
                   onClick={() => setIsDrawerOpen(false)}

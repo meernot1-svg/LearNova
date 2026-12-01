@@ -15,11 +15,11 @@ export default function BlogIndex() {
     "@context": "https://schema.org",
     "@type": "Blog",
     "@id": `${SITE_URL}/blog/#blog`,
-    "name": "Learnify Academic Blog",
-    "description": "Scientific breakthroughs, learning protocols, active recall science, and virtual lab guides compiled by the Learnify academic panel.",
+    "name": "Learnova Academic Blog",
+    "description": "Scientific breakthroughs, learning protocols, active recall science, and virtual lab guides compiled by the Learnova academic panel.",
     "publisher": {
       "@type": "Organization",
-      "name": "Learnify",
+      "name": "Learnova",
       "logo": "https://lh3.googleusercontent.com/d/1mjlHJVtQeSVVmtFMkFwLLCs_ZRMfaOrf"
     }
   };
@@ -27,8 +27,8 @@ export default function BlogIndex() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Learnify Blog - Study Science, Active Recall & STEM Guides"
-        description="Read original STEM articles, chemistry guides, physics tutorials, and active recall studies on the official Learnify learning blog."
+        title="Learnova Blog - Study Science, Active Recall & STEM Guides"
+        description="Read original STEM articles, chemistry guides, physics tutorials, and active recall studies on the official Learnova learning blog."
         canonicalPath="/blog"
         schema={blogSchema}
       />
@@ -40,7 +40,7 @@ export default function BlogIndex() {
             <BookOpen size={14} /> Academic Publications
           </div>
           <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight mb-4 leading-none">
-            The Learnify <span className="text-[#f4b400]">Blog</span>
+            The Learnova <span className="text-[#f4b400]">Blog</span>
           </h1>
           <p className="text-base text-muted-foreground font-medium">
             Discover original educational research, spaced repetition studies, STEM tutorial guides, and lab walk-throughs written by our pedagogy panel.

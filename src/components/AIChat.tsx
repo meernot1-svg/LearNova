@@ -110,7 +110,7 @@ export default function AIChat() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 p-1">
             <Bot size={18} className="text-primary" />
-            <span className="font-bold text-base sm:text-lg tracking-tight">Learnify AI</span>
+            <span className="font-bold text-base sm:text-lg tracking-tight">Learnova AI</span>
           </div>
           <button
             onClick={() => {

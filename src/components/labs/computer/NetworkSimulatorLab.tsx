@@ -38,9 +38,9 @@ export default function NetworkSimulatorLab() {
     const l = baseLatency;
     if (scenario === 'dns') {
       return [
-        { step: 1, from: 'client', to: 'router', protocol: 'UDP:53', flags: 'DNS Query A', ttl: 64, latencyMs: Math.round(l * 0.3), status: 'forwarded', payload: 'Query: learnify.edu -> ?' },
+        { step: 1, from: 'client', to: 'router', protocol: 'UDP:53', flags: 'DNS Query A', ttl: 64, latencyMs: Math.round(l * 0.3), status: 'forwarded', payload: 'Query: learnova.edu -> ?' },
         { step: 2, from: 'router', to: 'firewall', protocol: 'UDP:53', flags: 'NAT Translated', ttl: 63, latencyMs: Math.round(l * 0.6), status: 'forwarded', payload: 'Src NAT 192.168.1.14 -> 203.0.113.9' },
-        { step: 3, from: 'firewall', to: 'dns', protocol: 'UDP:53', flags: 'Allowed Outbound', ttl: 62, latencyMs: l, status: 'forwarded', payload: 'Lookup learnify.edu' },
+        { step: 3, from: 'firewall', to: 'dns', protocol: 'UDP:53', flags: 'Allowed Outbound', ttl: 62, latencyMs: l, status: 'forwarded', payload: 'Lookup learnova.edu' },
         { step: 4, from: 'dns', to: 'client', protocol: 'UDP:53', flags: 'DNS Answer', ttl: 58, latencyMs: Math.round(l * 1.4), status: 'delivered', payload: 'A Record: 93.184.216.34 (TTL 300s)' },
       ];
     }

@@ -46,7 +46,7 @@ export default function FreeQuizMaker() {
         "name": "Is this quiz maker completely free to use?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! Learnify provides a completely free quiz maker to help students test their knowledge and mentors generate robust multiple-choice assessments without any licensing fees."
+          "text": "Yes! Learnova provides a completely free quiz maker to help students test their knowledge and mentors generate robust multiple-choice assessments without any licensing fees."
         }
       },
       {
@@ -63,8 +63,8 @@ export default function FreeQuizMaker() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Free Quiz Maker - Build Interactive Quizzes | Learnify"
-        description="Create highly interactive and custom quizzes with Learnify's free quiz maker. Build automated multiple-choice tests, export results, and track progress."
+        title="Free Quiz Maker - Build Interactive Quizzes | Learnova"
+        description="Create highly interactive and custom quizzes with Learnova's free quiz maker. Build automated multiple-choice tests, export results, and track progress."
         canonicalPath="/free-quiz-maker"
         schema={faqSchema}
       />
@@ -83,7 +83,7 @@ export default function FreeQuizMaker() {
             </h1>
 
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto font-medium leading-relaxed mb-10">
-              The Learnify free quiz maker enables educators, students, and lifelong learners to construct, run, and analyze multiple-choice evaluations seamlessly. Build knowledge retention and ace your classes.
+              The Learnova free quiz maker enables educators, students, and lifelong learners to construct, run, and analyze multiple-choice evaluations seamlessly. Build knowledge retention and ace your classes.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -108,9 +108,9 @@ export default function FreeQuizMaker() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify Free Quiz Maker?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova Free Quiz Maker?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>free quiz maker</strong> is a high-frequency, responsive testing suite engineered specifically to maximize educational recall. It allows anyone to input learning materials and output structural multiple-choice tests, complete with detailed scientific rationales. Whether you are preparing for standard high school STEM examinations or designing higher-education medical school boards, this system handles assessment scaling effortlessly.
+                The Learnova <strong>free quiz maker</strong> is a high-frequency, responsive testing suite engineered specifically to maximize educational recall. It allows anyone to input learning materials and output structural multiple-choice tests, complete with detailed scientific rationales. Whether you are preparing for standard high school STEM examinations or designing higher-education medical school boards, this system handles assessment scaling effortlessly.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By bypassing complex assessment software setup, we have put professional educational design into a simple, beautiful interface. When coupled with our <Link to="/ai-quiz-maker" className="text-primary hover:underline">AI Quiz Maker</Link>, the platform becomes fully autonomous, constructing highly targeted assessments directly from raw textbooks.

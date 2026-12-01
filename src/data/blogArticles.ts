@@ -66,7 +66,7 @@ export const BLOG_ARTICLES: Article[] = [
       <p>If you answer a card correctly, it moves up a box. If you make a mistake, it immediately drops back to Box 1, ensuring your study time is focused strictly on your active knowledge gaps.</p>
 
       <h2>Actionable Strategies for Daily Study Sessions</h2>
-      <p>To convert your study schedule to an active workflow, stop summarizing notes. Instead, write questions in the margins of your notebook as you read. During your review sessions, cover the text and answer your own margin questions. Alternatively, use digital interactive flashcard systems like those integrated into Learnify to automate your spaced repetition intervals seamlessly.</p>
+      <p>To convert your study schedule to an active workflow, stop summarizing notes. Instead, write questions in the margins of your notebook as you read. During your review sessions, cover the text and answer your own margin questions. Alternatively, use digital interactive flashcard systems like those integrated into Learnova to automate your spaced repetition intervals seamlessly.</p>
     `
   },
   {

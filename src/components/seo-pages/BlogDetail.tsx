@@ -57,7 +57,7 @@ export default function BlogDetail() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title={`${article.title} | Learnify Academic Blog`}
+        title={`${article.title} | Learnova Academic Blog`}
         description={article.summary}
         canonicalPath={`/blog/${article.slug}`}
         ogImage={article.image}

@@ -313,7 +313,7 @@ async function callOpenRouter(
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
             'HTTP-Referer': appUrl,
-            'X-Title': 'Learnify',
+            'X-Title': 'Learnova',
           },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(hasMore ? 12000 : 20000),
@@ -798,7 +798,7 @@ export function createApiApp(): express.Express {
     const hasGemini = Boolean(getGeminiKey());
     res.json({
       ok: true,
-      service: 'learnify-api',
+      service: 'learnova-api',
       configured: hasOpenRouter || hasGemini,
       providers: {
         openrouter: hasOpenRouter,
@@ -832,7 +832,7 @@ export function createApiApp(): express.Express {
 
       const langInstruction = resolveLanguageInstruction(req.body?.language);
       const systemPrompt =
-        `You are EduAI, a friendly tutor on Learnify for Computer Science, Physics, Chemistry, Biology, Math, and Electrical Engineering. Always give SHORT, SIMPLE, easy-to-understand answers using everyday words and short sentences (3–6 lines or brief bullet points, around 60–140 words max unless the student explicitly asks for a full detailed breakdown). Avoid long intros or textbook jargon.${langInstruction ? ` ${langInstruction}` : ''}`;
+        `You are EduAI, a friendly tutor on Learnova for Computer Science, Physics, Chemistry, Biology, Math, and Electrical Engineering. Always give SHORT, SIMPLE, easy-to-understand answers using everyday words and short sentences (3–6 lines or brief bullet points, around 60–140 words max unless the student explicitly asks for a full detailed breakdown). Avoid long intros or textbook jargon.${langInstruction ? ` ${langInstruction}` : ''}`;
 
       const normalizedHistory = rawHistory
         .filter((item: any) => item && (item.role === 'user' || item.role === 'model') && Array.isArray(item.parts))
@@ -1135,7 +1135,7 @@ export function createApiApp(): express.Express {
       const translateToSindhi = req.body?.translateToSindhi === true;
 
       const defaultInstruction =
-        'You are Learnify AI Tutor & Homework Solver. Explain concepts and solve math/science homework using SIMPLE, EASY words and SHORT clear steps (avoid long walls of text or unnecessary jargon). For math/numericals, use brief sections: Given, Formula, Short Steps, and Final Answer (bolded). For concepts or diagrams, give a plain 2-sentence overview + 3–5 quick bullet points. Format math cleanly with Unicode symbols (×, ÷, √, ², ³, ±, π, (a / b)) without raw $...$ LaTeX delimiters. Only include a simple SVG diagram (viewBox="0 0 560 320") inside ```svg when a visual genuinely helps. Do NOT output ```mermaid blocks.';
+        'You are Learnova AI Tutor & Homework Solver. Explain concepts and solve math/science homework using SIMPLE, EASY words and SHORT clear steps (avoid long walls of text or unnecessary jargon). For math/numericals, use brief sections: Given, Formula, Short Steps, and Final Answer (bolded). For concepts or diagrams, give a plain 2-sentence overview + 3–5 quick bullet points. Format math cleanly with Unicode symbols (×, ÷, √, ², ³, ±, π, (a / b)) without raw $...$ LaTeX delimiters. Only include a simple SVG diagram (viewBox="0 0 560 320") inside ```svg when a visual genuinely helps. Do NOT output ```mermaid blocks.';
       const instruction =
         typeof req.body?.instruction === 'string' && req.body.instruction.trim()
           ? req.body.instruction.trim().slice(0, 2000)
@@ -1378,7 +1378,7 @@ export function createApiApp(): express.Express {
         };
       };
 
-      const systemPrompt = `You are Ustad Learnify, an expert STEM teacher fluent in authentic standard Sindhi (سنڌي script). A ${grade} student asked a question in ${subject}.
+      const systemPrompt = `You are Ustad Learnova, an expert STEM teacher fluent in authentic standard Sindhi (سنڌي script). A ${grade} student asked a question in ${subject}.
 Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آهي، ٿو، ڪري، ۾، ۽، جو، جي) — NEVER mix Urdu words (like میں، یہ، ہے) or any non-Sindhi/Chinese characters. Keep responses focused and crisp. Return ONLY valid JSON matching these fields:
 - "topicTitle": Short topic title in Sindhi script (max 10 words).
 - "detectedQuestion": Clean restatement of the student's question in Sindhi script.
@@ -1576,7 +1576,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 Authorization: `Bearer ${openRouterKey}`,
                 'Content-Type': 'application/json',
                 'HTTP-Referer': appUrl,
-                'X-Title': 'Learnify',
+                'X-Title': 'Learnova',
               },
               body: JSON.stringify({
                 model: audioModel,
@@ -1717,7 +1717,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         .filter(Boolean)
         .join(', ');
 
-      const systemPrompt = `You are Learnify's AI Academic Study Planner. Create a realistic, high-impact daily study checklist totaling roughly ${dailyStudyMinutes} minutes based on the student's upcoming exam dates and weak subjects.
+      const systemPrompt = `You are Learnova's AI Academic Study Planner. Create a realistic, high-impact daily study checklist totaling roughly ${dailyStudyMinutes} minutes based on the student's upcoming exam dates and weak subjects.
 ${langInstruction ? `${langInstruction}\n` : ''}Return ONLY valid JSON matching this exact structure (no markdown fences):
 {
   "summary": "1-2 concise sentences summarizing today's focus strategy referencing the nearest exam and weakest subjects.",
@@ -2716,6 +2716,1002 @@ ${langInstruction ? `${langInstruction}\n` : ''}${notesText ? `Reference study n
       return res.json({ questions });
     } catch (err) {
       return sendAiError(res, err, '/api/ai/quiz-battle-questions');
+    }
+  });
+
+  // Full Board Past-Paper Mock Simulator (Section A MCQs + Section B Short + Section C Long Numerical/Photo)
+  app.post('/api/ai/mock-exam', async (req, res) => {
+    try {
+      const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+      if (action !== 'generate' && action !== 'grade') {
+        return res.status(400).json({ error: 'Invalid mock-exam action. Expected "generate" or "grade".' });
+      }
+
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'Physics';
+      const boardStandard = typeof req.body?.boardStandard === 'string' && req.body.boardStandard.trim()
+        ? req.body.boardStandard.trim().slice(0, 100)
+        : 'BISE Matric / FSc Board';
+      const chapterOrTopic = typeof req.body?.chapterOrTopic === 'string'
+        ? req.body.chapterOrTopic.trim().slice(0, 200)
+        : '';
+      const notesText = typeof req.body?.notesText === 'string'
+        ? req.body.notesText.trim().slice(0, 12000)
+        : '';
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Write everything in simple, clear board-exam English.',
+        sd: 'Write all questions, hints, feedback, and solutions strictly in authentic standard Sindhi script (سنڌي), keeping math symbols, numbers, and SI units exact.',
+        ur: 'Write all questions, hints, feedback, and solutions strictly in clear Urdu script (اردو), keeping math symbols and SI units exact.',
+        'ur-latn': 'Write all questions, hints, feedback, and solutions in clear Roman Urdu.',
+      };
+
+      const parseObjectJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        try {
+          const obj = JSON.parse(cleaned);
+          if (obj && typeof obj === 'object') return obj;
+        } catch {}
+        const s = cleaned.indexOf('{');
+        const e = cleaned.lastIndexOf('}');
+        if (s !== -1 && e > s) {
+          try {
+            const obj = JSON.parse(cleaned.slice(s, e + 1));
+            if (obj && typeof obj === 'object') return obj;
+          } catch {}
+        }
+        return null;
+      };
+
+      if (action === 'generate') {
+        if (!chapterOrTopic && !notesText) {
+          return res.status(400).json({ error: 'Enter a chapter/topic or paste study notes to generate a mock paper.' });
+        }
+
+        const systemPrompt = `You are a Senior ${boardStandard} Question Paper Setter for ${subject}.
+Create a realistic, concise 25-mark timed board mock exam focused on "${chapterOrTopic || subject}".
+${langRules[targetLang]}
+Keep every question crisp and clear. Return ONLY valid JSON:
+{
+  "title": "Short mock exam title (max 100 chars)",
+  "recommendedMinutes": 25,
+  "totalMarks": 25,
+  "sectionA": [
+    {
+      "id": "mcq-1",
+      "question": "Crisp MCQ question",
+      "options": ["Opt A", "Opt B", "Opt C", "Opt D"],
+      "correctIndex": 0,
+      "explanation": "1 short simple sentence explaining why"
+    }
+  ],
+  "sectionB": [
+    {
+      "id": "short-1",
+      "question": "3-mark board short question",
+      "marks": 3,
+      "hint": "1-line key point or formula hint"
+    }
+  ],
+  "sectionC": {
+    "id": "long-1",
+    "question": "10-mark structured board numerical or derivation problem with clear given values/parts",
+    "marks": 10,
+    "rubricHints": ["Given/Formula (2 marks)", "Step substitution (5 marks)", "Final answer + SI unit (3 marks)"]
+  }
+}
+sectionA MUST have exactly 6 MCQs (1 mark each = 6 marks).
+sectionB MUST have exactly 3 short questions (3 marks each = 9 marks).
+sectionC MUST be worth 10 marks.`;
+
+        const userPrompt = notesText
+          ? `Board: ${boardStandard}\nSubject: ${subject}\nChapter/Topic: ${chapterOrTopic || 'Selected Material'}\n\nReference Notes:\n${notesText}`
+          : `Board: ${boardStandard}\nSubject: ${subject}\nChapter/Topic: ${chapterOrTopic}\n\nGenerate the 25-mark Mock Board Paper (6 MCQs + 3 Short Questions + 1 Long Numerical/Structured Problem).`;
+
+        const normalizePaper = (rawText: string) => {
+          const parsed = parseObjectJson(rawText);
+          if (!parsed) {
+            throw new OpenRouterProxyError('Failed to generate mock board paper. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+          }
+          const rawA = Array.isArray(parsed.sectionA) ? parsed.sectionA : [];
+          const sectionA = rawA
+            .slice(0, 6)
+            .map((q: any, idx: number) => {
+              const options = Array.isArray(q?.options)
+                ? q.options.map((o: unknown) => String(o ?? '').trim().slice(0, 140)).filter(Boolean).slice(0, 4)
+                : [];
+              while (options.length < 4) options.push(`Option ${options.length + 1}`);
+              const rawIdx = Number(q?.correctIndex);
+              const correctIndex = Number.isFinite(rawIdx) ? Math.min(3, Math.max(0, Math.round(rawIdx))) : 0;
+              return {
+                id: `mcq-${idx + 1}`,
+                question: String(q?.question || `Question ${idx + 1}`).trim().slice(0, 300),
+                options,
+                correctIndex,
+                explanation: String(q?.explanation || `Correct option: ${options[correctIndex]}`).trim().slice(0, 320),
+              };
+            });
+
+          const rawB = Array.isArray(parsed.sectionB) ? parsed.sectionB : [];
+          const sectionB = rawB.slice(0, 3).map((q: any, idx: number) => ({
+            id: `short-${idx + 1}`,
+            question: String(q?.question || `Short Question ${idx + 1}`).trim().slice(0, 400),
+            marks: 3,
+            hint: String(q?.hint || '').trim().slice(0, 220),
+          }));
+
+          const rawC = parsed.sectionC && typeof parsed.sectionC === 'object' ? parsed.sectionC : {};
+          const sectionC = {
+            id: 'long-1',
+            question: String((rawC as any).question || `Solve a complete ${subject} long numerical from ${chapterOrTopic || subject}.`).trim().slice(0, 900),
+            marks: 10,
+            rubricHints: Array.isArray((rawC as any).rubricHints)
+              ? (rawC as any).rubricHints.map((h: unknown) => String(h ?? '').trim()).filter(Boolean).slice(0, 4)
+              : ['Formula & Given (2 marks)', 'Calculation steps (5 marks)', 'Final Answer & Unit (3 marks)'],
+          };
+
+          if (sectionA.length === 0 || sectionB.length === 0) {
+            throw new OpenRouterProxyError('Generated mock paper was incomplete. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+          }
+
+          const totalMarks = sectionA.length + sectionB.reduce((acc: number, s: any) => acc + s.marks, 0) + sectionC.marks;
+          return {
+            title: String(parsed.title || `${subject} Board Mock Paper`).trim().slice(0, 120),
+            recommendedMinutes: 25,
+            totalMarks,
+            sectionA,
+            sectionB,
+            sectionC,
+          };
+        };
+
+        const paper = await executeWithAiFallback(
+          async () => {
+            const text = await callOpenRouter(
+              [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt },
+              ],
+              true,
+              true,
+              2400
+            );
+            return normalizePaper(text);
+          },
+          async () => {
+            const ai = getGeminiClient();
+            const response = await ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: userPrompt,
+              config: {
+                systemInstruction: systemPrompt,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    recommendedMinutes: { type: Type.INTEGER },
+                    totalMarks: { type: Type.INTEGER },
+                    sectionA: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          id: { type: Type.STRING },
+                          question: { type: Type.STRING },
+                          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          correctIndex: { type: Type.INTEGER },
+                          explanation: { type: Type.STRING },
+                        },
+                        required: ['id', 'question', 'options', 'correctIndex', 'explanation'],
+                      },
+                    },
+                    sectionB: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          id: { type: Type.STRING },
+                          question: { type: Type.STRING },
+                          marks: { type: Type.INTEGER },
+                          hint: { type: Type.STRING },
+                        },
+                        required: ['id', 'question', 'marks', 'hint'],
+                      },
+                    },
+                    sectionC: {
+                      type: Type.OBJECT,
+                      properties: {
+                        id: { type: Type.STRING },
+                        question: { type: Type.STRING },
+                        marks: { type: Type.INTEGER },
+                        rubricHints: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['id', 'question', 'marks', 'rubricHints'],
+                    },
+                  },
+                  required: ['title', 'sectionA', 'sectionB', 'sectionC'],
+                },
+              },
+            });
+            return normalizePaper(response.text || '{}');
+          }
+        );
+
+        return res.json(paper);
+      }
+
+      // action === 'grade'
+      const examPaper = req.body?.examPaper;
+      if (!examPaper || typeof examPaper !== 'object' || !Array.isArray(examPaper.sectionB) || !examPaper.sectionC) {
+        return res.status(400).json({ error: 'Valid mock exam paper is required for grading.' });
+      }
+
+      const sectionAScore = Math.max(0, Math.round(Number(req.body?.sectionAScore) || 0));
+      const sectionAMax = Array.isArray(examPaper.sectionA) ? examPaper.sectionA.length : 6;
+      const sectionBAnswers: Record<string, string> =
+        req.body?.sectionBAnswers && typeof req.body.sectionBAnswers === 'object' ? req.body.sectionBAnswers : {};
+      const sectionCAnswerText =
+        typeof req.body?.sectionCAnswerText === 'string' ? req.body.sectionCAnswerText.trim().slice(0, 5000) : '';
+      const photoBase64 =
+        typeof req.body?.sectionCPhotoBase64 === 'string' ? req.body.sectionCPhotoBase64.trim() : '';
+      const photoMimeType = req.body?.sectionCPhotoMimeType;
+
+      if (photoBase64) {
+        if (photoBase64.length > 10_000_000) {
+          return res.status(400).json({ error: 'Section C photo is too large. Keep it under 4 MB.' });
+        }
+        if (typeof photoMimeType !== 'string' || !photoMimeType.startsWith('image/')) {
+          return res.status(400).json({ error: 'Section C handwritten upload must be a JPG, PNG, or WebP image.' });
+        }
+      }
+
+      const shortQuestionsBlock = (examPaper.sectionB as any[])
+        .slice(0, 3)
+        .map((q: any, idx: number) => {
+          const ans = String(sectionBAnswers[q.id] || '').trim() || '[No answer submitted]';
+          return `B${idx + 1} (${q.marks || 3} marks): ${q.question}\nStudent Answer: ${ans}`;
+        })
+        .join('\n\n');
+
+      const gradeSystemPrompt = `You are a fair, concise ${boardStandard} Examiner grading Section B (Short Questions) and Section C (Long Numerical / Structured Question) in ${subject}.
+${langRules[targetLang]}
+Keep feedback short, simple, and practical (1–2 lines per item). Award 0 marks if blank or wrong, partial marks for valid steps/formulas, and full marks only if complete + accurate with SI units.
+Return ONLY valid JSON:
+{
+  "sectionBResults": [
+    {
+      "id": "short-1",
+      "question": "string",
+      "earned": 0,
+      "max": 3,
+      "feedback": "1-2 short sentences",
+      "modelAnswer": "concise 2-sentence full-mark answer"
+    }
+  ],
+  "sectionCResult": {
+    "earned": 0,
+    "max": 10,
+    "feedback": "2 short sentences noting correct steps and any sign/unit/calculation mistake",
+    "modelSolutionMarkdown": "Short clear step-by-step full-mark solution"
+  },
+  "examinerSummary": "2 short sentences summarizing overall paper readiness",
+  "revisionAdvice": ["Short tip 1", "Short tip 2", "Short tip 3"]
+}`;
+
+      const gradeUserPrompt = `Mock Paper: ${String(examPaper.title || subject).slice(0, 120)}
+Section A Objective Score: ${sectionAScore} / ${sectionAMax}
+
+=== SECTION B (SHORT QUESTIONS) ===
+${shortQuestionsBlock}
+
+=== SECTION C (${examPaper.sectionC.marks || 10} MARKS) ===
+Question: ${examPaper.sectionC.question}
+Student Typed Work: ${sectionCAnswerText || (photoBase64 ? '[See attached handwritten paper photo]' : '[No answer submitted]')}`;
+
+      const normalizeMockGrade = (rawText: string) => {
+        const parsed = parseObjectJson(rawText);
+        if (!parsed) {
+          throw new OpenRouterProxyError('Examiner AI could not parse marksheet output. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+
+        const sectionBList = (examPaper.sectionB as any[]).slice(0, 3);
+        const rawBResults = Array.isArray(parsed.sectionBResults) ? parsed.sectionBResults : [];
+        const sectionBResults = sectionBList.map((q: any, idx: number) => {
+          const matched = rawBResults[idx] || {};
+          const maxM = Number(q.marks) || 3;
+          const earned = Math.min(maxM, Math.max(0, Number(Number(matched?.earned || 0).toFixed(1))));
+          return {
+            id: String(q.id || `short-${idx + 1}`),
+            question: String(q.question || ''),
+            earned,
+            max: maxM,
+            feedback: String(matched?.feedback || 'Reviewed.').trim().slice(0, 400),
+            modelAnswer: String(matched?.modelAnswer || '').trim().slice(0, 500),
+          };
+        });
+
+        const secCMax = Number(examPaper.sectionC.marks) || 10;
+        const rawC = parsed.sectionCResult && typeof parsed.sectionCResult === 'object' ? parsed.sectionCResult : {};
+        const secCEarned = Math.min(secCMax, Math.max(0, Number(Number((rawC as any).earned || 0).toFixed(1))));
+        const sectionCResult = {
+          earned: secCEarned,
+          max: secCMax,
+          feedback: String((rawC as any).feedback || 'Evaluated long answer.').trim().slice(0, 600),
+          modelSolutionMarkdown: String((rawC as any).modelSolutionMarkdown || '').trim() || 'Model solution unavailable.',
+        };
+
+        const bEarned = sectionBResults.reduce((sum: number, item: any) => sum + item.earned, 0);
+        const bMax = sectionBResults.reduce((sum: number, item: any) => sum + item.max, 0);
+        const totalEarned = Number((sectionAScore + bEarned + sectionCResult.earned).toFixed(1));
+        const totalMax = sectionAMax + bMax + sectionCResult.max;
+        const percentage = totalMax > 0 ? Math.round((totalEarned / totalMax) * 100) : 0;
+        const gradeLabel =
+          percentage >= 85 ? 'A+' : percentage >= 75 ? 'A' : percentage >= 65 ? 'B' : percentage >= 50 ? 'C' : 'Needs Review';
+
+        return {
+          sectionAEarned: sectionAScore,
+          sectionAMax,
+          sectionBResults,
+          sectionCResult,
+          totalEarned,
+          totalMax,
+          percentage,
+          gradeLabel,
+          examinerSummary: String(parsed.examinerSummary || 'Board mock paper evaluated.').trim().slice(0, 500),
+          revisionAdvice: Array.isArray(parsed.revisionAdvice)
+            ? parsed.revisionAdvice.map((r: unknown) => String(r ?? '').trim()).filter(Boolean).slice(0, 4)
+            : [],
+        };
+      };
+
+      const graded = await executeWithAiFallback(
+        async () => {
+          const parts: OpenRouterContentPart[] = [];
+          if (photoBase64 && typeof photoMimeType === 'string') {
+            parts.push(buildOpenRouterAttachmentPart(photoBase64, photoMimeType));
+          }
+          parts.push({ type: 'text', text: gradeUserPrompt });
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: gradeSystemPrompt },
+              { role: 'user', content: parts },
+            ],
+            true,
+            false,
+            2200
+          );
+          return normalizeMockGrade(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const parts: any[] = [];
+          if (photoBase64 && typeof photoMimeType === 'string') {
+            parts.push({ inlineData: { mimeType: photoMimeType, data: photoBase64 } });
+          }
+          parts.push({ text: gradeUserPrompt });
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts },
+            config: {
+              systemInstruction: gradeSystemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  sectionBResults: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        id: { type: Type.STRING },
+                        question: { type: Type.STRING },
+                        earned: { type: Type.NUMBER },
+                        max: { type: Type.INTEGER },
+                        feedback: { type: Type.STRING },
+                        modelAnswer: { type: Type.STRING },
+                      },
+                      required: ['earned', 'max', 'feedback', 'modelAnswer'],
+                    },
+                  },
+                  sectionCResult: {
+                    type: Type.OBJECT,
+                    properties: {
+                      earned: { type: Type.NUMBER },
+                      max: { type: Type.INTEGER },
+                      feedback: { type: Type.STRING },
+                      modelSolutionMarkdown: { type: Type.STRING },
+                    },
+                    required: ['earned', 'max', 'feedback', 'modelSolutionMarkdown'],
+                  },
+                  examinerSummary: { type: Type.STRING },
+                  revisionAdvice: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['sectionBResults', 'sectionCResult', 'examinerSummary', 'revisionAdvice'],
+              },
+            },
+          });
+          return normalizeMockGrade(response.text || '{}');
+        }
+      );
+
+      return res.json(graded);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/mock-exam');
+    }
+  });
+
+  // One-Page Visual Mind-Map & Flowchart Generator
+  app.post('/api/ai/mindmap', async (req, res) => {
+    try {
+      const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 220) : '';
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'Science';
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 18000) : '';
+      const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data.trim() : '';
+      const mimeType = req.body?.mimeType;
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      if (!topic && !notesText && !base64Data) {
+        return res.status(400).json({ error: 'Enter a topic, paste notes, or upload an image/PDF to build a mind map.' });
+      }
+      if (base64Data) {
+        if (base64Data.length > 10_000_000) {
+          return res.status(400).json({ error: 'Uploaded file is too large. Keep it under 4 MB.' });
+        }
+        if (!isAllowedMimeType(mimeType)) {
+          return res.status(400).json({ error: 'Unsupported file type. Upload a JPG, PNG, WebP, or PDF.' });
+        }
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Write all labels and short explanations in crisp, simple English.',
+        sd: 'Write ALL mind-map titles, branch labels, summaries, and child node details strictly in authentic standard Sindhi script (سنڌي), keeping formulas/symbols exact.',
+        ur: 'Write ALL mind-map titles, branch labels, summaries, and child node details strictly in clear Urdu script (اردو), keeping formulas/symbols exact.',
+        'ur-latn': 'Write all mind-map labels and details in clear Roman Urdu.',
+      };
+
+      const validColorKeys = ['sky', 'emerald', 'violet', 'amber', 'rose', 'cyan'] as const;
+      const systemPrompt = `You are a Visual Learning Architect on Learnova. Convert the student's topic or notes into a clean, easy-to-scan 1-page Mind-Map & Flowchart structure in ${subject}.
+${langRules[targetLang]}
+Keep labels short (2–5 words max) and summaries simple (1 crisp sentence). Return ONLY valid JSON:
+{
+  "title": "Short map poster title (max 70 chars)",
+  "centralConcept": "Core central topic label (max 45 chars)",
+  "branches": [
+    {
+      "label": "Branch name (max 36 chars)",
+      "summary": "1 short easy sentence explaining this branch",
+      "colorKey": "sky | emerald | violet | amber | rose | cyan",
+      "children": [
+        { "label": "Sub-node (max 36 chars)", "detail": "1 crisp memory fact or formula (max 110 chars)" }
+      ]
+    }
+  ],
+  "revisionTip": "1-sentence exam recall tip"
+}
+Include 4 to 6 main branches, each with 2 to 4 children.`;
+
+      const userPrompt = [
+        topic ? `Topic: ${topic}` : '',
+        notesText ? `Notes:\n${notesText}` : '',
+        !topic && !notesText ? 'Extract the core concepts and relationships from the attached document/image.' : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const parseObjectJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        try {
+          const obj = JSON.parse(cleaned);
+          if (obj && typeof obj === 'object') return obj;
+        } catch {}
+        const s = cleaned.indexOf('{');
+        const e = cleaned.lastIndexOf('}');
+        if (s !== -1 && e > s) {
+          try {
+            const obj = JSON.parse(cleaned.slice(s, e + 1));
+            if (obj && typeof obj === 'object') return obj;
+          } catch {}
+        }
+        return null;
+      };
+
+      const normalizeMindMap = (rawText: string) => {
+        const parsed = parseObjectJson(rawText);
+        if (!parsed || !Array.isArray(parsed.branches) || parsed.branches.length === 0) {
+          throw new OpenRouterProxyError('Failed to build mind-map nodes. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        const branches = parsed.branches.slice(0, 6).map((b: any, idx: number) => {
+          const ckRaw = String(b?.colorKey || '').trim().toLowerCase();
+          const colorKey = (validColorKeys as readonly string[]).includes(ckRaw)
+            ? ckRaw
+            : validColorKeys[idx % validColorKeys.length];
+          const children = Array.isArray(b?.children)
+            ? b.children.slice(0, 4).map((c: any) => ({
+                label: String(c?.label || 'Key Point').trim().slice(0, 50),
+                detail: String(c?.detail || '').trim().slice(0, 150),
+              }))
+            : [];
+          return {
+            label: String(b?.label || `Branch ${idx + 1}`).trim().slice(0, 50),
+            summary: String(b?.summary || '').trim().slice(0, 180),
+            colorKey,
+            children,
+          };
+        });
+
+        return {
+          title: String(parsed.title || topic || `${subject} Visual Mind-Map`).trim().slice(0, 90),
+          centralConcept: String(parsed.centralConcept || topic || subject).trim().slice(0, 60),
+          branches,
+          revisionTip: String(parsed.revisionTip || 'Review each branch from center outward before your exam.').trim().slice(0, 220),
+        };
+      };
+
+      const mindMap = await executeWithAiFallback(
+        async () => {
+          const parts: OpenRouterContentPart[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push(buildOpenRouterAttachmentPart(base64Data, mimeType));
+          }
+          parts.push({ type: 'text', text: userPrompt });
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: parts },
+            ],
+            true,
+            true,
+            1800
+          );
+          return normalizeMindMap(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const parts: any[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push({ inlineData: { mimeType, data: base64Data } });
+          }
+          parts.push({ text: userPrompt });
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts },
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  centralConcept: { type: Type.STRING },
+                  branches: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        label: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        colorKey: { type: Type.STRING },
+                        children: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              label: { type: Type.STRING },
+                              detail: { type: Type.STRING },
+                            },
+                            required: ['label', 'detail'],
+                          },
+                        },
+                      },
+                      required: ['label', 'summary', 'colorKey', 'children'],
+                    },
+                  },
+                  revisionTip: { type: Type.STRING },
+                },
+                required: ['title', 'centralConcept', 'branches', 'revisionTip'],
+              },
+            },
+          });
+          return normalizeMindMap(response.text || '{}');
+        }
+      );
+
+      return res.json(mindMap);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/mindmap');
+    }
+  });
+
+  // Audio Revision "Mini-Podcast" Mode (Notes/PDF/Topic -> 2-3 Min Host + Tutor Conversational Recap)
+  app.post('/api/ai/audio-podcast', async (req, res) => {
+    try {
+      const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 220) : '';
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'Science';
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 18000) : '';
+      const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data.trim() : '';
+      const mimeType = req.body?.mimeType;
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      if (!topic && !notesText && !base64Data) {
+        return res.status(400).json({ error: 'Enter a topic, paste notes, or upload an image/PDF to create an audio podcast.' });
+      }
+      if (base64Data) {
+        if (base64Data.length > 10_000_000) {
+          return res.status(400).json({ error: 'Uploaded file is too large. Keep it under 4 MB.' });
+        }
+        if (!isAllowedMimeType(mimeType)) {
+          return res.status(400).json({ error: 'Unsupported file type. Upload a JPG, PNG, WebP, or PDF.' });
+        }
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Write the entire conversation and key bullets in natural, easy-to-follow spoken English.',
+        sd: 'Write the ENTIRE conversation, topic summary, and key bullets strictly in authentic standard Sindhi script (سنڌي: آهي، ٿو، ڪريو، ڀلي)، avoiding Urdu mixing. Make every line smooth for voice reading with NO Markdown symbols.',
+        ur: 'Write the ENTIRE conversation, topic summary, and key bullets strictly in natural spoken Urdu script (اردو) with NO Markdown symbols.',
+        'ur-latn': 'Write the entire conversation in friendly Roman Urdu.',
+      };
+
+      const systemPrompt = `You are producing a crisp 2-minute Audio Revision Mini-Podcast for a student studying ${subject}.
+There are two speakers:
+- "Host": curious student asking quick clarifying questions.
+- "Tutor": friendly teacher giving simple, memorable explanations with everyday examples.
+
+${langRules[targetLang]}
+
+Rules:
+- Keep lines short, natural, spoken aloud—NO Markdown (#, *, -), NO raw symbols, write simple spoken phrasing for formulas.
+- Create 6 to 8 alternating segments (total ~220–320 words for ~2 minutes of listening).
+Return ONLY valid JSON:
+{
+  "title": "Short episode title (max 80 chars)",
+  "durationLabel": "~2 min listen",
+  "topicSummary": "1-2 simple sentences describing what this episode covers",
+  "segments": [
+    { "speaker": "Host", "line": "Quick spoken line..." },
+    { "speaker": "Tutor", "line": "Simple clear spoken answer..." }
+  ],
+  "keyBullets": ["Short memory takeaway 1", "Takeaway 2", "Takeaway 3", "Takeaway 4"]
+}`;
+
+      const userPrompt = [
+        topic ? `Topic: ${topic}` : '',
+        notesText ? `Study Material:\n${notesText}` : '',
+        !topic && !notesText ? 'Turn the uploaded notes/document into a 2-minute Host & Tutor audio revision episode.' : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const parseObjectJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        try {
+          const obj = JSON.parse(cleaned);
+          if (obj && typeof obj === 'object') return obj;
+        } catch {}
+        const s = cleaned.indexOf('{');
+        const e = cleaned.lastIndexOf('}');
+        if (s !== -1 && e > s) {
+          try {
+            const obj = JSON.parse(cleaned.slice(s, e + 1));
+            if (obj && typeof obj === 'object') return obj;
+          } catch {}
+        }
+        return null;
+      };
+
+      const normalizePodcast = (rawText: string) => {
+        const parsed = parseObjectJson(rawText);
+        if (!parsed || !Array.isArray(parsed.segments) || parsed.segments.length === 0) {
+          throw new OpenRouterProxyError('Failed to generate audio revision script. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        const segments = parsed.segments
+          .slice(0, 10)
+          .map((seg: any, idx: number) => {
+            const rawSpk = String(seg?.speaker || '').trim().toLowerCase();
+            const speaker: 'Host' | 'Tutor' = rawSpk.includes('host') ? 'Host' : idx % 2 === 0 && !rawSpk ? 'Host' : 'Tutor';
+            const line = String(seg?.line || '').replace(/[#*`]+/g, '').trim().slice(0, 500);
+            if (!line) return null;
+            return { speaker, line };
+          })
+          .filter(Boolean) as Array<{ speaker: 'Host' | 'Tutor'; line: string }>;
+
+        if (segments.length === 0) {
+          throw new OpenRouterProxyError('Audio revision script was empty. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+
+        const fullSpokenScript = segments
+          .map((s) => `${s.line}`)
+          .join(' ')
+          .slice(0, 4500);
+
+        const wordCount = fullSpokenScript.split(/\s+/).filter(Boolean).length;
+        const estMinutes = Math.max(1, Math.round(wordCount / 130));
+
+        return {
+          title: String(parsed.title || topic || `${subject} Quick Recap`).trim().slice(0, 100),
+          durationLabel: String(parsed.durationLabel || `~${estMinutes} min listen`).trim().slice(0, 40),
+          topicSummary: String(parsed.topicSummary || `Conversational ${subject} audio revision summary.`).trim().slice(0, 320),
+          segments,
+          fullSpokenScript,
+          keyBullets: Array.isArray(parsed.keyBullets)
+            ? parsed.keyBullets.map((b: unknown) => String(b ?? '').trim()).filter(Boolean).slice(0, 5)
+            : [],
+        };
+      };
+
+      const podcast = await executeWithAiFallback(
+        async () => {
+          const parts: OpenRouterContentPart[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push(buildOpenRouterAttachmentPart(base64Data, mimeType));
+          }
+          parts.push({ type: 'text', text: userPrompt });
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: parts },
+            ],
+            true,
+            true,
+            1800
+          );
+          return normalizePodcast(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const parts: any[] = [];
+          if (base64Data && isAllowedMimeType(mimeType)) {
+            parts.push({ inlineData: { mimeType, data: base64Data } });
+          }
+          parts.push({ text: userPrompt });
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts },
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  durationLabel: { type: Type.STRING },
+                  topicSummary: { type: Type.STRING },
+                  segments: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        speaker: { type: Type.STRING },
+                        line: { type: Type.STRING },
+                      },
+                      required: ['speaker', 'line'],
+                    },
+                  },
+                  keyBullets: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['title', 'topicSummary', 'segments', 'keyBullets'],
+              },
+            },
+          });
+          return normalizePodcast(response.text || '{}');
+        }
+      );
+
+      return res.json(podcast);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/audio-podcast');
+    }
+  });
+
+  app.post('/api/ai/buddy-coach', async (req, res) => {
+    try {
+      const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1200) : '';
+      const base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';
+      const rawMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/jpeg';
+      const mimeType = rawMime === 'image/png' || rawMime === 'image/webp' ? rawMime : 'image/jpeg';
+      const currentRoute = typeof req.body?.currentRoute === 'string' ? req.body.currentRoute.trim().slice(0, 120) : '/dashboard';
+      const pageTitle = typeof req.body?.pageTitle === 'string' ? req.body.pageTitle.trim().slice(0, 120) : 'Learnova Dashboard';
+      const studentName = typeof req.body?.studentName === 'string' ? req.body.studentName.trim().slice(0, 60) : '';
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      const historyRaw = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
+      const historyLines = historyRaw
+        .map((h: any) => {
+          const role = h?.role === 'assistant' ? 'Lumi' : 'Student';
+          const text = typeof h?.text === 'string' ? h.text.trim().slice(0, 300) : '';
+          return text ? `${role}: ${text}` : '';
+        })
+        .filter(Boolean)
+        .join('\n');
+
+      if (!message && !base64Image) {
+        return res.status(400).json({ error: 'Send a message or camera frame so Lumi can respond.' });
+      }
+      if (base64Image && base64Image.length > 3_500_000) {
+        return res.status(400).json({ error: 'Camera snapshot is too large.' });
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Reply strictly in warm, simple conversational English.',
+        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm friendly tone and NO Urdu mixing.',
+        ur: 'Reply strictly in natural, warm conversational Urdu script (اردو: آپ، بہت اچھا، شاباش) suitable for speaking aloud.',
+        'ur-latn': 'Reply strictly in warm, friendly Roman Urdu (e.g., "Aap bilkul theek kar rahe hain, chalo mil kar solve karte hain!").',
+      };
+
+      const systemPrompt = `You are Lumi, a cheerful, caring mini study-buddy robot sitting in the corner of the Learnova study app.
+${studentName ? `The student's name is ${studentName}.` : ''}
+They are currently on: "${pageTitle}" (route: ${currentRoute}).
+
+${langRules[targetLang]}
+
+Rules:
+- Keep "reply" VERY short, easy, friendly, and conversational (1 to 3 short sentences, max 45 words) so it feels natural when spoken aloud!
+- Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
+- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive study friend (e.g., encourage them, suggest a quick water break if tired, or offer simple step-by-step help if confused). If face isn't clearly visible, set "expression" to "neutral" and respond kindly to their study context.
+- Also provide a super short 1-line "quickTip" (max 12 words) in the same language.
+- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/study-planner", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mistake-vault", "/mock-exam", "/formula-studio", "/mind-map", "/audio-revision", ""]. Otherwise use "".
+
+Return ONLY valid JSON:
+{
+  "expression": "focused | happy | confused | tired | stressed | curious | neutral",
+  "robotMood": "happy | encouraging | thinking | focused | caring | curious",
+  "reply": "Short warm spoken reply...",
+  "quickTip": "Short 1-line study tip",
+  "suggestedRoute": ""
+}`;
+
+      const userPrompt = [
+        historyLines ? `Recent chat:\n${historyLines}` : '',
+        message
+          ? `Student says: "${message}"`
+          : 'Look gently at the student camera snapshot and give a short, friendly study check-in or tip for what they are studying right now.',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const parseBuddyJson = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          const s = cleaned.indexOf('{');
+          const e = cleaned.lastIndexOf('}');
+          if (s !== -1 && e > s) {
+            try {
+              parsed = JSON.parse(cleaned.slice(s, e + 1));
+            } catch {}
+          }
+        }
+        if (!parsed || typeof parsed !== 'object') {
+          throw new OpenRouterProxyError('Lumi could not compose a reply. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+
+        const validExpressions = new Set(['focused', 'happy', 'confused', 'tired', 'stressed', 'curious', 'neutral']);
+        const validMoods = new Set(['happy', 'encouraging', 'thinking', 'focused', 'caring', 'curious']);
+        const validRoutes = new Set([
+          '/study-planner',
+          '/mcqs',
+          '/explainer',
+          '/handwritten-grader',
+          '/viva-examiner',
+          '/quiz-battle',
+          '/mistake-vault',
+          '/mock-exam',
+          '/formula-studio',
+          '/mind-map',
+          '/audio-revision',
+        ]);
+
+        const expression = validExpressions.has(parsed.expression) ? parsed.expression : 'neutral';
+        const robotMood = validMoods.has(parsed.robotMood) ? parsed.robotMood : 'encouraging';
+        const reply = String(parsed.reply || '')
+          .replace(/[#*`]+/g, '')
+          .trim()
+          .slice(0, 420);
+        if (!reply) {
+          throw new OpenRouterProxyError('Lumi returned an empty reply.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        const quickTip = String(parsed.quickTip || '')
+          .replace(/[#*`]+/g, '')
+          .trim()
+          .slice(0, 120);
+        const rawRoute = String(parsed.suggestedRoute || '').trim();
+        const suggestedRoute = validRoutes.has(rawRoute) ? rawRoute : '';
+
+        return { expression, robotMood, reply, quickTip, suggestedRoute };
+      };
+
+      const result = await executeWithAiFallback(
+        async () => {
+          const parts: OpenRouterContentPart[] = [];
+          if (base64Image) {
+            parts.push({ type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } });
+          }
+          parts.push({ type: 'text', text: userPrompt });
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: parts },
+            ],
+            true,
+            true,
+            500
+          );
+          return parseBuddyJson(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const parts: any[] = [];
+          if (base64Image) {
+            parts.push({ inlineData: { mimeType, data: base64Image } });
+          }
+          parts.push({ text: userPrompt });
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: { parts },
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  expression: { type: Type.STRING },
+                  robotMood: { type: Type.STRING },
+                  reply: { type: Type.STRING },
+                  quickTip: { type: Type.STRING },
+                  suggestedRoute: { type: Type.STRING },
+                },
+                required: ['expression', 'robotMood', 'reply'],
+              },
+            },
+          });
+          return parseBuddyJson(response.text || '{}');
+        }
+      );
+
+      return res.json(result);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/buddy-coach');
     }
   });
 

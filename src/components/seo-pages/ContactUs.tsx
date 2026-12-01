@@ -26,8 +26,8 @@ export default function ContactUs() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Contact Us - Direct Support Channels | Learnify"
-        description="Reach out to the Learnify support team. Submit inquiries, share feedback, report simulation bugs, or request mentor partnerships."
+        title="Contact Us - Direct Support Channels | Learnova"
+        description="Reach out to the Learnova support team. Submit inquiries, share feedback, report simulation bugs, or request mentor partnerships."
         canonicalPath="/contact-us"
       />
       <Header />

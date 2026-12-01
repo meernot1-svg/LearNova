@@ -612,7 +612,7 @@ export default function VivaExaminer() {
         skipFonts: true,
       });
       const link = document.createElement('a');
-      link.download = `learnify-viva-scorecard-${Date.now()}.png`;
+      link.download = `learnova-viva-scorecard-${Date.now()}.png`;
       link.href = dataUrl;
       link.click();
       showToast({ variant: 'success', title: 'Viva Report Saved', message: 'Downloaded oral viva scorecard PNG.' });

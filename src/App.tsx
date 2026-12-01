@@ -26,6 +26,11 @@ import StudyPlanner from './components/StudyPlanner';
 import HandwrittenGrader from './components/HandwrittenGrader';
 import VivaExaminer from './components/VivaExaminer';
 import QuizBattleRoom from './components/QuizBattleRoom';
+import MistakeVault from './components/MistakeVault';
+import BoardMockExam from './components/BoardMockExam';
+import FormulaStudio from './components/FormulaStudio';
+import MindMapStudio from './components/MindMapStudio';
+import PodcastRevision from './components/PodcastRevision';
 
 // SEO and Public Pages
 import FreeQuizMaker from './components/seo-pages/FreeQuizMaker';
@@ -153,6 +158,36 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
 
+        <Route path="/mistake-vault" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><MistakeVault /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/mock-exam" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><BoardMockExam /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/formula-studio" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><FormulaStudio /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/mind-map" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><MindMapStudio /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/audio-revision" element={
+          <ProtectedRoute>
+            <AppLayout><PageWrapper><PodcastRevision /></PageWrapper></AppLayout>
+          </ProtectedRoute>
+        } />
+
         <Route path="/predictor" element={<Navigate to="/sindhi-voice-explainer" replace />} />
 
         {/* Public SEO Feature Pages */}
@@ -184,10 +219,10 @@ function AppRoutes() {
 function PageWrapper({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 1.02 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="h-full w-full"
     >
       {children}
@@ -197,6 +232,7 @@ function PageWrapper({ children }: { children: React.ReactNode }) {
 
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastContainer } from './components/ToastContainer';
+import MiniStudyBuddy from './components/MiniStudyBuddy';
 
 export default function App() {
   return (
@@ -206,6 +242,7 @@ export default function App() {
           <AuthProvider>
             <Router>
               <AppRoutes />
+              <MiniStudyBuddy />
               <ToastContainer />
             </Router>
           </AuthProvider>

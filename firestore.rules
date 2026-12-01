@@ -510,5 +510,116 @@ service cloud.firestore {
       allow delete: if isEmailVerified() && isValidBattleId(roomCode) &&
                       (existing().hostId == request.auth.uid || isAdmin());
     }
+
+    // 11. Mistake Vault (Spaced-Repetition Deck)
+    match /mistakeVault/{mistakeId} {
+      function isValidMistakeVaultItem(data) {
+        return data.keys().hasAll([
+                 'id', 'userId', 'subject', 'source', 'question',
+                 'studentAnswer', 'correctAnswer', 'explanation',
+                 'intervalDays', 'repetitions', 'mastered',
+                 'nextReviewAt', 'createdAt', 'updatedAt'
+               ]) &&
+               data.keys().hasOnly([
+                 'id', 'userId', 'subject', 'source', 'question',
+                 'studentAnswer', 'correctAnswer', 'explanation',
+                 'intervalDays', 'repetitions', 'mastered',
+                 'nextReviewAt', 'createdAt', 'updatedAt'
+               ]) &&
+               data.id is string && data.id == mistakeId && isValidId(data.id) &&
+               data.userId is string && isValidId(data.userId) &&
+               data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+               data.source in ['mcq', 'battle', 'grader', 'manual'] &&
+               data.question is string && data.question.size() >= 1 && data.question.size() <= 600 &&
+               data.studentAnswer is string && data.studentAnswer.size() <= 400 &&
+               data.correctAnswer is string && data.correctAnswer.size() >= 1 && data.correctAnswer.size() <= 400 &&
+               data.explanation is string && data.explanation.size() <= 800 &&
+               data.intervalDays is int && data.intervalDays >= 0 && data.intervalDays <= 365 &&
+               data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 100 &&
+               data.mastered is bool &&
+               data.nextReviewAt is timestamp &&
+               data.createdAt is timestamp &&
+               data.updatedAt is timestamp;
+      }
+
+      allow get: if isSignedIn() && isValidId(mistakeId) &&
+                   (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isEmailVerified() && isValidId(mistakeId) && isValidMistakeVaultItem(incoming()) &&
+                      incoming().userId == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(mistakeId) && isValidMistakeVaultItem(incoming()) &&
+                      (existing().userId == request.auth.uid || isAdmin()) &&
+                      incoming().id == existing().id &&
+                      incoming().userId == existing().userId &&
+                      incoming().source == existing().source &&
+                      incoming().question == existing().question &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().updatedAt == request.time &&
+                      incoming().diff(existing()).affectedKeys().hasOnly([
+                        'intervalDays', 'repetitions', 'mastered', 'nextReviewAt', 'explanation', 'updatedAt'
+                      ]);
+      allow delete: if isEmailVerified() && isValidId(mistakeId) &&
+                      (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 12. Stored Files (Chunked upload storage when Firebase Storage bucket is unavailable)
+    match /storedFiles/{fileId} {
+      function isValidStoredFile(data) {
+        return data.keys().hasAll(['id', 'fileName', 'mimeType', 'sizeBytes', 'chunkCount', 'uploadedBy', 'createdAt']) &&
+               data.keys().hasOnly(['id', 'fileName', 'mimeType', 'sizeBytes', 'chunkCount', 'uploadedBy', 'createdAt']) &&
+               data.id is string && data.id == fileId && isValidId(data.id) &&
+               data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+               data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+               data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 12582912 &&
+               data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 26 &&
+               data.uploadedBy is string && isValidId(data.uploadedBy) &&
+               data.createdAt is timestamp;
+      }
+
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if isSignedIn() && (resource.data.uploadedBy == request.auth.uid || isAdmin());
+      allow create: if isEmailVerified() && isValidId(fileId) && isValidStoredFile(incoming()) &&
+                      incoming().uploadedBy == request.auth.uid &&
+                      incoming().createdAt == request.time &&
+                      (isMentor() || isAdmin());
+      allow update: if false;
+      allow delete: if isEmailVerified() && isValidId(fileId) &&
+                      (isAdmin() || (isMentor() && existing().uploadedBy == request.auth.uid));
+
+      match /chunks/{chunkId} {
+        function isValidStoredFileChunk(data) {
+          return data.keys().hasAll(['id', 'index', 'data', 'uploadedBy', 'createdAt']) &&
+                 data.keys().hasOnly(['id', 'index', 'data', 'uploadedBy', 'createdAt']) &&
+                 data.id is string && data.id == chunkId && isValidId(data.id) &&
+                 data.index is int && data.index >= 0 && data.index <= 25 &&
+                 data.data is string && data.data.size() >= 1 && data.data.size() <= 750000 &&
+                 data.uploadedBy is string && isValidId(data.uploadedBy) &&
+                 data.createdAt is timestamp;
+        }
+
+        function parentFileExists() {
+          return exists(/databases/$(database)/documents/storedFiles/$(fileId));
+        }
+
+        function parentFile() {
+          return get(/databases/$(database)/documents/storedFiles/$(fileId)).data;
+        }
+
+        allow get: if isSignedIn() && isValidId(fileId) && isValidId(chunkId) && parentFileExists();
+        allow create: if isEmailVerified() && isValidId(fileId) && isValidId(chunkId) &&
+                        parentFileExists() &&
+                        isValidStoredFileChunk(incoming()) &&
+                        incoming().uploadedBy == request.auth.uid &&
+                        parentFile().uploadedBy == request.auth.uid &&
+                        incoming().index < parentFile().chunkCount &&
+                        incoming().createdAt == request.time &&
+                        (isMentor() || isAdmin());
+        allow update: if false;
+        allow delete: if isEmailVerified() && isValidId(fileId) && isValidId(chunkId) &&
+                        (isAdmin() || (isMentor() && existing().uploadedBy == request.auth.uid));
+      }
+    }
   }
 }

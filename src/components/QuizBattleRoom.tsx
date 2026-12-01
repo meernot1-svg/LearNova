@@ -14,6 +14,7 @@ import {
   Trophy,
   Users,
   XCircle,
+  BookmarkPlus,
 } from 'lucide-react';
 import {
   collection,
@@ -32,6 +33,7 @@ import { useAuth } from '../hooks/useAuth';
 import { LANGUAGE_OPTIONS, type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { aiService, type QuizBattleQuestion } from '../services/ai';
+import { learningDataService } from '../services/learningData';
 import { showToast } from '../lib/toastBus';
 
 interface QuizBattleDoc {
@@ -113,6 +115,8 @@ export default function QuizBattleRoom() {
 
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(20);
+  const [savingBattleVault, setSavingBattleVault] = useState(false);
+  const [battleVaultSaved, setBattleVaultSaved] = useState(false);
   const autoAdvanceLockRef = useRef<string>('');
 
   const playerName = useMemo(() => {
@@ -847,7 +851,7 @@ export default function QuizBattleRoom() {
                 ? isHost
                   ? 'Click Start 10-Question Sprint whenever you are both ready.'
                   : 'Connected! Waiting for the host to start the 10-question sprint.'
-                : `Share code ${room.roomCode} with your classmate so they can join from their Learnify account.`}
+                : `Share code ${room.roomCode} with your classmate so they can join from their Learnova account.`}
             </p>
           </div>
 
@@ -1062,9 +1066,66 @@ export default function QuizBattleRoom() {
 
           {/* Joint 10-Question Answer & Explanation Review */}
           <div dir={isRtl ? 'rtl' : 'ltr'} className="bg-card border border-border rounded-2xl p-6 md:p-8 space-y-6">
-            <h3 className="text-lg font-bold text-foreground">
-              Joint Post-Battle Explanation Review ({totalQuestions} Questions)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-bold text-foreground">
+                Joint Post-Battle Explanation Review ({totalQuestions} Questions)
+              </h3>
+              <button
+                type="button"
+                dir="ltr"
+                disabled={savingBattleVault || battleVaultSaved}
+                onClick={async () => {
+                  const myArr = isHost ? room.hostAnswers : room.guestAnswers;
+                  const missed = room.questions
+                    .map((q, idx) => ({ q, chosen: myArr?.[idx] ?? -1 }))
+                    .filter((item) => item.chosen !== item.q.correctIndex)
+                    .map((item) => ({
+                      subject: room.subject,
+                      source: 'battle' as const,
+                      question: item.q.question,
+                      studentAnswer: item.chosen >= 0 ? item.q.options[item.chosen] || '' : 'Timed Out',
+                      correctAnswer: item.q.options[item.q.correctIndex] || 'Correct option',
+                      explanation: item.q.explanation,
+                    }));
+                  if (missed.length === 0) {
+                    showToast({ variant: 'success', title: '100% Accuracy', message: 'You had zero mistakes in this sprint!' });
+                    setBattleVaultSaved(true);
+                    return;
+                  }
+                  setSavingBattleVault(true);
+                  try {
+                    const saved = await learningDataService.batchSaveMistakesToVault(missed);
+                    setBattleVaultSaved(true);
+                    showToast({
+                      variant: 'success',
+                      title: 'Saved to Mistake Vault',
+                      message:
+                        saved.length > 0
+                          ? `Added ${saved.length} battle mistake${saved.length > 1 ? 's' : ''} for spaced review.`
+                          : 'Missed questions are already saved in your Mistake Vault.',
+                    });
+                  } catch (err: any) {
+                    showToast({
+                      variant: 'error',
+                      title: 'Save Failed',
+                      message: err?.message || 'Could not save battle mistakes.',
+                    });
+                  } finally {
+                    setSavingBattleVault(false);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold flex items-center gap-1.5 hover:bg-primary/90 disabled:opacity-60"
+              >
+                <BookmarkPlus size={14} />
+                <span>
+                  {savingBattleVault
+                    ? 'Saving...'
+                    : battleVaultSaved
+                    ? 'Saved to Mistake Vault'
+                    : 'Save Missed to Mistake Vault'}
+                </span>
+              </button>
+            </div>
 
             <div className="divide-y divide-border">
               {room.questions.map((q, idx) => {

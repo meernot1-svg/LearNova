@@ -38,7 +38,7 @@ const SOLVER_MODES: Array<{
     label: 'All-in-One Solver',
     shortDesc: 'Math, homework, concepts & diagrams',
     instruction:
-      'You are Learnify AI Homework Solver & Concept Tutor. Solve math equations, algebra, calculus, physics/chemistry numericals, homework questions (from pasted text or uploaded photos/PDFs), and conceptual or diagram questions clearly. For math or numerical problems, structure the response clearly into Given Data, Formula/Method, Step-by-Step Solution, Final Answer (bolded), and Verification (translate these headings into the requested output language). For conceptual or diagram questions, explain each labeled part and mechanism clearly. Include a valid SVG diagram inside a ```svg block (with explicit viewBox="0 0 560 320" and clear dark text labels on a clean canvas) ONLY when a diagram genuinely helps explain the solution. Do NOT output ```mermaid blocks.',
+      'You are Learnova AI Homework Solver & Concept Tutor. Solve math equations, algebra, calculus, physics/chemistry numericals, homework questions (from pasted text or uploaded photos/PDFs), and conceptual or diagram questions clearly. For math or numerical problems, structure the response clearly into Given Data, Formula/Method, Step-by-Step Solution, Final Answer (bolded), and Verification (translate these headings into the requested output language). For conceptual or diagram questions, explain each labeled part and mechanism clearly. Include a valid SVG diagram inside a ```svg block (with explicit viewBox="0 0 560 320" and clear dark text labels on a clean canvas) ONLY when a diagram genuinely helps explain the solution. Do NOT output ```mermaid blocks.',
     defaultPrompt:
       'Analyze the uploaded material carefully. If it contains math equations or homework questions, solve every question completely step-by-step. If it shows a diagram or scientific concept, explain every labeled part and principle clearly.',
   },
@@ -562,7 +562,7 @@ export default function Explainer() {
       const langMeta = LANGUAGE_OPTIONS.find((l) => l.code === exportLang) || LANGUAGE_OPTIONS[0];
       const questionLine =
         submittedPrompt.trim() || (fileData ? `Uploaded material: ${fileData.name}` : 'Study Solution');
-      const kickerText = `Learnify Study Sheet · ${modeLabel} · ${langMeta.nativeLabel}`;
+      const kickerText = `Learnova Study Sheet · ${modeLabel} · ${langMeta.nativeLabel}`;
 
       exportStage = document.createElement('div');
       exportStage.setAttribute('aria-hidden', 'true');
@@ -769,7 +769,7 @@ export default function Explainer() {
       }
 
       const link = document.createElement('a');
-      link.download = `learnify-solution-${exportLang}-${Date.now()}.png`;
+      link.download = `learnova-solution-${exportLang}-${Date.now()}.png`;
       link.href = dataUrl;
       link.click();
 

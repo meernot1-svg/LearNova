@@ -7,8 +7,8 @@ export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Privacy Policy - AdSense Compliant | Learnify"
-        description="Review the Learnify privacy policy. Learn about how we manage user data, our strict security measures, cookie usage, and Google AdSense partner terms."
+        title="Privacy Policy - AdSense Compliant | Learnova"
+        description="Review the Learnova privacy policy. Learn about how we manage user data, our strict security measures, cookie usage, and Google AdSense partner terms."
         canonicalPath="/privacy-policy"
       />
       <Header />
@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
           <section className="space-y-3">
             <h2 className="text-xl font-black text-foreground uppercase tracking-wider">1. Information We Collect</h2>
             <p>
-              At Learnify, we prioritize our users' digital security and data transparency. We collect individual identifiers when you choose to register, such as your name and email address. In addition, our systems automatically collect network diagnostic details (IP address, browser metadata, operating system configs, and diagnostic telemetry) to guarantee stable connectivity with our virtual science servers.
+              At Learnova, we prioritize our users' digital security and data transparency. We collect individual identifiers when you choose to register, such as your name and email address. In addition, our systems automatically collect network diagnostic details (IP address, browser metadata, operating system configs, and diagnostic telemetry) to guarantee stable connectivity with our virtual science servers.
             </p>
           </section>
 
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
               This section contains critical disclosures regarding third-party vendors and tracking mechanisms:
             </p>
             <ul className="list-disc pl-6 space-y-2">
-              <li><strong>Google AdSense & DoubleClick Cookies:</strong> Google, as a third-party advertising vendor, utilizes cookies to serve personalized advertisements across our public resource pages based on your browsing history on Learnify and other external platforms.</li>
+              <li><strong>Google AdSense & DoubleClick Cookies:</strong> Google, as a third-party advertising vendor, utilizes cookies to serve personalized advertisements across our public resource pages based on your browsing history on Learnova and other external platforms.</li>
               <li><strong>The DART Cookie:</strong> Google's use of advertising cookies enables it and its partner network to serve targeted ads to our users based on their visits to our site and other sites on the internet.</li>
               <li><strong>Opting Out:</strong> You may choose to opt-out of personalized advertising and interest-based tracking at any time by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Ads Settings</a>. Alternatively, you can block cookie scripts via your standard browser configurations.</li>
             </ul>
@@ -65,7 +65,7 @@ export default function PrivacyPolicy() {
               For legal inquiries regarding our privacy standards, database security protocols, or cookie-consent policies, please reach out directly via:
             </p>
             <div className="p-4 bg-muted border border-border rounded-xl text-xs font-mono text-foreground space-y-1">
-              <div>Entity: LEARNIFY CORE SYSTEMS</div>
+              <div>Entity: LEARNOVA CORE SYSTEMS</div>
               <div>Privacy Officer: Safiullah</div>
               <div>Email: meernot1@gmail.com</div>
             </div>

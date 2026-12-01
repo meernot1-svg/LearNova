@@ -52,7 +52,7 @@ function notifyAiFailure(title: string, message: string, dedupeKey: string): voi
 
 async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const offlineMsg = 'You appear to be offline. Connect to the internet to reach Learnify AI.';
+    const offlineMsg = 'You appear to be offline. Connect to the internet to reach Learnova AI.';
     notifyAiFailure('AI Service Unreachable', offlineMsg, 'ai-offline');
     throw new AiServiceError(offlineMsg, 0, 'AI_OFFLINE', true);
   }
@@ -371,6 +371,71 @@ export const aiService = {
     const data = await postJson<{ questions: QuizBattleQuestion[] }>('/api/ai/quiz-battle-questions', params);
     return data.questions || [];
   },
+
+  async generateMockExam(params: {
+    subject: string;
+    boardStandard: string;
+    chapterOrTopic: string;
+    notesText?: string;
+    language?: string;
+  }): Promise<MockExamPaper> {
+    return await postJson('/api/ai/mock-exam', {
+      action: 'generate',
+      ...params,
+    });
+  },
+
+  async gradeMockExam(params: {
+    subject: string;
+    boardStandard: string;
+    language?: string;
+    examPaper: MockExamPaper;
+    sectionAScore: number;
+    sectionBAnswers: Record<string, string>;
+    sectionCAnswerText?: string;
+    sectionCPhotoBase64?: string;
+    sectionCPhotoMimeType?: string;
+  }): Promise<MockExamGradeResult> {
+    return await postJson('/api/ai/mock-exam', {
+      action: 'grade',
+      ...params,
+    });
+  },
+
+  async generateMindMap(params: {
+    topic?: string;
+    subject: string;
+    notesText?: string;
+    base64Data?: string;
+    mimeType?: string;
+    language?: string;
+  }): Promise<MindMapResult> {
+    return await postJson('/api/ai/mindmap', params);
+  },
+
+  async generateAudioPodcast(params: {
+    topic?: string;
+    subject: string;
+    notesText?: string;
+    base64Data?: string;
+    mimeType?: string;
+    language?: string;
+  }): Promise<AudioPodcastResult> {
+    return await postJson('/api/ai/audio-podcast', params);
+  },
+
+  async buddyCoach(params: {
+    message?: string;
+    base64Image?: string;
+    mimeType?: string;
+    currentRoute?: string;
+    pageTitle?: string;
+    studentName?: string;
+    language?: string;
+    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<BuddyCoachResult> {
+    return await postJson('/api/ai/buddy-coach', params);
+  },
 };
 
 export interface HandwrittenGradeResult {
@@ -422,5 +487,90 @@ export interface QuizBattleQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+}
+
+export interface MockExamPaper {
+  title: string;
+  recommendedMinutes: number;
+  totalMarks: number;
+  sectionA: Array<{
+    id: string;
+    question: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  }>;
+  sectionB: Array<{
+    id: string;
+    question: string;
+    marks: number;
+    hint: string;
+  }>;
+  sectionC: {
+    id: string;
+    question: string;
+    marks: number;
+    rubricHints: string[];
+  };
+}
+
+export interface MockExamGradeResult {
+  sectionAEarned: number;
+  sectionAMax: number;
+  sectionBResults: Array<{
+    id: string;
+    question: string;
+    earned: number;
+    max: number;
+    feedback: string;
+    modelAnswer: string;
+  }>;
+  sectionCResult: {
+    earned: number;
+    max: number;
+    feedback: string;
+    modelSolutionMarkdown: string;
+  };
+  totalEarned: number;
+  totalMax: number;
+  percentage: number;
+  gradeLabel: string;
+  examinerSummary: string;
+  revisionAdvice: string[];
+}
+
+export interface MindMapResult {
+  title: string;
+  centralConcept: string;
+  branches: Array<{
+    label: string;
+    summary: string;
+    colorKey: 'sky' | 'emerald' | 'violet' | 'amber' | 'rose' | 'cyan';
+    children: Array<{
+      label: string;
+      detail: string;
+    }>;
+  }>;
+  revisionTip: string;
+}
+
+export interface AudioPodcastResult {
+  title: string;
+  durationLabel: string;
+  topicSummary: string;
+  segments: Array<{
+    speaker: 'Host' | 'Tutor';
+    line: string;
+  }>;
+  fullSpokenScript: string;
+  keyBullets: string[];
+}
+
+export interface BuddyCoachResult {
+  expression: 'focused' | 'happy' | 'confused' | 'tired' | 'stressed' | 'curious' | 'neutral';
+  robotMood: 'happy' | 'encouraging' | 'thinking' | 'focused' | 'caring' | 'curious';
+  reply: string;
+  quickTip: string;
+  suggestedRoute: string;
 }
 

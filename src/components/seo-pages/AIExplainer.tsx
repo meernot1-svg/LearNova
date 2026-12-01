@@ -64,7 +64,7 @@ export default function AIExplainer() {
         "name": "How does the AI Explainer simplify complex ideas?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The Learnify AI Explainer translates dense scientific equations and concepts into digestible visual analogies, making advanced science topics intuitive for students of all levels."
+          "text": "The Learnova AI Explainer translates dense scientific equations and concepts into digestible visual analogies, making advanced science topics intuitive for students of all levels."
         }
       },
       {
@@ -81,8 +81,8 @@ export default function AIExplainer() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="AI Explainer - Simplify Hard Science Concepts | Learnify"
-        description="Decode dense scientific terms, mathematical proofs, and chemistry reactions instantly. The Learnify AI explainer translates complex topics into intuitive analogies."
+        title="AI Explainer - Simplify Hard Science Concepts | Learnova"
+        description="Decode dense scientific terms, mathematical proofs, and chemistry reactions instantly. The Learnova AI explainer translates complex topics into intuitive analogies."
         canonicalPath="/ai-explainer"
         schema={faqSchema}
       />
@@ -126,9 +126,9 @@ export default function AIExplainer() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify AI Explainer?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova AI Explainer?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>ai explainer</strong> is a cognitive bridge built to dismantle academic intimidation. In STEM fields, concepts are frequently taught using highly clinical notation that ignores human cognitive architecture. Our system reverses this by anchoring advanced concepts inside familiar, real-world schemas.
+                The Learnova <strong>ai explainer</strong> is a cognitive bridge built to dismantle academic intimidation. In STEM fields, concepts are frequently taught using highly clinical notation that ignores human cognitive architecture. Our system reverses this by anchoring advanced concepts inside familiar, real-world schemas.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By processing raw text inputs, the AI parses complex terminology and extracts the fundamental relationship. It then synthesizes customized, highly visual analogies that map directly to the brain's existing mental pathways. This strategy drastically lowers cognitive load and dramatically improves long-term recall metrics.

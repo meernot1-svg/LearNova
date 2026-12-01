@@ -27,11 +27,14 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { signOut as firebaseSignOut } from 'firebase/auth';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { format } from 'date-fns';
 import { useAuth } from '../hooks/useAuth';
 import { dbService, isAdminEmail } from '../services/db';
-import { auth, db, signInWithGoogle, storage } from '../lib/firebase';
+import {
+  isFirebaseStorageAvailable,
+  uploadStudyFile,
+} from '../services/fileUpload';
+import { auth, db, signInWithGoogle } from '../lib/firebase';
 import { Course, Material, Progress, Subject, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import Header from './Header';
@@ -882,8 +885,6 @@ function AdminStat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-
 function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -905,73 +906,6 @@ function deriveTitleFromFilename(name: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 100);
-}
-
-function uploadFileToFirebaseStorage(
-  file: File,
-  kind: 'video' | 'pdf' | 'book',
-  onProgress: (pct: number) => void
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (file.size > MAX_UPLOAD_BYTES) {
-      reject(new Error('File size exceeds the 50 MB limit.'));
-      return;
-    }
-
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const folder = kind === 'video' ? 'videos' : 'materials';
-    const storageRef = ref(storage, `${folder}/${Date.now()}_${safeName}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
-
-    let lastPct = 0;
-    let stallTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
-      if (lastPct < 2) {
-        try {
-          uploadTask.cancel();
-        } catch {
-          // Ignore cancel errors
-        }
-        reject(
-          new Error(
-            'Storage upload stalled. Verify Firebase Storage is enabled for this project or paste a direct HTTPS link instead.'
-          )
-        );
-      }
-    }, 12000);
-
-    const clearStall = () => {
-      if (stallTimer) {
-        clearTimeout(stallTimer);
-        stallTimer = null;
-      }
-    };
-
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const pct = snapshot.totalBytes > 0
-          ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
-          : 0;
-        lastPct = pct;
-        onProgress(pct);
-        if (pct >= 2) clearStall();
-      },
-      (err) => {
-        clearStall();
-        reject(new Error(err?.message || 'File upload failed.'));
-      },
-      async () => {
-        clearStall();
-        try {
-          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-          onProgress(100);
-          resolve(downloadURL);
-        } catch (err: any) {
-          reject(new Error(err?.message || 'Failed to retrieve uploaded file URL.'));
-        }
-      }
-    );
-  });
 }
 
 interface StagedCourseUpload {
@@ -1011,6 +945,19 @@ function AdminPublishModal({
 
   const singleFileInputRef = useRef<HTMLInputElement>(null);
   const courseFileInputRef = useRef<HTMLInputElement>(null);
+  const [maxUploadMb, setMaxUploadMb] = useState(12);
+
+  useEffect(() => {
+    let active = true;
+    isFirebaseStorageAvailable()
+      .then((avail) => {
+        if (active) setMaxUploadMb(avail ? 50 : 12);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const subjectExistingMaterials = useMemo(
     () => existingMaterials.filter((m) => m.subject === subject),
@@ -1046,7 +993,7 @@ function AdminPublishModal({
     setUploading(true);
     setUploadProgress(0);
     try {
-      const downloadUrl = await uploadFileToFirebaseStorage(file, kind, setUploadProgress);
+      const { url: downloadUrl } = await uploadStudyFile(file, kind, setUploadProgress);
       setUrl(downloadUrl);
       setUploadedFileMeta({ name: file.name, size: file.size });
       if (!title.trim()) {
@@ -1076,7 +1023,7 @@ function AdminPublishModal({
         }
         const detectedType: 'video' | 'pdf' = isVideo ? 'video' : 'pdf';
         setUploadProgress(0);
-        const downloadUrl = await uploadFileToFirebaseStorage(file, detectedType, setUploadProgress);
+        const { url: downloadUrl } = await uploadStudyFile(file, detectedType, setUploadProgress);
         setCourseUploads((prev) => [
           ...prev,
           {
@@ -1376,10 +1323,10 @@ function AdminPublishModal({
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         {kind === 'video'
-                          ? 'MP4, WebM, MOV up to 50 MB'
+                          ? `MP4, WebM, MOV up to ${maxUploadMb} MB`
                           : kind === 'pdf'
-                            ? 'PDF up to 50 MB'
-                            : 'PDF, EPUB, DOC up to 50 MB'}
+                            ? `PDF up to ${maxUploadMb} MB`
+                            : `PDF, EPUB, DOC up to ${maxUploadMb} MB`}
                       </span>
                     </button>
                   )}
@@ -1442,7 +1389,7 @@ function AdminPublishModal({
                     className="w-full p-4 rounded-xl border border-dashed border-border bg-background hover:bg-muted/50 transition-colors flex items-center justify-center gap-2 text-xs font-medium text-foreground"
                   >
                     <Upload size={15} className="text-primary shrink-0" />
-                    <span>Upload PDF or Video files from local storage (up to 50 MB each)</span>
+                    <span>Upload PDF or Video files from local storage (up to {maxUploadMb} MB each)</span>
                   </button>
                 )}
 

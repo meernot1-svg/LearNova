@@ -11,7 +11,7 @@ export default function Footer() {
         <div className="flex flex-col gap-4">
           <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tighter uppercase italic text-primary">
             <Logo className="w-10 h-10 shadow-xl shadow-primary/10" />
-            Learnify
+            Learnova
           </Link>
           <p className="text-sm text-muted-foreground font-medium leading-relaxed max-w-xs">
             The ultimate ecosystem for interactive mastery. Engineered for deep-learning retention, high-fidelity STEM simulations, and dynamic AI-powered training.
@@ -71,7 +71,7 @@ export default function Footer() {
             </li>
             <li>
               <Link to="/blog" className="text-muted-foreground hover:text-primary transition-colors">
-                Learnify Blog
+                Learnova Blog
               </Link>
             </li>
           </ul>
@@ -114,7 +114,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto pt-10 border-t border-border/50 flex flex-col sm:flex-row justify-between items-center gap-6">
         <div className="flex flex-col items-center sm:items-start gap-1.5">
           <div className="text-xs font-medium text-muted-foreground text-center sm:text-left">
-            © 2026 LEARNIFY CORE SYSTEMS. All rights reserved.
+            © 2026 LEARNOVA CORE SYSTEMS. All rights reserved.
           </div>
           <div className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/30">
             Created by <span className="text-primary italic font-extrabold">Safiullah</span>

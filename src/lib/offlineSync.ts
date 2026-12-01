@@ -266,7 +266,7 @@ export function downloadStudyPackFile(subjectKey: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `learnify-${subjectKey}-offline-pack.md`;
+  a.download = `learnova-${subjectKey}-offline-pack.md`;
   a.click();
   URL.revokeObjectURL(url);
 }

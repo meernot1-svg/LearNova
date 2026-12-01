@@ -37,7 +37,7 @@ export default function LandingPage() {
       "@context": "https://schema.org",
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
-      "name": "Learnify",
+      "name": "Learnova",
       "url": SITE_URL,
       "logo": "https://lh3.googleusercontent.com/d/1mjlHJVtQeSVVmtFMkFwLLCs_ZRMfaOrf",
       "sameAs": []
@@ -47,7 +47,7 @@ export default function LandingPage() {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       "url": SITE_URL,
-      "name": "Learnify",
+      "name": "Learnova",
       "description": "Smart Virtual Labs & AI Learning Platform",
       "publisher": {
         "@id": `${SITE_URL}/#organization`
@@ -58,8 +58,8 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden selection:bg-primary/30">
       <SEO 
-        title="Learnify | Free AI Quiz Maker & Interactive Chemistry Lab Online"
-        description="Master science and tech with Learnify: featuring interactive physics and chemistry virtual labs, AI-powered quiz makers, study reminders, and direct mentoring."
+        title="Learnova | Free AI Quiz Maker & Interactive Chemistry Lab Online"
+        description="Master science and tech with Learnova: featuring interactive physics and chemistry virtual labs, AI-powered quiz makers, study reminders, and direct mentoring."
         canonicalPath="/"
         schema={homepageSchema}
       />
@@ -79,7 +79,7 @@ export default function LandingPage() {
             <div className="relative">
               <img 
                 src="https://lh3.googleusercontent.com/d/1mjlHJVtQeSVVmtFMkFwLLCs_ZRMfaOrf"
-                alt="Learnify Mascot"
+                alt="Learnova Mascot"
                 className="w-[600px] md:w-[1000px] h-auto drop-shadow-[0_40px_80px_rgba(244,180,0,0.5)] brightness-110"
                 referrerPolicy="no-referrer"
               />
@@ -100,7 +100,7 @@ export default function LandingPage() {
               <span className="text-[#f4b400]">Potential</span>
             </h1>
             <h2 className="text-[35px] sm:text-[55px] md:text-[90px] leading-none text-foreground font-[800] m-0 tracking-tighter mb-10 opacity-90">
-              with Learnify
+              with Learnova
             </h2>
             
             <motion.p 
@@ -109,7 +109,7 @@ export default function LandingPage() {
               transition={{ delay: 0.6 }}
               className="text-[16px] sm:text-[20px] md:text-[22px] text-muted-foreground/90 max-w-2xl mx-auto mb-14 font-medium leading-relaxed px-4"
             >
-              Learnify is the ultimate ecosystem for interactive mastery. 
+              Learnova is the ultimate ecosystem for interactive mastery. 
               Engineered for deep-learning retention and high-frequency engagement.
             </motion.p>
             

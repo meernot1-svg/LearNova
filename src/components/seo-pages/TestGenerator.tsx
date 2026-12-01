@@ -43,7 +43,7 @@ export default function TestGenerator() {
         "name": "What formats can the test generator export to?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "The Learnify test generator supports standard PDF exports, formatted TXT files for manual printing, and raw JSON arrays that can be imported directly into virtual learning platforms."
+          "text": "The Learnova test generator supports standard PDF exports, formatted TXT files for manual printing, and raw JSON arrays that can be imported directly into virtual learning platforms."
         }
       },
       {
@@ -51,7 +51,7 @@ export default function TestGenerator() {
         "name": "Can I save my generated tests to reuse them next semester?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! Once you log into the Learnify workspace, all generated tests, question banks, and keys are securely persisted in your personal library for future iterations."
+          "text": "Yes! Once you log into the Learnova workspace, all generated tests, question banks, and keys are securely persisted in your personal library for future iterations."
         }
       }
     ]
@@ -60,8 +60,8 @@ export default function TestGenerator() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Test Generator - Professional Exams & Worksheets | Learnify"
-        description="Build highly professional examinations, quizzes, and worksheets with the Learnify test generator. Get perfectly formatted PDFs with structured answer keys."
+        title="Test Generator - Professional Exams & Worksheets | Learnova"
+        description="Build highly professional examinations, quizzes, and worksheets with the Learnova test generator. Get perfectly formatted PDFs with structured answer keys."
         canonicalPath="/test-generator"
         schema={faqSchema}
       />
@@ -105,9 +105,9 @@ export default function TestGenerator() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify Test Generator?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova Test Generator?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>test generator</strong> is a robust educational logistics tool designed to automate assessment generation. For decades, teachers have spent late nights drafting unique quizzes, worrying about spacing, grading rubrics, and formatting tables. This engine standardizes the output, producing clean, beautifully structured tests following modern curriculum models.
+                The Learnova <strong>test generator</strong> is a robust educational logistics tool designed to automate assessment generation. For decades, teachers have spent late nights drafting unique quizzes, worrying about spacing, grading rubrics, and formatting tables. This engine standardizes the output, producing clean, beautifully structured tests following modern curriculum models.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By allowing you to customize subject, difficulty, and question depth, the test generator guarantees unique assessments every time. Whether you need 50 comprehensive multiple-choice questions for a college midterm or a quick 5-question diagnostic worksheet, the interface manages the margins, numbering, and structure dynamically.
@@ -182,7 +182,7 @@ export default function TestGenerator() {
                   >
                     <div className="text-center pb-4 border-b border-border/50 text-foreground font-bold">
                       <h4 className="text-base font-black uppercase tracking-tight">{blueprint.title}</h4>
-                      <p className="text-[10px] opacity-60 uppercase tracking-wider">Learnify Assessment Node • Confidential</p>
+                      <p className="text-[10px] opacity-60 uppercase tracking-wider">Learnova Assessment Node • Confidential</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -210,7 +210,7 @@ export default function TestGenerator() {
             <article>
               <h3 className="text-2xl font-black uppercase tracking-tight mb-4">Streamline Classroom Operations</h3>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify test generator is built with professional layouts to allow seamless physical printing. Here is how our templates conform to global testing metrics:
+                The Learnova test generator is built with professional layouts to allow seamless physical printing. Here is how our templates conform to global testing metrics:
               </p>
               <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
                 <li><strong>Dynamic Difficulty Alignment:</strong> Set proportional difficulty parameters (e.g. 40% Basic, 40% Intermediate, 20% Challenge) to construct well-rounded evaluations.</li>

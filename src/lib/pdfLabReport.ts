@@ -123,7 +123,7 @@ function addPageHeaderFooter(
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Learnify Lab Report — ${title}`, 42, 26);
+      doc.text(`Learnova Lab Report — ${title}`, 42, 26);
     }
 
     // Bottom footer
@@ -135,7 +135,7 @@ function addPageHeaderFooter(
     doc.setTextColor(100, 116, 139);
     const leftFooter = student.studentName
       ? `Prepared for ${student.studentName}${student.studentEmail ? ` (${student.studentEmail})` : ''}`
-      : 'Learnify Interactive STEM Laboratories';
+      : 'Learnova Interactive STEM Laboratories';
     doc.text(leftFooter, 42, pageHeight - 24);
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - 42, pageHeight - 24, { align: 'right' });
   }
@@ -168,7 +168,7 @@ function renderReportBody(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(56, 189, 248);
-  doc.text('LEARNIFY VIRTUAL LABORATORY REPORT', marginX + 18, y + 22);
+  doc.text('LEARNOVA VIRTUAL LABORATORY REPORT', marginX + 18, y + 22);
 
   doc.setFontSize(17);
   doc.setTextColor(248, 250, 252);

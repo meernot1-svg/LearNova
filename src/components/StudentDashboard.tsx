@@ -34,6 +34,11 @@ import {
   Trophy,
   Video,
   X as CloseIcon,
+  BookMarked,
+  FileSpreadsheet,
+  Sigma,
+  Network,
+  Headphones,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -60,6 +65,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../hooks/useAuth';
 import { dbService } from '../services/db';
+import { extractStoredFileId } from '../services/fileUpload';
 import { learningDataService } from '../services/learningData';
 import { db } from '../lib/firebase';
 import {
@@ -933,7 +939,7 @@ export default function StudentDashboard() {
                 key={subj}
                 type="button"
                 onClick={() => navigate(`/subject/${subj}`)}
-                className="text-left bg-card border border-border rounded-2xl p-5 hover:border-foreground/30 transition-colors flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
+                className="text-left bg-card border border-border rounded-2xl p-5 hover:border-foreground/30 hover:shadow-md surface-interactive flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
@@ -1019,6 +1025,36 @@ export default function StudentDashboard() {
             title="Sindhi Voice Explainer"
             subtitle="Ask in Sindhi, learn by voice"
             onClick={() => navigate('/sindhi-voice-explainer')}
+          />
+          <StudyToolButton
+            icon={<BookMarked size={16} />}
+            title="Mistake Vault"
+            subtitle="Spaced-repetition weak cards"
+            onClick={() => navigate('/mistake-vault')}
+          />
+          <StudyToolButton
+            icon={<FileSpreadsheet size={16} />}
+            title="Board Mock Exam"
+            subtitle="Timed Sec A + B + C simulator"
+            onClick={() => navigate('/mock-exam')}
+          />
+          <StudyToolButton
+            icon={<Sigma size={16} />}
+            title="Formula Studio"
+            subtitle="Offline unit converter & solver"
+            onClick={() => navigate('/formula-studio')}
+          />
+          <StudyToolButton
+            icon={<Network size={16} />}
+            title="Mind-Map Studio"
+            subtitle="1-page visual diagram & poster"
+            onClick={() => navigate('/mind-map')}
+          />
+          <StudyToolButton
+            icon={<Headphones size={16} />}
+            title="Audio Podcast"
+            subtitle="2-min Host + Tutor audio recap"
+            onClick={() => navigate('/audio-revision')}
           />
         </div>
       </section>
@@ -2184,7 +2220,7 @@ function SummaryCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between gap-3">
+    <div className="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between gap-3 surface-interactive animate-settle hover:shadow-md">
       <div className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="text-xs font-medium">{label}</span>
         <span className="text-primary">{icon}</span>
@@ -2212,10 +2248,10 @@ function StudyToolButton({
     <button
       type="button"
       onClick={onClick}
-      className="text-left bg-card border border-border rounded-xl px-4 py-3 hover:border-foreground/30 transition-colors flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
+      className="text-left bg-card border border-border rounded-xl px-4 py-3 hover:border-foreground/30 hover:shadow-md surface-interactive flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
     >
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-foreground shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-muted group-hover:bg-primary/15 group-hover:text-primary transition-colors flex items-center justify-center text-foreground shrink-0">
           {icon}
         </div>
         <div className="min-w-0">
@@ -2225,7 +2261,7 @@ function StudyToolButton({
       </div>
       <ChevronRight
         size={15}
-        className="text-muted-foreground group-hover:translate-x-0.5 transition-transform shrink-0"
+        className="text-muted-foreground group-hover:translate-x-1 transition-transform shrink-0"
       />
     </button>
   );
@@ -2293,7 +2329,7 @@ function MaterialRow({
       </button>
 
       <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-        {safeUrl && (
+        {safeUrl && !extractStoredFileId(safeUrl) ? (
           <a
             href={safeUrl}
             target="_blank"
@@ -2304,7 +2340,17 @@ function MaterialRow({
           >
             {material.type === 'pdf' ? <Download size={15} /> : <ExternalLink size={15} />}
           </a>
-        )}
+        ) : safeUrl ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            title="Open or download file"
+            aria-label={`Open ${material.title}`}
+          >
+            {material.type === 'pdf' ? <Download size={15} /> : <ExternalLink size={15} />}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onOpen}

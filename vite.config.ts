@@ -13,8 +13,8 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
         id: '/',
-        name: 'Learnify | Interactive STEM Labs & AI Study Ecosystem',
-        short_name: 'Learnify',
+        name: 'Learnova | Interactive STEM Labs & AI Study Ecosystem',
+        short_name: 'Learnova',
         description:
           'Interactive virtual science laboratories, AI Learning Twin, quizzes, exam preparation, and offline STEM study packs.',
         theme_color: '#f4b400',
@@ -57,7 +57,7 @@ export default defineConfig({
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'learnify-google-fonts',
+              cacheName: 'learnova-google-fonts',
               expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },

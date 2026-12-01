@@ -7,7 +7,7 @@ import { useLanguage } from '../hooks/useLanguage';
 type CodeLang = 'python' | 'javascript' | 'html-css' | 'web-studio';
 
 const PYTHON_GUIDES = [
-  { title: "Hello Learnify", desc: "Basic print statement output.", code: 'print("Hello Learnify!")' },
+  { title: "Hello Learnova", desc: "Basic print statement output.", code: 'print("Hello Learnova!")' },
   { title: "Variable Logic", desc: "Assigning values to symbols.", code: 'a = 10\nb = 20\nprint(a + b)' },
   { title: "Syntax Error Check", desc: "What happens when you miss a quote?", code: 'print("Missing Quote)' },
   { title: "Math Operations", desc: "Multiply, divide and subtract.", code: 'print(10 * 5)\nprint(100 / 4)' },
@@ -359,7 +359,7 @@ function buildSandboxedDocument(lang: CodeLang, source: string, runId: number): 
               if (typeof a === 'object') { try { return JSON.stringify(a); } catch { return String(a); } }
               return String(a);
             }).join(' ');
-            parent.postMessage({ source: 'learnify-code-sandbox', runId: ${runId}, level, text }, '*');
+            parent.postMessage({ source: 'learnova-code-sandbox', runId: ${runId}, level, text }, '*');
           } catch {}
         };
         const origLog = console.log;
@@ -398,7 +398,7 @@ export default function PythonIDE() {
   const { language } = useLanguage();
   const [codeLang, setCodeLang] = useState<CodeLang>('python');
   const [code, setCode] = useState(
-    'print("Hello Learnify!")\n\n# Try adding two numbers\na = 5\nb = 10\nprint(f"The sum of {a} and {b} is {a+b}")'
+    'print("Hello Learnova!")\n\n# Try adding two numbers\na = 5\nb = 10\nprint(f"The sum of {a} and {b} is {a+b}")'
   );
   const [output, setOutput] = useState<string[]>([]);
   const [isRunning, setIsRunning] = useState(false);
@@ -418,7 +418,7 @@ export default function PythonIDE() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const data = event.data;
-      if (!data || data.source !== 'learnify-code-sandbox') return;
+      if (!data || data.source !== 'learnova-code-sandbox') return;
       const prefix = data.level === 'error' ? 'Error: ' : '';
       setOutput((prev) => [...prev.slice(-80), `${prefix}${data.text}`]);
     };
@@ -627,7 +627,7 @@ export default function PythonIDE() {
               {(codeLang === 'html-css' || codeLang === 'web-studio') && sandboxDoc && (
                 <iframe
                   key={runCounter}
-                  title="Learnify Sandboxed Preview"
+                  title="Learnova Sandboxed Preview"
                   sandbox="allow-scripts"
                   srcDoc={sandboxDoc}
                   className="w-full h-56 rounded-xl border border-slate-700 bg-white shrink-0"
@@ -637,7 +637,7 @@ export default function PythonIDE() {
               {codeLang === 'javascript' && sandboxDoc && (
                 <iframe
                   key={runCounter}
-                  title="Learnify JS Sandbox"
+                  title="Learnova JS Sandbox"
                   sandbox="allow-scripts"
                   srcDoc={sandboxDoc}
                   className="hidden"

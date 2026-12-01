@@ -7,8 +7,8 @@ export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Terms of Service - System Usage Rules | Learnify"
-        description="Read the Learnify terms of service. Understand user responsibilities, code licensing, scientific lab limits, and mentor guidelines."
+        title="Terms of Service - System Usage Rules | Learnova"
+        description="Read the Learnova terms of service. Understand user responsibilities, code licensing, scientific lab limits, and mentor guidelines."
         canonicalPath="/terms-of-service"
       />
       <Header />
@@ -22,14 +22,14 @@ export default function TermsOfService() {
           <section className="space-y-3">
             <h2 className="text-xl font-black text-foreground uppercase tracking-wider">1. Agreement to Terms</h2>
             <p>
-              By accessing, browsing, or registering with Learnify, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not accept these operational rules, you are prohibited from utilizing our virtual labs or AI quiz services.
+              By accessing, browsing, or registering with Learnova, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not accept these operational rules, you are prohibited from utilizing our virtual labs or AI quiz services.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-xl font-black text-foreground uppercase tracking-wider">2. Account Registration and Roles</h2>
             <p>
-              To engage with customized testing decks and science simulations, users must establish an authenticated profile via Google OAuth. You agree to provide accurate registration parameters. Learnify provides dual-role access interfaces:
+              To engage with customized testing decks and science simulations, users must establish an authenticated profile via Google OAuth. You agree to provide accurate registration parameters. Learnova provides dual-role access interfaces:
             </p>
             <ul className="list-disc pl-6 space-y-1.5">
               <li><strong>Students:</strong> Permitted to consume learning materials, run chemistry/physics simulations, and review personal performance logs.</li>
@@ -54,14 +54,14 @@ export default function TermsOfService() {
           <section className="space-y-3">
             <h2 className="text-xl font-black text-foreground uppercase tracking-wider">5. System Termination</h2>
             <p>
-              Learnify reserves the right to suspend or completely terminate access credentials for users who violate intellectual integrity, engage in role-spoofing payloads, or spam public testing directories.
+              Learnova reserves the right to suspend or completely terminate access credentials for users who violate intellectual integrity, engage in role-spoofing payloads, or spam public testing directories.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-xl font-black text-foreground uppercase tracking-wider">6. Governing Law</h2>
             <p>
-              These agreements and any legal disputes related to the Learnify ecosystem are governed and structured under international cloud software licensing standards.
+              These agreements and any legal disputes related to the Learnova ecosystem are governed and structured under international cloud software licensing standards.
             </p>
           </section>
 

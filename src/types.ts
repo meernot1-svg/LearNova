@@ -203,4 +203,40 @@ export interface UpdateStudyChecklistInput {
   completed?: boolean;
 }
 
+export type MistakeSource = 'mcq' | 'battle' | 'grader' | 'manual';
+
+export interface MistakeVaultItem {
+  id: string;
+  userId: string;
+  subject: string;
+  source: MistakeSource;
+  question: string;
+  studentAnswer: string;
+  correctAnswer: string;
+  explanation: string;
+  intervalDays: number;
+  repetitions: number;
+  mastered: boolean;
+  nextReviewAt: any;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CreateMistakeVaultInput {
+  subject: string;
+  source: MistakeSource;
+  question: string;
+  studentAnswer?: string;
+  correctAnswer: string;
+  explanation?: string;
+}
+
+export interface UpdateMistakeVaultInput {
+  intervalDays?: number;
+  repetitions?: number;
+  mastered?: boolean;
+  nextReviewAt?: Date;
+  explanation?: string;
+}
+
 

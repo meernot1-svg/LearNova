@@ -54,7 +54,7 @@ export default function Flashcards() {
       },
       {
         "@type": "Question",
-        "name": "Can I share my decks with classmates on Learnify?",
+        "name": "Can I share my decks with classmates on Learnova?",
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Yes! Registered mentors and student study groups can collaborate, share custom decks, and review collective performance analytics."
@@ -66,8 +66,8 @@ export default function Flashcards() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Interactive Flashcards - Ace Active Recall | Learnify"
-        description="Consolidate complex formulas, vocabulary, and coding standards with Learnify interactive flashcards. Create custom decks with spaced repetition algorithms."
+        title="Interactive Flashcards - Ace Active Recall | Learnova"
+        description="Consolidate complex formulas, vocabulary, and coding standards with Learnova interactive flashcards. Create custom decks with spaced repetition algorithms."
         canonicalPath="/flashcards"
         schema={faqSchema}
       />
@@ -86,7 +86,7 @@ export default function Flashcards() {
             </h1>
 
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto font-medium leading-relaxed mb-10">
-              Stop passively rereading notes. Engage active recall and spaced repetition with the Learnify smart flashcards engine. Lock complex scientific facts, languages, and technical formulas into long-term memory.
+              Stop passively rereading notes. Engage active recall and spaced repetition with the Learnova smart flashcards engine. Lock complex scientific facts, languages, and technical formulas into long-term memory.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -111,9 +111,9 @@ export default function Flashcards() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What makes the Learnify Flashcards Engine Unique?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What makes the Learnova Flashcards Engine Unique?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>flashcards</strong> engine is a custom-coded learning framework rooted directly in neuroscience. Passive learning (e.g., highlighting notes) leaves memory traces fragile and transient. Our interactive cards exploit two powerful mechanisms: active recall and structured spaced-repetition schedules.
+                The Learnova <strong>flashcards</strong> engine is a custom-coded learning framework rooted directly in neuroscience. Passive learning (e.g., highlighting notes) leaves memory traces fragile and transient. Our interactive cards exploit two powerful mechanisms: active recall and structured spaced-repetition schedules.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 By presenting a stimulus (the front of a card) and forcing the neural network of the brain to actively retrieve the associated answer (the back), we strengthen synaptic connections. This process, known as consolidation, is enhanced by scheduling card reviews right at the moment of near-forgetting.

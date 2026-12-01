@@ -32,6 +32,10 @@ import type {
   StudyChecklistItem,
   CreateStudyChecklistInput,
   UpdateStudyChecklistInput,
+  MistakeSource,
+  MistakeVaultItem,
+  CreateMistakeVaultInput,
+  UpdateMistakeVaultInput,
 } from '../types';
 
 const READ_TIMEOUT = 20000;
@@ -57,6 +61,7 @@ const VALID_PLANNER_SUBJECTS: readonly PlannerSubject[] = [
   'general',
 ];
 const VALID_PRIORITIES: readonly StudyPriority[] = ['high', 'medium', 'low'];
+const VALID_MISTAKE_SOURCES: readonly MistakeSource[] = ['mcq', 'battle', 'grader', 'manual'];
 
 export function initializeLearningFirestore(): {
   app: FirebaseApp;
@@ -726,6 +731,179 @@ export const learningDataService = {
 
     try {
       await withTimeout(deleteDoc(doc(learningDb, 'studyChecklistItems', validId)), WRITE_TIMEOUT);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  },
+
+  // =========================================================================
+  // MISTAKE VAULT & SPACED-REPETITION DECK (/mistakeVault/{mistakeId})
+  // =========================================================================
+
+  async getMistakeVaultItems(userId?: string): Promise<MistakeVaultItem[]> {
+    const targetUid = userId ? assertValidId(userId, 'user') : requireSignedInUid();
+    const path = 'mistakeVault';
+    const cacheKey = `local_mistake_vault_${targetUid}`;
+
+    try {
+      const q = query(collection(learningDb, 'mistakeVault'), where('userId', '==', targetUid));
+      const snap = await withTimeout(getDocs(q), READ_TIMEOUT);
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() } as MistakeVaultItem))
+        .sort((a, b) => getTimestampSeconds(a.nextReviewAt) - getTimestampSeconds(b.nextReviewAt));
+      setLocalCache(cacheKey, items);
+      return items;
+    } catch (error) {
+      if (isOfflineOrTimeoutError(error)) {
+        return getLocalCache<MistakeVaultItem>(cacheKey);
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  },
+
+  async createMistakeVaultItem(input: CreateMistakeVaultInput): Promise<MistakeVaultItem> {
+    const uid = requireSignedInUid();
+    const mistakeId = generateRecordId('mistake');
+    const path = `mistakeVault/${mistakeId}`;
+
+    const subject = String(input.subject ?? 'general').trim().slice(0, 60) || 'general';
+    const source: MistakeSource = VALID_MISTAKE_SOURCES.includes(input.source) ? input.source : 'manual';
+    const question = String(input.question ?? '').trim().slice(0, 600);
+    if (!question) {
+      throw new Error('Question text is required to save a mistake.');
+    }
+    const correctAnswer = String(input.correctAnswer ?? '').trim().slice(0, 400);
+    if (!correctAnswer) {
+      throw new Error('Correct answer is required to save a mistake.');
+    }
+    const studentAnswer = String(input.studentAnswer ?? '').trim().slice(0, 400);
+    const explanation = String(input.explanation ?? '').trim().slice(0, 800);
+    const nextReviewDate = new Date(); // Due immediately for first review
+
+    const payload = {
+      id: mistakeId,
+      userId: uid,
+      subject,
+      source,
+      question,
+      studentAnswer,
+      correctAnswer,
+      explanation,
+      intervalDays: 1,
+      repetitions: 0,
+      mastered: false,
+      nextReviewAt: nextReviewDate,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await withTimeout(setDoc(doc(learningDb, 'mistakeVault', mistakeId), payload), WRITE_TIMEOUT);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const created: MistakeVaultItem = {
+        ...payload,
+        nextReviewAt: { seconds: Math.floor(nextReviewDate.getTime() / 1000), nanoseconds: 0 },
+        createdAt: { seconds: nowSec, nanoseconds: 0 },
+        updatedAt: { seconds: nowSec, nanoseconds: 0 },
+      };
+      const cacheKey = `local_mistake_vault_${uid}`;
+      const existingCache = getLocalCache<MistakeVaultItem>(cacheKey);
+      setLocalCache(cacheKey, [created, ...existingCache]);
+      return created;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  },
+
+  async batchSaveMistakesToVault(inputs: CreateMistakeVaultInput[]): Promise<MistakeVaultItem[]> {
+    if (!Array.isArray(inputs) || inputs.length === 0) return [];
+    const uid = requireSignedInUid();
+    let existingQuestions = new Set<string>();
+    try {
+      const current = await this.getMistakeVaultItems(uid);
+      existingQuestions = new Set(current.map((item) => item.question.trim().toLowerCase()));
+    } catch {
+      existingQuestions = new Set<string>();
+    }
+
+    const saved: MistakeVaultItem[] = [];
+    for (const item of inputs.slice(0, 15)) {
+      const normalizedQ = String(item.question ?? '').trim().toLowerCase();
+      if (!normalizedQ || existingQuestions.has(normalizedQ)) continue;
+      existingQuestions.add(normalizedQ);
+      const created = await this.createMistakeVaultItem(item);
+      saved.push(created);
+    }
+    return saved;
+  },
+
+  async updateMistakeVaultReview(mistakeId: string, updates: UpdateMistakeVaultInput): Promise<void> {
+    const uid = requireSignedInUid();
+    const validId = assertValidId(mistakeId, 'mistake');
+    const path = `mistakeVault/${validId}`;
+    const docRef = doc(learningDb, 'mistakeVault', validId);
+
+    const patch: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+
+    if (typeof updates.intervalDays === 'number' && Number.isFinite(updates.intervalDays)) {
+      patch.intervalDays = Math.min(365, Math.max(0, Math.round(updates.intervalDays)));
+    }
+    if (typeof updates.repetitions === 'number' && Number.isFinite(updates.repetitions)) {
+      patch.repetitions = Math.min(100, Math.max(0, Math.round(updates.repetitions)));
+    }
+    if (typeof updates.mastered === 'boolean') {
+      patch.mastered = updates.mastered;
+    }
+    if (updates.nextReviewAt instanceof Date && !Number.isNaN(updates.nextReviewAt.getTime())) {
+      patch.nextReviewAt = updates.nextReviewAt;
+    }
+    if (typeof updates.explanation === 'string') {
+      patch.explanation = updates.explanation.trim().slice(0, 800);
+    }
+
+    try {
+      await withTimeout(updateDoc(docRef, patch), WRITE_TIMEOUT);
+      const cacheKey = `local_mistake_vault_${uid}`;
+      const cached = getLocalCache<MistakeVaultItem>(cacheKey);
+      if (cached.length > 0) {
+        const nextCached = cached.map((item) =>
+          item.id === validId
+            ? {
+                ...item,
+                ...(typeof patch.intervalDays === 'number' ? { intervalDays: patch.intervalDays } : {}),
+                ...(typeof patch.repetitions === 'number' ? { repetitions: patch.repetitions } : {}),
+                ...(typeof patch.mastered === 'boolean' ? { mastered: patch.mastered } : {}),
+                ...(typeof patch.explanation === 'string' ? { explanation: patch.explanation } : {}),
+                ...(updates.nextReviewAt instanceof Date
+                  ? { nextReviewAt: { seconds: Math.floor(updates.nextReviewAt.getTime() / 1000), nanoseconds: 0 } }
+                  : {}),
+              }
+            : item
+        );
+        setLocalCache(cacheKey, nextCached);
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  },
+
+  async deleteMistakeVaultItem(mistakeId: string): Promise<void> {
+    const uid = requireSignedInUid();
+    const validId = assertValidId(mistakeId, 'mistake');
+    const path = `mistakeVault/${validId}`;
+
+    try {
+      await withTimeout(deleteDoc(doc(learningDb, 'mistakeVault', validId)), WRITE_TIMEOUT);
+      const cacheKey = `local_mistake_vault_${uid}`;
+      const cached = getLocalCache<MistakeVaultItem>(cacheKey);
+      if (cached.length > 0) {
+        setLocalCache(
+          cacheKey,
+          cached.filter((item) => item.id !== validId)
+        );
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }

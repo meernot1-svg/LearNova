@@ -168,7 +168,7 @@ export default function PhysicsLab() {
         "name": "Can I test different gravitational environments in this physics lab?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes! The Learnify virtual physics lab lets you adjust gravity constants (e.g., Earth's 9.8 m/s², Moon's 1.6 m/s², or Mars's 3.7 m/s²) to observe how vectors adapt."
+          "text": "Yes! The Learnova virtual physics lab lets you adjust gravity constants (e.g., Earth's 9.8 m/s², Moon's 1.6 m/s², or Mars's 3.7 m/s²) to observe how vectors adapt."
         }
       },
       {
@@ -185,8 +185,8 @@ export default function PhysicsLab() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEO 
-        title="Virtual Physics Lab - Trajectories & Newtonian Math | Learnify"
-        description="Run Newtonian vector calculations, model gravity equations, and design electric circuits in real-time inside the Learnify virtual physics lab."
+        title="Virtual Physics Lab - Trajectories & Newtonian Math | Learnova"
+        description="Run Newtonian vector calculations, model gravity equations, and design electric circuits in real-time inside the Learnova virtual physics lab."
         canonicalPath="/physics-lab"
         schema={faqSchema}
       />
@@ -205,7 +205,7 @@ export default function PhysicsLab() {
             </h1>
 
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto font-medium leading-relaxed mb-10">
-              Eliminate physical limits. The Learnify virtual physics lab features an active 2D kinematics engine, allowing users to alter mass, velocity vectors, and gravity to visualize the laws of nature.
+              Eliminate physical limits. The Learnova virtual physics lab features an active 2D kinematics engine, allowing users to alter mass, velocity vectors, and gravity to visualize the laws of nature.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -230,9 +230,9 @@ export default function PhysicsLab() {
           <div className="prose prose-lg dark:prose-invert max-w-none space-y-12">
             
             <article>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnify Virtual Physics Lab?</h2>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-4">What is the Learnova Virtual Physics Lab?</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                The Learnify <strong>physics lab</strong> is an interactive modeling engine designed to convert dry kinematic equations into dynamic visual entities. For many students, equations like $d = v_0 t + \frac{1}{2} a t^2$ feel completely decoupled from reality. By allowing students to actively modify variables and instantly trace trajectory parabolas, the mathematics becomes intuitive.
+                The Learnova <strong>physics lab</strong> is an interactive modeling engine designed to convert dry kinematic equations into dynamic visual entities. For many students, equations like $d = v_0 t + \frac{1}{2} a t^2$ feel completely decoupled from reality. By allowing students to actively modify variables and instantly trace trajectory parabolas, the mathematics becomes intuitive.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 Our simulation platform covers a broad spectrum of physics sub-disciplines. From simple harmonic motion (spring constants, pendulum frequencies) to fluid mechanics and electrodynamics, students gain tactile insight into physical boundaries without requiring bulky and expensive physical calibration tools.

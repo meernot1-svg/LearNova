@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .midnight, .midnight *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -58,6 +59,7 @@
 
   html {
     font-size: 13.5px;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -65,12 +67,11 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    background-image: 
-      radial-gradient(at 0% 0%, var(--primary) 0, transparent 40%),
-      radial-gradient(at 100% 100%, #fbbf24 0, transparent 40%);
+    background-image:
+      radial-gradient(at 0% 0%, color-mix(in srgb, var(--primary) 7%, transparent) 0, transparent 42%),
+      radial-gradient(at 100% 100%, color-mix(in srgb, var(--primary) 5%, transparent) 0, transparent 42%);
     background-attachment: fixed;
-    background-opacity: 0.1;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
@@ -82,7 +83,32 @@
 .markdown-body code { @apply bg-muted px-1 py-0.5 rounded font-mono text-sm; }
 .markdown-body pre { @apply bg-slate-900 text-white p-4 rounded-lg mb-4 overflow-x-auto; }
 
+@keyframes settleIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @layer utilities {
+  .animate-settle {
+    animation: settleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .surface-interactive {
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+  }
+  .surface-interactive:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+  .surface-interactive:active {
+    transform: translate3d(0, 0, 0) scale(0.99);
+  }
+
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
@@ -113,6 +139,15 @@
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: var(--primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
