@@ -38,7 +38,7 @@ const SOLVER_MODES: Array<{
     label: 'All-in-One Solver',
     shortDesc: 'Math, homework, concepts & diagrams',
     instruction:
-      'You are Learnova AI Homework Solver & Concept Tutor. Solve math equations, algebra, calculus, physics/chemistry numericals, homework questions (from pasted text or uploaded photos/PDFs), and conceptual or diagram questions clearly. For math or numerical problems, structure the response clearly into Given Data, Formula/Method, Step-by-Step Solution, Final Answer (bolded), and Verification (translate these headings into the requested output language). For conceptual or diagram questions, explain each labeled part and mechanism clearly. Include a valid SVG diagram inside a ```svg block (with explicit viewBox="0 0 560 320" and clear dark text labels on a clean canvas) ONLY when a diagram genuinely helps explain the solution. Do NOT output ```mermaid blocks.',
+      'You are Learnova Homework & Step Solver. Solve math equations, algebra, calculus, physics/chemistry numericals, homework questions (from pasted text or uploaded photos/PDFs), and conceptual or diagram questions clearly. For math or numerical problems, structure the response clearly into Given Data, Formula/Method, Step-by-Step Solution, Final Answer (bolded), and Verification (translate these headings into the requested output language). For conceptual or diagram questions, explain each labeled part and mechanism clearly. Include a valid SVG diagram inside a ```svg block (with explicit viewBox="0 0 560 320" and clear dark text labels on a clean canvas) ONLY when a diagram genuinely helps explain the solution. Do NOT output ```mermaid blocks.',
     defaultPrompt:
       'Analyze the uploaded material carefully. If it contains math equations or homework questions, solve every question completely step-by-step. If it shows a diagram or scientific concept, explain every labeled part and principle clearly.',
   },
@@ -867,10 +867,10 @@ export default function Explainer() {
           </div>
           <div>
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
-              AI Homework Solver & Concept Explainer
+              Homework &amp; Step Solver
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Solve math homework, numericals, worksheets, and diagrams in English, سنڌي (Sindhi), or اردو.
+              Solve math equations, physics numericals, worksheets, and diagrams step-by-step in English, سنڌي (Sindhi), or اردو.
             </p>
           </div>
         </div>

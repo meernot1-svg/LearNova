@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { GraduationCap, Chrome } from 'lucide-react';
+import { Chrome, Copy, Check } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
 import { Logo } from './Logo';
@@ -11,6 +11,8 @@ export default function Login() {
   const { user, profile } = useAuth();
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [unauthorizedDomain, setUnauthorizedDomain] = React.useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = React.useState(false);
 
   useEffect(() => {
     if (user && profile) {
@@ -29,6 +31,7 @@ export default function Login() {
     
     setIsLoading(true);
     setError(null);
+    setUnauthorizedDomain(null);
     try {
       const result = await signInWithGoogle();
       if (result?.user) {
@@ -44,7 +47,9 @@ export default function Login() {
         setError("POPUP BLOCKED: Please allow popups for this site in your browser settings and try again.");
       } else if (err?.code === 'auth/unauthorized-domain') {
         console.error("Login unauthorized domain:", err);
-        setError(`UNAUTHORIZED DOMAIN: Please add '${window.location.hostname}' to your Authorized Domains in the Firebase Console (Authentication -> Settings -> Authorized Domains).`);
+        const host = window.location.hostname;
+        setUnauthorizedDomain(host);
+        setError(`UNAUTHORIZED DOMAIN: Add '${host}' under Firebase Console → Authentication → Settings → Authorized domains.`);
       } else if (err?.code === 'auth/operation-not-allowed') {
         console.error("Login provider disabled:", err);
         setError("PROVIDER DISABLED: Google Sign-In is not enabled in your Firebase project.");
@@ -107,12 +112,30 @@ export default function Login() {
             className="space-y-6"
           >
             {error && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-500 text-[10px] font-black uppercase tracking-widest text-center"
+                className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-500 text-xs font-semibold text-center space-y-2.5"
               >
-                {error}
+                <p>{error}</p>
+                {unauthorizedDomain && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(unauthorizedDomain);
+                        setCopiedDomain(true);
+                        setTimeout(() => setCopiedDomain(false), 2000);
+                      } catch {}
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500 text-white text-[11px] font-bold hover:bg-red-600 transition-colors cursor-pointer"
+                  >
+                    {copiedDomain ? <Check size={12} /> : <Copy size={12} />}
+                    <span>
+                      {copiedDomain ? 'Copied!' : `Copy Domain (${unauthorizedDomain})`}
+                    </span>
+                  </button>
+                )}
               </motion.div>
             )}
             <button
@@ -130,12 +153,9 @@ export default function Login() {
           </motion.div>
 
           <div className="mt-12 pt-8 border-t border-border/50 text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/40 mb-4">Secured by AES-256 Protocol</p>
-            <div className="flex justify-center gap-6 opacity-40">
-              <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
-              <div className="w-2 h-2 rounded-full bg-primary animate-ping delay-75" />
-              <div className="w-2 h-2 rounded-full bg-primary animate-ping delay-150" />
-            </div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/40">
+              Secured by AES-256 Protocol
+            </p>
           </div>
         </div>
 

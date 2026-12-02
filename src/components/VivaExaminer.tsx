@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AudioLines,
   BookOpen,
@@ -10,6 +11,7 @@ import {
   Play,
   RotateCcw,
   Send,
+  Sparkles,
   Square,
   Upload,
   Volume2,
@@ -19,6 +21,7 @@ import { toPng } from 'html-to-image';
 import { aiService, type VivaAnswerResult } from '../services/ai';
 import { LANGUAGE_OPTIONS, type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { showToast } from '../lib/toastBus';
+import { cn } from '../lib/utils';
 
 type VoiceChoice = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 type VoiceInputMode = 'web-speech' | 'audio-clip';
@@ -87,13 +90,22 @@ function downsampleBuffer(buffer: Float32Array, sampleRate: number, targetRate: 
   return result;
 }
 
-function encodeWavBase64(chunks: Float32Array[], inputSampleRate: number, targetSampleRate = 16000): string {
+function encodeWavBase64(
+  chunks: Float32Array[],
+  inputSampleRate: number,
+  targetSampleRate = 16000
+): { base64: string; rmsPeak: number } {
   const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
   const merged = new Float32Array(totalLen);
   let offset = 0;
+  let maxPeak = 0;
   for (const c of chunks) {
     merged.set(c, offset);
     offset += c.length;
+    for (let i = 0; i < c.length; i += 8) {
+      const v = Math.abs(c[i]);
+      if (v > maxPeak) maxPeak = v;
+    }
   }
   const samples = downsampleBuffer(merged, inputSampleRate, targetSampleRate);
   const dataLength = samples.length * 2;
@@ -128,7 +140,7 @@ function encodeWavBase64(chunks: Float32Array[], inputSampleRate: number, target
   for (let i = 0; i < bytes.length; i += chunkSize) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
-  return btoa(binary);
+  return { base64: btoa(binary), rmsPeak: maxPeak };
 }
 
 interface VivaTurnRecord {
@@ -180,6 +192,277 @@ const SAMPLE_TOPICS = [
   },
 ];
 
+function TalkingExaminerRobot({
+  isSpeaking,
+  isListening,
+  isEvaluating,
+  micLevel,
+  voiceLabel,
+}: {
+  isSpeaking: boolean;
+  isListening: boolean;
+  isEvaluating: boolean;
+  micLevel: number;
+  voiceLabel: string;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const [blinking, setBlinking] = useState(false);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setBlinking(true);
+      window.setTimeout(() => setBlinking(false), 140);
+    }, 3300);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const eyeGlow = isListening ? '#fb7185' : isEvaluating ? '#fbbf24' : '#38bdf8';
+  const statusText = isSpeaking
+    ? `${voiceLabel.split(' ')[0]} · Speaking Question Aloud`
+    : isListening
+      ? 'Listening to Your Answer...'
+      : isEvaluating
+        ? 'Evaluating Response...'
+        : 'Ready for Your Spoken Answer';
+
+  return (
+    <div className="relative overflow-hidden rounded-3xl border border-slate-700/60 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 sm:p-6 text-white shadow-xl">
+      {/* Studio Backdrop Radial Glow */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute -top-12 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-500',
+          isSpeaking ? 'bg-sky-500/25' : isListening ? 'bg-rose-500/25' : isEvaluating ? 'bg-amber-500/20' : 'bg-indigo-500/15'
+        )}
+      />
+
+      <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">
+        {/* Realistic Animated Humanoid Professor Robot */}
+        <div className="relative shrink-0 flex items-center justify-center">
+          <motion.div
+            aria-hidden="true"
+            animate={{
+              scale: isSpeaking ? [1, 1.09, 1] : isListening ? [1, 1.12, 1] : [1, 1.03, 1],
+              opacity: isSpeaking || isListening ? [0.45, 0.85, 0.45] : [0.2, 0.4, 0.2],
+            }}
+            transition={{ duration: isSpeaking ? 0.9 : 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            className={cn(
+              'absolute inset-1 rounded-full blur-lg',
+              isListening ? 'bg-rose-500/40' : isSpeaking ? 'bg-sky-400/45' : 'bg-indigo-500/25'
+            )}
+          />
+
+          <motion.svg
+            width="168"
+            height="168"
+            viewBox="0 0 180 180"
+            fill="none"
+            animate={
+              isSpeaking
+                ? { y: [0, -3, 0], rotate: [0, -1.2, 1.2, 0] }
+                : isEvaluating
+                  ? { y: [0, -2, 0], rotate: [-1.8, 1.8, -1.8] }
+                  : { y: [0, -2.5, 0] }
+            }
+            transition={{ duration: isSpeaking ? 0.7 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <defs>
+              <linearGradient id={`${uid}-armor`} x1="35" y1="20" x2="145" y2="165" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#f8fafc" />
+                <stop offset="55%" stopColor="#cbd5e1" />
+                <stop offset="100%" stopColor="#64748b" />
+              </linearGradient>
+              <linearGradient id={`${uid}-visor`} x1="44" y1="48" x2="136" y2="96" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#0f172a" />
+                <stop offset="50%" stopColor="#1e293b" />
+                <stop offset="100%" stopColor="#020617" />
+              </linearGradient>
+              <linearGradient id={`${uid}-suit`} x1="40" y1="125" x2="140" y2="178" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#334155" />
+                <stop offset="100%" stopColor="#0f172a" />
+              </linearGradient>
+              <radialGradient id={`${uid}-eye`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="45%" stopColor={eyeGlow} />
+                <stop offset="100%" stopColor="#0284c7" />
+              </radialGradient>
+            </defs>
+
+            {/* Shoulders & Examiner Jacket Chassis */}
+            <path
+              d="M32 172 C34 140 54 128 90 128 C126 128 146 140 148 172 Z"
+              fill={`url(#${uid}-suit)`}
+              stroke="#64748b"
+              strokeWidth="2"
+            />
+            <path d="M70 130 L90 156 L110 130" stroke="#94a3b8" strokeWidth="2.5" fill="none" />
+            {/* Chest Reactor & Acoustic Telemetry Bar */}
+            <circle cx="90" cy="158" r="7" fill="#020617" stroke={eyeGlow} strokeWidth="2" />
+            <motion.circle
+              cx="90"
+              cy="158"
+              r="3.2"
+              fill={eyeGlow}
+              animate={{ opacity: [0.5, 1, 0.5] }}
+              transition={{ duration: 1.4, repeat: Infinity }}
+            />
+
+            {/* Articulated Titanium Neck Piston */}
+            <rect x="76" y="114" width="28" height="18" rx="6" fill="#1e293b" stroke="#64748b" strokeWidth="1.6" />
+            <line x1="82" y1="118" x2="82" y2="128" stroke={eyeGlow} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+            <line x1="90" y1="118" x2="90" y2="128" stroke={eyeGlow} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+            <line x1="98" y1="118" x2="98" y2="128" stroke={eyeGlow} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+
+            {/* Acoustic Headset / Ear Transducers */}
+            <rect x="31" y="60" width="12" height="34" rx="6" fill="#1e293b" stroke={isListening ? '#fb7185' : '#64748b'} strokeWidth="2" />
+            <rect x="137" y="60" width="12" height="34" rx="6" fill="#1e293b" stroke={isListening ? '#fb7185' : '#64748b'} strokeWidth="2" />
+            <circle cx="37" cy="77" r="3" fill={isListening ? '#fb7185' : eyeGlow} />
+            <circle cx="143" cy="77" r="3" fill={isListening ? '#fb7185' : eyeGlow} />
+
+            {/* Sculpted Head Armor Helmet */}
+            <rect x="42" y="24" width="96" height="94" rx="34" fill={`url(#${uid}-armor)`} stroke="#475569" strokeWidth="2.2" />
+            {/* Crown Sensor Seam */}
+            <path d="M68 29 Q90 36 112 29" stroke="#64748b" strokeWidth="1.4" fill="none" />
+            <circle cx="90" cy="34" r="2.6" fill={eyeGlow} />
+
+            {/* Dark Glass Optical Visor */}
+            <rect x="51" y="45" width="78" height="40" rx="16" fill={`url(#${uid}-visor)`} stroke="#94a3b8" strokeWidth="1.6" />
+
+            {/* Expressive Optical Eyes */}
+            {blinking ? (
+              <>
+                <path d="M62 65 Q70 69 78 65" stroke={eyeGlow} strokeWidth="3" strokeLinecap="round" fill="none" />
+                <path d="M102 65 Q110 69 118 65" stroke={eyeGlow} strokeWidth="3" strokeLinecap="round" fill="none" />
+              </>
+            ) : (
+              <>
+                <circle cx="70" cy="65" r="9.5" fill={`url(#${uid}-eye)`} />
+                <circle cx="110" cy="65" r="9.5" fill={`url(#${uid}-eye)`} />
+                <circle cx={isEvaluating ? 72 : 70} cy={isEvaluating ? 63 : 65} r="4.2" fill="#020617" />
+                <circle cx={isEvaluating ? 112 : 110} cy={isEvaluating ? 63 : 65} r="4.2" fill="#020617" />
+                <circle cx="67.5" cy="62" r="2.2" fill="#ffffff" opacity="0.95" />
+                <circle cx="107.5" cy="62" r="2.2" fill="#ffffff" opacity="0.95" />
+              </>
+            )}
+
+            {/* Dynamic Articulated Jaw & Talking Equalizer Mouth */}
+            <motion.rect
+              x="64"
+              y="91"
+              width="52"
+              height="18"
+              rx="8"
+              fill="#090f1e"
+              stroke="#64748b"
+              strokeWidth="1.4"
+              animate={isSpeaking ? { y: [91, 93, 91] } : { y: 91 }}
+              transition={{ duration: 0.24, repeat: isSpeaking ? Infinity : 0 }}
+            />
+            {isSpeaking ? (
+              <g>
+                {[0, 1, 2, 3, 4, 5].map((bar) => (
+                  <rect
+                    key={bar}
+                    x={71 + bar * 6.8}
+                    y="95"
+                    width="3.6"
+                    height="10"
+                    rx="1.8"
+                    fill={bar % 2 === 0 ? '#38bdf8' : '#a5f3fc'}
+                  >
+                    <animate
+                      attributeName="height"
+                      values="3;12;4;10;3"
+                      dur={`${0.28 + bar * 0.05}s`}
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="y"
+                      values="99;94;98;95;99"
+                      dur={`${0.28 + bar * 0.05}s`}
+                      repeatCount="indefinite"
+                    />
+                  </rect>
+                ))}
+              </g>
+            ) : isListening ? (
+              <path
+                d="M72 100 Q81 96 90 100 T108 100"
+                stroke="#fb7185"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                fill="none"
+              />
+            ) : (
+              <path
+                d="M74 99 Q90 104 106 99"
+                stroke="#38bdf8"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.85"
+              />
+            )}
+          </motion.svg>
+        </div>
+
+        {/* Live Examiner Status & Acoustic Visualizer */}
+        <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-200">
+            <Sparkles size={13} className="text-sky-400" />
+            <span>{statusText}</span>
+          </div>
+
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold tracking-tight text-white">
+              Prof. Nova · AI Oral Board Examiner
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-300">
+              {isSpeaking
+                ? 'Speaking live — listen carefully to the question and respond in your own words.'
+                : isListening
+                  ? 'Microphone active — speak naturally now. Tap Stop Recording when finished.'
+                  : 'Click Speak Your Answer to answer aloud, or type your explanation below.'}
+            </p>
+          </div>
+
+          {/* Real-time Audio Waveform Strip (active during speech or mic recording) */}
+          <div className="flex items-center justify-center sm:justify-start gap-1 h-6">
+            {Array.from({ length: 16 }).map((_, idx) => {
+              const active = isSpeaking || isListening;
+              const basePct = isListening
+                ? Math.max(18, Math.min(100, micLevel * (0.6 + ((idx % 4) * 0.25))))
+                : isSpeaking
+                  ? 35 + ((idx * 19) % 60)
+                  : 18;
+              return (
+                <motion.span
+                  key={idx}
+                  animate={
+                    active
+                      ? { scaleY: [0.4, 1.15, 0.5] }
+                      : { scaleY: 0.3 }
+                  }
+                  transition={{
+                    duration: isSpeaking ? 0.35 + (idx % 4) * 0.08 : 0.6,
+                    repeat: active ? Infinity : 0,
+                    ease: 'easeInOut',
+                  }}
+                  style={{ height: `${basePct}%`, transformOrigin: 'center' }}
+                  className={cn(
+                    'w-1.5 rounded-full transition-colors',
+                    isListening ? 'bg-rose-400' : isSpeaking ? 'bg-sky-400' : 'bg-slate-700'
+                  )}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function VivaExaminer() {
   const { language } = useLanguage();
   const hasWebSpeech = Boolean(getSpeechRecognitionConstructor());
@@ -189,7 +472,7 @@ export default function VivaExaminer() {
   const [totalQuestions, setTotalQuestions] = useState(5);
   const [voiceName, setVoiceName] = useState<VoiceChoice>('Kore');
   const [autoSpeak, setAutoSpeak] = useState(true);
-  const [voiceMode, setVoiceMode] = useState<VoiceInputMode>(hasWebSpeech ? 'web-speech' : 'audio-clip');
+  const [voiceMode, setVoiceMode] = useState<VoiceInputMode>('audio-clip');
 
   const [notesText, setNotesText] = useState('');
   const [uploadedFile, setUploadedFile] = useState<{ base64: string; mimeType: string; name: string } | null>(null);
@@ -213,15 +496,20 @@ export default function VivaExaminer() {
   );
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [micLevel, setMicLevel] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingLoading, setSpeakingLoading] = useState(false);
   const [downloadingPng, setDownloadingPng] = useState(false);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const levelIntervalRef = useRef<number | null>(null);
   const pcmChunksRef = useRef<Float32Array[]>([]);
   const sampleRateRef = useRef(44100);
   const recordTimerRef = useRef<number | null>(null);
@@ -229,7 +517,23 @@ export default function VivaExaminer() {
 
   const isRtl = vivaLang === 'sd' || vivaLang === 'ur';
 
-  const unlockAudio = () => {
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const sync = () => {
+      try {
+        cachedVoicesRef.current = window.speechSynthesis.getVoices() || [];
+      } catch {}
+    };
+    sync();
+    window.speechSynthesis.onvoiceschanged = sync;
+    return () => {
+      if (window.speechSynthesis.onvoiceschanged === sync) {
+        window.speechSynthesis.onvoiceschanged = null;
+      }
+    };
+  }, []);
+
+  const unlockAudio = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (!audioElRef.current) {
       audioElRef.current = new Audio();
@@ -237,7 +541,12 @@ export default function VivaExaminer() {
     try {
       audioElRef.current.muted = false;
     } catch {}
-  };
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.resume();
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     if (vivaLang === 'sd' || !hasWebSpeech) {
@@ -245,21 +554,30 @@ export default function VivaExaminer() {
     }
   }, [vivaLang, hasWebSpeech]);
 
-  const stopVoiceOutput = () => {
+  const stopVoiceOutput = useCallback(() => {
     if (audioElRef.current) {
-      audioElRef.current.pause();
-      audioElRef.current = null;
+      try {
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
+      } catch {}
     }
+    activeUtterRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
     }
     setIsSpeaking(false);
-  };
+  }, []);
 
-  const stopRecordingCleanup = () => {
+  const stopRecordingCleanup = useCallback(() => {
     if (recordTimerRef.current) {
       window.clearInterval(recordTimerRef.current);
       recordTimerRef.current = null;
+    }
+    if (levelIntervalRef.current) {
+      window.clearInterval(levelIntervalRef.current);
+      levelIntervalRef.current = null;
     }
     if (recognitionRef.current) {
       try {
@@ -273,6 +591,12 @@ export default function VivaExaminer() {
       } catch {}
       processorRef.current = null;
     }
+    if (analyserRef.current) {
+      try {
+        analyserRef.current.disconnect();
+      } catch {}
+      analyserRef.current = null;
+    }
     if (audioCtxRef.current) {
       audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
@@ -283,58 +607,107 @@ export default function VivaExaminer() {
     }
     setIsRecording(false);
     setInterimSpeech('');
-  };
+    setMicLevel(0);
+  }, []);
 
   useEffect(() => {
     return () => {
       stopVoiceOutput();
       stopRecordingCleanup();
     };
-  }, []);
+  }, [stopRecordingCleanup, stopVoiceOutput]);
 
-  const speakText = async (textToSpeak: string) => {
-    const clean = textToSpeak.replace(/[#*`$]+/g, ' ').trim();
-    if (!clean) return;
-    stopVoiceOutput();
-    setSpeakingLoading(true);
-    try {
-      const res = await aiService.synthesizeVoice({
-        text: clean.slice(0, 2000),
-        voiceName,
-        style:
-          vivaLang === 'sd'
-            ? 'Warm, crisp Sindhi academic oral viva examiner asking a question.'
-            : vivaLang === 'ur'
-            ? 'Clear, respectful Urdu oral viva examiner.'
-            : 'Clear, attentive university oral viva examiner.',
-      });
-      if (res.audioBase64) {
-        const audio = audioElRef.current || new Audio();
-        audioElRef.current = audio;
-        audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => setIsSpeaking(false);
-        setIsSpeaking(true);
-        await audio.play();
+  const speakBrowserFallback = useCallback(
+    (clean: string) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setIsSpeaking(false);
         return;
       }
-      throw new Error('Fallback to browser TTS');
-    } catch {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
         window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+        const voices =
+          cachedVoicesRef.current.length > 0
+            ? cachedVoicesRef.current
+            : window.speechSynthesis.getVoices?.() || [];
+
+        const desiredPrefix = vivaLang === 'sd' ? 'sd' : vivaLang === 'ur' || vivaLang === 'ur-latn' ? 'ur' : 'en';
+        const matchVoice =
+          voices.find((v) => v.lang.toLowerCase().startsWith(desiredPrefix)) ||
+          (desiredPrefix !== 'en'
+            ? voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
+              voices.find((v) => v.lang.toLowerCase().startsWith('ur'))
+            : undefined) ||
+          voices.find((v) => v.default) ||
+          voices[0];
+
         const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = vivaLang === 'sd' ? 'sd-PK' : vivaLang === 'ur' ? 'ur-PK' : 'en-US';
-        utter.onend = () => setIsSpeaking(false);
-        utter.onerror = () => setIsSpeaking(false);
+        activeUtterRef.current = utter;
+        if (matchVoice) {
+          utter.voice = matchVoice;
+          utter.lang = matchVoice.lang;
+        } else {
+          utter.lang = vivaLang === 'en' ? 'en-US' : 'ur-PK';
+        }
+        utter.rate = 0.98;
+        utter.onend = () => {
+          activeUtterRef.current = null;
+          setIsSpeaking(false);
+        };
+        utter.onerror = () => {
+          activeUtterRef.current = null;
+          setIsSpeaking(false);
+        };
         setIsSpeaking(true);
         window.speechSynthesis.speak(utter);
-      } else {
+      } catch {
         setIsSpeaking(false);
       }
-    } finally {
-      setSpeakingLoading(false);
-    }
-  };
+    },
+    [vivaLang]
+  );
+
+  const speakText = useCallback(
+    async (textToSpeak: string) => {
+      const clean = textToSpeak.replace(/[#*`$]+/g, ' ').trim();
+      if (!clean) return;
+      stopVoiceOutput();
+      setSpeakingLoading(true);
+      try {
+        const res = await aiService.synthesizeVoice({
+          text: clean.slice(0, 2000),
+          voiceName,
+          style:
+            vivaLang === 'sd'
+              ? 'Warm, crisp Sindhi academic oral viva examiner asking a question.'
+              : vivaLang === 'ur' || vivaLang === 'ur-latn'
+                ? 'Clear, respectful Urdu oral viva examiner.'
+                : 'Clear, attentive university oral viva examiner.',
+        });
+        if (res.audioBase64 && res.fallbackMode !== 'browser-tts') {
+          const audio = audioElRef.current || new Audio();
+          audioElRef.current = audio;
+          audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+          audio.onended = () => setIsSpeaking(false);
+          audio.onerror = () => speakBrowserFallback(clean);
+          setIsSpeaking(true);
+          try {
+            await audio.play();
+            return;
+          } catch {
+            speakBrowserFallback(clean);
+            return;
+          }
+        }
+        speakBrowserFallback(clean);
+      } catch {
+        speakBrowserFallback(clean);
+      } finally {
+        setSpeakingLoading(false);
+      }
+    },
+    [speakBrowserFallback, stopVoiceOutput, vivaLang, voiceName]
+  );
 
   const handleNotesUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -365,7 +738,7 @@ export default function VivaExaminer() {
 
   const handleStartViva = async () => {
     if (!notesText.trim() && !uploadedFile) {
-      setError('Upload a PDF/image of your notes or paste a study topic to begin.');
+      setError('Upload a PDF/image of your notes or pick/paste a study topic to begin.');
       return;
     }
     unlockAudio();
@@ -400,7 +773,63 @@ export default function VivaExaminer() {
     }
   };
 
+  const startWavRecorder = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      streamRef.current = stream;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+      audioCtxRef.current = ctx;
+      sampleRateRef.current = ctx.sampleRate;
+      pcmChunksRef.current = [];
+      setRecordedAudio(null);
+
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyserRef.current = analyser;
+
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      processorRef.current = processor;
+      processor.onaudioprocess = (evt) => {
+        const input = evt.inputBuffer.getChannelData(0);
+        pcmChunksRef.current.push(new Float32Array(input));
+      };
+      source.connect(analyser);
+      analyser.connect(processor);
+      processor.connect(ctx.destination);
+
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+      levelIntervalRef.current = window.setInterval(() => {
+        if (!analyserRef.current) return;
+        analyserRef.current.getByteTimeDomainData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const n = (dataArr[i] - 128) / 128;
+          sum += n * n;
+        }
+        const rms = Math.sqrt(sum / dataArr.length);
+        setMicLevel(Math.min(100, Math.round(rms * 420)));
+      }, 100);
+
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+    } catch {
+      setError('Microphone permission denied. Enable microphone access or type your answer.');
+      stopRecordingCleanup();
+    }
+  };
+
   const startVoiceReply = async () => {
+    unlockAudio();
     stopVoiceOutput();
     setError(null);
 
@@ -408,9 +837,10 @@ export default function VivaExaminer() {
       const RecognitionCtor = getSpeechRecognitionConstructor();
       if (!RecognitionCtor) {
         setVoiceMode('audio-clip');
-        setError('Live speech recognition is unavailable in this browser. Switched to Voice Clip Recorder.');
+        void startWavRecorder();
         return;
       }
+      const baseText = answerText.trim();
       const recognition = new RecognitionCtor();
       recognition.lang = vivaLang === 'sd' ? 'sd-PK' : vivaLang === 'ur' ? 'ur-PK' : 'en-US';
       recognition.continuous = true;
@@ -428,23 +858,27 @@ export default function VivaExaminer() {
             interimChunk += piece;
           }
         }
-        if (finalChunk.trim()) {
-          setAnswerText((prev) => `${prev ? `${prev.trim()} ` : ''}${finalChunk.trim()}`);
-        }
+        const combined = [baseText, finalChunk.trim()].filter(Boolean).join(' ');
+        setAnswerText(combined);
         setInterimSpeech(interimChunk);
       };
 
       recognition.onerror = (evt) => {
-        if (evt.error === 'language-not-supported' || evt.error === 'service-not-allowed') {
-          setVoiceMode('audio-clip');
-          setError('Live dictation is unavailable for this language/browser — switched to Record Voice Clip. Tap Speak Your Answer again.');
+        if (
+          evt.error === 'language-not-supported' ||
+          evt.error === 'service-not-allowed' ||
+          evt.error === 'network' ||
+          evt.error === 'no-speech'
+        ) {
           stopRecordingCleanup();
+          setVoiceMode('audio-clip');
+          void startWavRecorder();
           return;
         }
-        if (evt.error !== 'aborted' && evt.error !== 'no-speech') {
+        if (evt.error !== 'aborted') {
           setError(`Microphone dictation error (${evt.error}). Try Record Voice Clip mode instead.`);
         }
-        setIsRecording(false);
+        stopRecordingCleanup();
       };
 
       recognition.onend = () => {
@@ -459,44 +893,14 @@ export default function VivaExaminer() {
       try {
         recognition.start();
       } catch {
-        setIsRecording(false);
+        stopRecordingCleanup();
         setVoiceMode('audio-clip');
-        setError('Live dictation failed to start. Switched to Record Voice Clip mode.');
+        void startWavRecorder();
       }
       return;
     }
 
-    // WAV 16kHz Audio Clip Recorder
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-      audioCtxRef.current = ctx;
-      sampleRateRef.current = ctx.sampleRate;
-      pcmChunksRef.current = [];
-      setRecordedAudio(null);
-
-      const source = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
-      processorRef.current = processor;
-      processor.onaudioprocess = (evt) => {
-        const input = evt.inputBuffer.getChannelData(0);
-        pcmChunksRef.current.push(new Float32Array(input));
-      };
-      source.connect(processor);
-      processor.connect(ctx.destination);
-
-      setIsRecording(true);
-      setRecordSeconds(0);
-      recordTimerRef.current = window.setInterval(() => setRecordSeconds((s) => s + 1), 1000);
-    } catch {
-      setError('Microphone permission denied. Enable microphone access or type your answer.');
-      stopRecordingCleanup();
-    }
+    await startWavRecorder();
   };
 
   const stopVoiceReply = (): { base64: string; mimeType: string; durationSec: number } | null => {
@@ -506,7 +910,11 @@ export default function VivaExaminer() {
       const dur = recordSeconds;
       stopRecordingCleanup();
       if (capturedChunks.length > 0) {
-        const base64 = encodeWavBase64(capturedChunks, sr, 16000);
+        const { base64, rmsPeak } = encodeWavBase64(capturedChunks, sr, 16000);
+        if (rmsPeak < 0.012) {
+          setError('Microphone heard silence — please speak closer to the mic or type your answer.');
+          return null;
+        }
         const clip = { base64, mimeType: 'audio/wav', durationSec: Math.max(1, dur) };
         setRecordedAudio(clip);
         return clip;
@@ -523,7 +931,7 @@ export default function VivaExaminer() {
     const activeAudio = freshClip || recordedAudio;
     const typed = answerText.trim();
     if (!typed && !activeAudio) {
-      setError('Record your spoken viva answer or type your response before submitting.');
+      setError('Speak your viva answer into the microphone or type your response before submitting.');
       return;
     }
     stopVoiceOutput();
@@ -578,6 +986,7 @@ export default function VivaExaminer() {
 
   const handleAdvanceQuestion = () => {
     if (!latestEvaluation) return;
+    unlockAudio();
     stopVoiceOutput();
     if (questionNumber >= totalQuestions || !latestEvaluation.nextQuestion) {
       setStage('summary');
@@ -659,6 +1068,8 @@ export default function VivaExaminer() {
     }
   };
 
+  const activeVoiceLabel = VOICE_CHOICES.find((v) => v.id === voiceName)?.label || voiceName;
+
   return (
     <div className="max-w-7xl mx-auto space-y-8">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
@@ -666,15 +1077,15 @@ export default function VivaExaminer() {
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span>Upload Notes or PDF</span>
             <span aria-hidden="true">·</span>
-            <span>Voice-to-Voice Oral Viva</span>
+            <span>Animated Talking Robot Examiner</span>
             <span aria-hidden="true">·</span>
-            <span>Instant Examiner Grading</span>
+            <span>Instant Oral Grading</span>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
             AI Viva Voice Examiner
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Upload your lecture notes, textbook pages, or PDF, and practice a realistic oral viva test. The examiner asks questions aloud, listens to your spoken reply, grades each response, and drills weak concepts.
+            Upload lecture notes or pick a topic to enter a live oral viva studio with Prof. Nova—an animated talking examiner that asks questions aloud, listens to your spoken reply, and scores every answer.
           </p>
         </div>
 
@@ -835,7 +1246,7 @@ export default function VivaExaminer() {
             <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-muted/40 border border-border cursor-pointer">
               <div>
                 <p className="text-sm font-semibold text-foreground">Auto-Speak Examiner Questions</p>
-                <p className="text-xs text-muted-foreground">Read every viva question &amp; feedback aloud</p>
+                <p className="text-xs text-muted-foreground">Prof. Nova reads every viva question &amp; feedback aloud</p>
               </div>
               <input
                 type="checkbox"
@@ -860,7 +1271,7 @@ export default function VivaExaminer() {
               {loading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  <span>Preparing Viva Examiner...</span>
+                  <span>Connecting to Prof. Nova...</span>
                 </>
               ) : (
                 <>
@@ -874,246 +1285,265 @@ export default function VivaExaminer() {
       )}
 
       {stage === 'exam' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Examiner Question + Student Voice Console */}
-          <section className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-              <div className="text-xs font-semibold text-muted-foreground tabular-nums">
-                {subject} · Question {questionNumber} of {totalQuestions}
-              </div>
+        <div className="space-y-6">
+          {/* Realistic Animated Talking Robot Examiner Interface */}
+          <TalkingExaminerRobot
+            isSpeaking={isSpeaking}
+            isListening={isRecording}
+            isEvaluating={submittingAnswer}
+            micLevel={micLevel}
+            voiceLabel={activeVoiceLabel}
+          />
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => (isSpeaking ? stopVoiceOutput() : speakText(currentQuestion))}
-                  disabled={speakingLoading}
-                  className="px-3 py-1.5 rounded-lg border border-border bg-muted/50 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5"
-                >
-                  {speakingLoading ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : isSpeaking ? (
-                    <VolumeX size={14} />
-                  ) : (
-                    <Volume2 size={14} />
-                  )}
-                  <span>{isSpeaking ? 'Stop Voice' : 'Replay Question'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopVoiceOutput();
-                    stopRecordingCleanup();
-                    setStage('setup');
-                  }}
-                  className="px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
-                >
-                  End Session
-                </button>
-              </div>
-            </div>
-
-            {/* Question Card */}
-            <div dir={isRtl ? 'rtl' : 'ltr'} className="p-5 rounded-xl bg-muted/40 border border-border space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">Examiner Question</p>
-              <h2 className="text-lg md:text-xl font-bold text-foreground leading-relaxed">{currentQuestion}</h2>
-            </div>
-
-            {!latestEvaluation ? (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-1 p-1 bg-muted rounded-lg border border-border">
-                    <button
-                      type="button"
-                      onClick={() => setVoiceMode('web-speech')}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                        voiceMode === 'web-speech' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
-                      }`}
-                    >
-                      Live Voice Dictation
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVoiceMode('audio-clip')}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                        voiceMode === 'audio-clip' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
-                      }`}
-                    >
-                      Record Voice Clip
-                    </button>
-                  </div>
-
-                  {isRecording && (
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                      Listening {recordSeconds}s
-                    </span>
-                  )}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Examiner Question + Student Voice Console */}
+            <section className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                <div className="text-xs font-semibold text-muted-foreground tabular-nums">
+                  {subject} · Question {questionNumber} of {totalQuestions}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  {!isRecording ? (
-                    <button
-                      type="button"
-                      onClick={startVoiceReply}
-                      className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors"
-                    >
-                      <Mic size={18} />
-                      <span>Speak Your Answer</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={stopVoiceReply}
-                      className="px-5 py-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm flex items-center gap-2 transition-colors"
-                    >
-                      <Square size={16} />
-                      <span>Stop Recording</span>
-                    </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      if (isSpeaking) stopVoiceOutput();
+                      else void speakText(latestEvaluation?.spokenResponse || currentQuestion);
+                    }}
+                    disabled={speakingLoading}
+                    className="px-3 py-1.5 rounded-lg border border-border bg-muted/50 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5"
+                  >
+                    {speakingLoading ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : isSpeaking ? (
+                      <VolumeX size={14} />
+                    ) : (
+                      <Volume2 size={14} />
+                    )}
+                    <span>{isSpeaking ? 'Stop Voice' : 'Replay Voice'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoiceOutput();
+                      stopRecordingCleanup();
+                      setStage('setup');
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground"
+                  >
+                    End Session
+                  </button>
+                </div>
+              </div>
+
+              {/* Question Card */}
+              <div dir={isRtl ? 'rtl' : 'ltr'} className="p-5 rounded-xl bg-muted/40 border border-border space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  Examiner Question {questionNumber}
+                </p>
+                <h2 className="text-lg md:text-xl font-bold text-foreground leading-relaxed">{currentQuestion}</h2>
+              </div>
+
+              {!latestEvaluation ? (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-1 p-1 bg-muted rounded-lg border border-border">
+                      <button
+                        type="button"
+                        onClick={() => setVoiceMode('audio-clip')}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                          voiceMode === 'audio-clip' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+                        }`}
+                      >
+                        Studio Voice Recorder
+                      </button>
+                      {hasWebSpeech && vivaLang !== 'sd' && (
+                        <button
+                          type="button"
+                          onClick={() => setVoiceMode('web-speech')}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                            voiceMode === 'web-speech' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+                          }`}
+                        >
+                          Live Dictation
+                        </button>
+                      )}
+                    </div>
+
+                    {isRecording && (
+                      <span className="inline-flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                        Recording {recordSeconds}s
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {!isRecording ? (
+                      <button
+                        type="button"
+                        onClick={startVoiceReply}
+                        className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors"
+                      >
+                        <Mic size={18} />
+                        <span>Speak Your Answer</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => stopVoiceReply()}
+                        className="px-5 py-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm flex items-center gap-2 transition-colors"
+                      >
+                        <Square size={16} />
+                        <span>Stop Recording ({recordSeconds}s)</span>
+                      </button>
+                    )}
+
+                    {recordedAudio && !isRecording && (
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                        <CheckCircle2 size={15} />
+                        Voice clip ready ({recordedAudio.durationSec}s)
+                      </span>
+                    )}
+                  </div>
+
+                  {interimSpeech && (
+                    <p dir={isRtl ? 'rtl' : 'ltr'} className="text-xs italic text-muted-foreground px-1">
+                      Hearing: {interimSpeech}
+                    </p>
                   )}
 
-                  {recordedAudio && !isRecording && (
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                      <CheckCircle2 size={15} />
-                      Voice clip ready ({recordedAudio.durationSec}s)
-                    </span>
+                  <div className="space-y-1.5">
+                    <label htmlFor="viva-answer" className="text-xs font-semibold text-muted-foreground">
+                      Spoken Transcript / Editable Answer
+                    </label>
+                    <textarea
+                      id="viva-answer"
+                      rows={4}
+                      value={answerText}
+                      onChange={(e) => setAnswerText(e.target.value)}
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                      placeholder={
+                        voiceMode === 'audio-clip'
+                          ? 'Speak using "Speak Your Answer" above (transcribed & graded automatically), or type/edit your reply here...'
+                          : 'Speak into your microphone above, or type/edit your answer here...'
+                      }
+                      className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground resize-none"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                      {error}
+                    </div>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={handleSubmitVivaAnswer}
+                    disabled={submittingAnswer}
+                    className="w-full py-3.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  >
+                    {submittingAnswer ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin" />
+                        <span>Evaluating Spoken Answer...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={17} />
+                        <span>Submit Answer to Prof. Nova</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-
-                {interimSpeech && (
-                  <p dir={isRtl ? 'rtl' : 'ltr'} className="text-xs italic text-muted-foreground px-1">
-                    Hearing: {interimSpeech}
-                  </p>
-                )}
-
-                <div className="space-y-1.5">
-                  <label htmlFor="viva-answer" className="text-xs font-semibold text-muted-foreground">
-                    Spoken Transcript / Editable Answer
-                  </label>
-                  <textarea
-                    id="viva-answer"
-                    rows={4}
-                    value={answerText}
-                    onChange={(e) => setAnswerText(e.target.value)}
-                    dir={isRtl ? 'rtl' : 'ltr'}
-                    placeholder={
-                      voiceMode === 'audio-clip'
-                        ? 'Your voice clip will be transcribed & graded automatically on submit — or type notes here.'
-                        : 'Speak into your microphone above, or type/edit your answer here...'
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground resize-none"
-                  />
-                </div>
-
-                {error && (
-                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-medium">
-                    {error}
+              ) : (
+                <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-4">
+                  <div className="p-5 rounded-xl border border-border bg-background space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        Evaluation · {latestEvaluation.verdict}
+                      </span>
+                      <span className="text-xl font-extrabold text-primary tabular-nums">
+                        {latestEvaluation.scoreOutOf10} / 10
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      <strong>Your Answer:</strong> {latestEvaluation.transcribedAnswer}
+                    </div>
+                    <p className="text-sm text-foreground leading-relaxed">{latestEvaluation.feedback}</p>
+                    <div className="p-3.5 rounded-lg bg-muted/40 border border-border text-xs text-foreground space-y-1">
+                      <p className="font-bold text-primary">Model Viva Answer</p>
+                      <p>{latestEvaluation.modelAnswer}</p>
+                    </div>
                   </div>
-                )}
 
-                <button
-                  type="button"
-                  onClick={handleSubmitVivaAnswer}
-                  disabled={submittingAnswer}
-                  className="w-full py-3.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
-                >
-                  {submittingAnswer ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      <span>Evaluating Spoken Answer...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send size={17} />
-                      <span>Submit Answer to Examiner</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-4">
-                <div className="p-5 rounded-xl border border-border bg-background space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-foreground">
-                      Evaluation · {latestEvaluation.verdict}
+                  <button
+                    type="button"
+                    dir="ltr"
+                    onClick={handleAdvanceQuestion}
+                    className="w-full py-3.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors"
+                  >
+                    <Play size={16} />
+                    <span>
+                      {questionNumber >= totalQuestions
+                        ? 'View Final Viva Scorecard'
+                        : `Proceed to Question ${questionNumber + 1}`}
                     </span>
-                    <span className="text-xl font-extrabold text-primary tabular-nums">
-                      {latestEvaluation.scoreOutOf10} / 10
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    <strong>Your Answer:</strong> {latestEvaluation.transcribedAnswer}
-                  </div>
-                  <p className="text-sm text-foreground leading-relaxed">{latestEvaluation.feedback}</p>
-                  <div className="p-3.5 rounded-lg bg-muted/40 border border-border text-xs text-foreground space-y-1">
-                    <p className="font-bold text-primary">Model Viva Answer</p>
-                    <p>{latestEvaluation.modelAnswer}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  dir="ltr"
-                  onClick={handleAdvanceQuestion}
-                  className="w-full py-3.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors"
-                >
-                  <Play size={16} />
-                  <span>
-                    {questionNumber >= totalQuestions
-                      ? 'View Final Viva Scorecard'
-                      : `Proceed to Question ${questionNumber + 1}`}
-                  </span>
-                </button>
-              </div>
-            )}
-          </section>
-
-          {/* Right Panel: Notes Briefing & Live Turn Tally */}
-          <aside className="lg:col-span-5 space-y-6">
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-              <div className="flex items-center gap-2 text-foreground">
-                <FileText size={18} className="text-primary" />
-                <h3 className="text-base font-bold">Loaded Study Context</h3>
-              </div>
-              <p dir={isRtl ? 'rtl' : 'ltr'} className="text-sm text-muted-foreground leading-relaxed">
-                {topicSummary}
-              </p>
-              {keyConcepts.length > 0 && (
-                <div className="pt-2 border-t border-border space-y-1.5">
-                  <p className="text-xs font-semibold text-muted-foreground">Core Examiner Checkpoints</p>
-                  <ul dir={isRtl ? 'rtl' : 'ltr'} className="text-xs text-foreground space-y-1 list-disc list-inside">
-                    {keyConcepts.map((c, idx) => (
-                      <li key={idx}>{c}</li>
-                    ))}
-                  </ul>
+                  </button>
                 </div>
               )}
-            </div>
+            </section>
 
-            {turns.length > 0 && (
+            {/* Right Panel: Notes Briefing & Live Turn Tally */}
+            <aside className="lg:col-span-5 space-y-6">
               <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-foreground">Viva Progress</h3>
-                  <span className="text-sm font-bold text-primary tabular-nums">
-                    {totalScoreEarned} / {totalScorePossible} ({overallPercent}%)
-                  </span>
+                <div className="flex items-center gap-2 text-foreground">
+                  <FileText size={18} className="text-primary" />
+                  <h3 className="text-base font-bold">Loaded Study Context</h3>
                 </div>
-                <div className="divide-y divide-border">
-                  {turns.map((t) => (
-                    <div key={t.questionNumber} className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-foreground truncate">
-                          Q{t.questionNumber}: {t.question}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">{t.verdict}</p>
-                      </div>
-                      <span className="text-xs font-bold text-primary tabular-nums shrink-0">{t.score}/10</span>
-                    </div>
-                  ))}
-                </div>
+                <p dir={isRtl ? 'rtl' : 'ltr'} className="text-sm text-muted-foreground leading-relaxed">
+                  {topicSummary}
+                </p>
+                {keyConcepts.length > 0 && (
+                  <div className="pt-2 border-t border-border space-y-1.5">
+                    <p className="text-xs font-semibold text-muted-foreground">Core Examiner Checkpoints</p>
+                    <ul dir={isRtl ? 'rtl' : 'ltr'} className="text-xs text-foreground space-y-1 list-disc list-inside">
+                      {keyConcepts.map((c, idx) => (
+                        <li key={idx}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-            )}
-          </aside>
+
+              {turns.length > 0 && (
+                <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-foreground">Viva Progress</h3>
+                    <span className="text-sm font-bold text-primary tabular-nums">
+                      {totalScoreEarned} / {totalScorePossible} ({overallPercent}%)
+                    </span>
+                  </div>
+                  <div className="divide-y divide-border">
+                    {turns.map((t) => (
+                      <div key={t.questionNumber} className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-foreground truncate">
+                            Q{t.questionNumber}: {t.question}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate mt-0.5">{t.verdict}</p>
+                        </div>
+                        <span className="text-xs font-bold text-primary tabular-nums shrink-0">{t.score}/10</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
         </div>
       )}
 

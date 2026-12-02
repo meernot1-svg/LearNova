@@ -13,12 +13,10 @@ import {
   AlertTriangle,
   XCircle,
   BookOpen,
-  BookmarkPlus,
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { toPng } from 'html-to-image';
 import { aiService, type HandwrittenGradeResult } from '../services/ai';
-import { learningDataService } from '../services/learningData';
 import { LANGUAGE_OPTIONS, type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { showToast } from '../lib/toastBus';
 
@@ -161,8 +159,6 @@ export default function HandwrittenGrader() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<HandwrittenGradeResult | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
-  const [savingVault, setSavingVault] = useState(false);
-  const [savedToVault, setSavedToVault] = useState(false);
 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [loadingAudio, setLoadingAudio] = useState(false);
@@ -671,56 +667,11 @@ export default function HandwrittenGrader() {
                     <span>Save Scorecard PNG</span>
                   </button>
 
-                  {result.mistakeHighlights.some((m) => m.issueType !== 'correct') && (
-                    <button
-                      type="button"
-                      disabled={savingVault || savedToVault}
-                      onClick={async () => {
-                        setSavingVault(true);
-                        try {
-                          const entries = result.mistakeHighlights
-                            .filter((m) => m.issueType !== 'correct')
-                            .map((m) => ({
-                              subject,
-                              source: 'grader' as const,
-                              question: `${result.detectedProblem} — ${m.stepLabel}`,
-                              studentAnswer: m.studentWork,
-                              correctAnswer: m.correction,
-                              explanation: result.examinerVerdict,
-                            }));
-                          const saved = await learningDataService.batchSaveMistakesToVault(entries);
-                          setSavedToVault(true);
-                          showToast({
-                            variant: 'success',
-                            title: 'Saved to Mistake Vault',
-                            message:
-                              saved.length > 0
-                                ? `Saved ${saved.length} flagged step error${saved.length > 1 ? 's' : ''} for spaced review.`
-                                : 'Already saved in Mistake Vault.',
-                          });
-                        } catch (err: any) {
-                          showToast({
-                            variant: 'error',
-                            title: 'Save Failed',
-                            message: err?.message || 'Ensure you are signed in with a verified email.',
-                          });
-                        } finally {
-                          setSavingVault(false);
-                        }
-                      }}
-                      className="px-3.5 py-2 rounded-xl border border-border bg-muted/50 hover:bg-muted text-xs font-semibold text-foreground flex items-center gap-1.5 transition-colors disabled:opacity-60"
-                    >
-                      <BookmarkPlus size={14} />
-                      <span>{savingVault ? 'Saving...' : savedToVault ? 'In Mistake Vault' : 'Save Steps to Vault'}</span>
-                    </button>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => {
                       stopSpeech();
                       setResult(null);
-                      setSavedToVault(false);
                     }}
                     className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors ml-auto"
                   >

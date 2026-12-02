@@ -70,7 +70,7 @@ function renderCanvasPosterFallback(map: MindMapResult): string {
   return canvas.toDataURL('image/png');
 }
 
-export default function MindMapStudio() {
+export default function MindMapStudio({ embedded = false }: { embedded?: boolean }) {
   const { language } = useLanguage();
   const [selectedLang, setSelectedLang] = useState<AppLanguage>(language);
   const [subject, setSubject] = useState('Biology');
@@ -185,8 +185,8 @@ export default function MindMapStudio() {
   const activeBranch = mindMap?.branches[selectedBranchIdx] || mindMap?.branches[0] || null;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+    <div className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto space-y-8'}>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span>Radial Mind-Map + Flowchart</span>
@@ -195,9 +195,15 @@ export default function MindMapStudio() {
             <span aria-hidden="true">·</span>
             <span>Poster PNG Export</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-            Visual Mind-Map &amp; Flowchart Generator
-          </h1>
+          {embedded ? (
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
+              Visual Mind-Map &amp; Flowchart Studio
+            </h2>
+          ) : (
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+              Visual Mind-Map &amp; Flowchart Generator
+            </h1>
+          )}
           <p className="text-sm text-muted-foreground max-w-2xl">
             Turn any chapter, pasted lecture notes, or uploaded PDF/photo into a clean 1-page visual diagram for fast last-minute exam recall.
           </p>

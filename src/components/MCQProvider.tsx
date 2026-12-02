@@ -21,7 +21,6 @@ import {
   BookOpen,
   ShieldAlert,
   ArrowRight,
-  BookmarkPlus,
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useNavigate } from 'react-router-dom';
@@ -29,7 +28,6 @@ import { aiService } from '../services/ai';
 import { learningDataService } from '../services/learningData';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
-import { showToast } from '../lib/toastBus';
 import { SavedQuiz } from '../types';
 import { cn } from '../lib/utils';
 
@@ -67,8 +65,6 @@ export default function MCQProvider() {
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
   const [misconceptionReport, setMisconceptionReport] = useState('');
   const [diagnosingMisc, setDiagnosingMisc] = useState(false);
-  const [savingVault, setSavingVault] = useState(false);
-  const [savedToVault, setSavedToVault] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [timer, setTimer] = useState(0);
@@ -273,7 +269,6 @@ export default function MCQProvider() {
         setQuestionTimer(30);
         setQuizSavedId(null);
         setSaveFeedback(null);
-        setSavedToVault(false);
         const suggestedTitle = fileData
           ? fileData.name.replace(/\.[^/.]+$/, '').slice(0, 80)
           : inputText.trim().split('\n')[0].slice(0, 60) || 'AI Practice Quiz';
@@ -300,7 +295,7 @@ export default function MCQProvider() {
     setSaveFeedback(null);
     try {
       const created = await learningDataService.createSavedQuiz({
-        title: quizTitleInput.trim() || 'MCQ Practice Session',
+        title: quizTitleInput.trim() || 'QuizCraft Studio Session',
         subject: quizSubjectInput,
         questions: mcqs.map((q, idx) => ({
           question: q.question,
@@ -387,10 +382,10 @@ export default function MCQProvider() {
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                MCQ Practice Lab
+                QuizCraft Studio
               </h1>
               <p className="text-xs text-muted-foreground">
-                Paste study notes or upload a page to practice without scrolling.
+                Paste study notes or upload a page to generate custom practice quizzes and exam sprints.
               </p>
             </div>
           </div>
@@ -1002,54 +997,6 @@ export default function MCQProvider() {
                         className="px-3 py-1.5 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-600 disabled:opacity-50"
                       >
                         {diagnosingMisc ? 'Analyzing...' : 'Explain Mistakes'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingVault || savedToVault || !user}
-                        onClick={async () => {
-                          if (!user) return;
-                          setSavingVault(true);
-                          try {
-                            const missed = mcqs
-                              .map((q, idx) => ({ q, chosen: userAnswers[idx] }))
-                              .filter((item) => item.chosen !== item.q.correctIndex)
-                              .map((item) => ({
-                                subject: quizSubjectInput || 'general',
-                                source: 'mcq' as const,
-                                question: item.q.question,
-                                studentAnswer:
-                                  typeof item.chosen === 'number'
-                                    ? item.q.options?.[item.chosen] || ''
-                                    : 'No answer',
-                                correctAnswer: item.q.options?.[item.q.correctIndex] || 'Correct option',
-                                explanation: item.q.explanation || '',
-                              }));
-                            const saved = await learningDataService.batchSaveMistakesToVault(missed);
-                            setSavedToVault(true);
-                            showToast({
-                              variant: 'success',
-                              title: 'Saved to Mistake Vault',
-                              message:
-                                saved.length > 0
-                                  ? `Added ${saved.length} missed question${saved.length > 1 ? 's' : ''} to spaced-repetition deck.`
-                                  : 'These mistakes are already in your Mistake Vault.',
-                            });
-                          } catch (err: any) {
-                            showToast({
-                              variant: 'error',
-                              title: 'Save Failed',
-                              message: err?.message || 'Ensure your email is verified.',
-                            });
-                          } finally {
-                            setSavingVault(false);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-60"
-                      >
-                        <BookmarkPlus size={12} />
-                        <span>
-                          {savingVault ? 'Saving...' : savedToVault ? 'In Mistake Vault' : 'Save to Mistake Vault'}
-                        </span>
                       </button>
                       {['physics', 'chemistry', 'biology', 'computer', 'math', 'electrical'].includes(
                         quizSubjectInput

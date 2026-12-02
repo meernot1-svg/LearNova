@@ -248,30 +248,27 @@ export default function BoardMockExam() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-            <span>Section A (MCQs)</span>
-            <span aria-hidden="true">·</span>
-            <span>Section B (Short)</span>
-            <span aria-hidden="true">·</span>
-            <span>Section C (Long Numerical / Photo)</span>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-card border border-border rounded-3xl p-6 sm:p-7 shadow-sm">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold">
+            <FileSpreadsheet size={14} />
+            <span>Timed 25-Mark Board Pattern Simulation</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-            Board Past-Paper Mock Simulator
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            Board Exam Simulator
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Take a timed 25-mark board exam combining MCQs, short answers, and a full long numerical (type or upload your handwritten paper photo) to receive an official marksheet.
+            Experience a real timed board paper combining Objective MCQs (Section A), Short Reasoning (Section B), and Long Numerical / Photo Upload (Section C) with instant examiner marksheet grading.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-muted rounded-xl border border-border self-start">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-muted rounded-xl border border-border self-start shrink-0">
           {LANGUAGE_OPTIONS.map((opt) => (
             <button
               key={opt.code}
               type="button"
               onClick={() => setSelectedLang(opt.code)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedLang === opt.code
                   ? 'bg-card text-foreground shadow-sm border border-border/60'
                   : 'text-muted-foreground hover:text-foreground'
@@ -285,92 +282,123 @@ export default function BoardMockExam() {
 
       {/* Setup Card */}
       {!paper && (
-        <section className="bg-card border border-border rounded-2xl p-6 md:p-8 space-y-6 max-w-4xl">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="mock-board" className="text-xs font-semibold text-muted-foreground">
-                Board Pattern
-              </label>
-              <select
-                id="mock-board"
-                value={boardStandard}
-                onChange={(e) => setBoardStandard(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium"
-              >
-                {BOARD_STANDARDS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <section className="lg:col-span-8 bg-card border border-border rounded-3xl p-6 md:p-8 space-y-6 shadow-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="mock-board" className="text-xs font-semibold text-muted-foreground">
+                  Board Standard
+                </label>
+                <select
+                  id="mock-board"
+                  value={boardStandard}
+                  onChange={(e) => setBoardStandard(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium"
+                >
+                  {BOARD_STANDARDS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="mock-subject" className="text-xs font-semibold text-muted-foreground">
+                  Subject
+                </label>
+                <select
+                  id="mock-subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium"
+                >
+                  {SUBJECTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="mock-subject" className="text-xs font-semibold text-muted-foreground">
-                Subject
+              <label htmlFor="mock-topic" className="text-xs font-semibold text-muted-foreground">
+                Chapter / Exam Topic
               </label>
-              <select
-                id="mock-subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium"
-              >
-                {SUBJECTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              <input
+                id="mock-topic"
+                type="text"
+                value={chapterOrTopic}
+                onChange={(e) => setChapterOrTopic(e.target.value)}
+                placeholder="e.g. Electrostatics, Chemical Equilibrium, Quadratic Equations"
+                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm"
+              />
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="mock-topic" className="text-xs font-semibold text-muted-foreground">
-              Chapter / Exam Topic
-            </label>
-            <input
-              id="mock-topic"
-              type="text"
-              value={chapterOrTopic}
-              onChange={(e) => setChapterOrTopic(e.target.value)}
-              placeholder="e.g. Electrostatics, Chemical Equilibrium, Quadratic Equations"
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <label htmlFor="mock-notes" className="text-xs font-semibold text-muted-foreground">
+                Optional Syllabus Excerpt / Notes
+              </label>
+              <textarea
+                id="mock-notes"
+                rows={3}
+                value={notesText}
+                onChange={(e) => setNotesText(e.target.value)}
+                placeholder="Paste specific textbook definitions or formulas if you want questions tailored to them..."
+                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm resize-none"
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="mock-notes" className="text-xs font-semibold text-muted-foreground">
-              Optional Syllabus Excerpt / Notes
-            </label>
-            <textarea
-              id="mock-notes"
-              rows={3}
-              value={notesText}
-              onChange={(e) => setNotesText(e.target.value)}
-              placeholder="Paste specific textbook definitions or formulas if you want questions tailored to them..."
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm resize-none"
-            />
-          </div>
+            <button
+              type="button"
+              onClick={handleGeneratePaper}
+              disabled={generating}
+              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 shadow-md shadow-primary/20 cursor-pointer"
+            >
+              {generating ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>Preparing 25-Mark Exam Paper...</span>
+                </>
+              ) : (
+                <>
+                  <Play size={18} />
+                  <span>Launch Board Exam Simulator (25 Marks)</span>
+                </>
+              )}
+            </button>
+          </section>
 
-          <button
-            type="button"
-            onClick={handleGeneratePaper}
-            disabled={generating}
-            className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50"
-          >
-            {generating ? (
-              <>
-                <Loader2 size={18} className="animate-spin" />
-                <span>Preparing 25-Mark Board Paper...</span>
-              </>
-            ) : (
-              <>
-                <Play size={18} />
-                <span>Start Timed Mock Paper (25 Marks)</span>
-              </>
-            )}
-          </button>
-        </section>
+          <aside className="lg:col-span-4 bg-card border border-border rounded-3xl p-6 space-y-4 shadow-sm">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+              Paper Blueprint
+            </h2>
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-2xl bg-muted/40 border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold text-foreground">
+                  <span>Section A · Objective MCQs</span>
+                  <span className="text-primary tabular-nums">5 Marks</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Instant board-style conceptual &amp; numerical MCQs.</p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-muted/40 border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold text-foreground">
+                  <span>Section B · Short Reasoning</span>
+                  <span className="text-primary tabular-nums">12 Marks</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Focused 2–4 line scientific definitions &amp; laws.</p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-muted/40 border border-border space-y-1">
+                <div className="flex items-center justify-between text-xs font-bold text-foreground">
+                  <span>Section C · Long Numerical</span>
+                  <span className="text-primary tabular-nums">8 Marks</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Type your derivation or upload your handwritten paper photo.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
       )}
 
       {/* Active Timed Exam Paper */}

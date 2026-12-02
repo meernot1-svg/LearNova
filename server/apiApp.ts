@@ -1509,6 +1509,35 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const errors: string[] = [];
 
+      const normalizeTtsAudio = (base64Data: string, rawMimeType?: string): { audioBase64: string; mimeType: string } => {
+        const mime = String(rawMimeType || 'audio/wav').trim();
+        const lower = mime.toLowerCase();
+        if (lower.includes('pcm') || lower.includes('l16') || (!lower.includes('wav') && !lower.includes('mp3') && !lower.includes('mpeg') && !lower.includes('ogg') && !lower.includes('aac'))) {
+          const rateMatch = lower.match(/rate=(\d+)/);
+          const sampleRate = rateMatch ? Math.min(96000, Math.max(8000, Number(rateMatch[1]))) : 24000;
+          const pcm = Buffer.from(base64Data, 'base64');
+          const header = Buffer.alloc(44);
+          header.write('RIFF', 0);
+          header.writeUInt32LE(36 + pcm.length, 4);
+          header.write('WAVE', 8);
+          header.write('fmt ', 12);
+          header.writeUInt32LE(16, 16);
+          header.writeUInt16LE(1, 20);
+          header.writeUInt16LE(1, 22);
+          header.writeUInt32LE(sampleRate, 24);
+          header.writeUInt32LE(sampleRate * 2, 28);
+          header.writeUInt16LE(2, 32);
+          header.writeUInt16LE(16, 34);
+          header.write('data', 36);
+          header.writeUInt32LE(pcm.length, 40);
+          return {
+            audioBase64: Buffer.concat([header, pcm]).toString('base64'),
+            mimeType: 'audio/wav',
+          };
+        }
+        return { audioBase64: base64Data, mimeType: mime };
+      };
+
       // 1. Try Gemini TTS configurations
       if (geminiKey) {
         const geminiAttempts: Array<() => Promise<{ audioBase64: string; mimeType: string } | null>> = [
@@ -1533,13 +1562,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             });
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
             return part?.inlineData?.data
-              ? { audioBase64: part.inlineData.data, mimeType: part.inlineData.mimeType || 'audio/wav' }
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
               : null;
           },
           async () => {
             const aiBeta = getGeminiClient();
             const r = await aiBeta.models.generateContent({
-              model: 'gemini-3.8-flash-lite-tts',
+              model: 'gemini-3.8-flash-tts',
               contents: `${style}:\n\n${text}`,
               config: {
                 responseModalities: ['AUDIO'],
@@ -1548,7 +1577,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             });
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
             return part?.inlineData?.data
-              ? { audioBase64: part.inlineData.data, mimeType: part.inlineData.mimeType || 'audio/wav' }
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
               : null;
           },
           async () => {
@@ -1563,7 +1592,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             });
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
             return part?.inlineData?.data
-              ? { audioBase64: part.inlineData.data, mimeType: part.inlineData.mimeType || 'audio/wav' }
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
               : null;
           },
         ];
@@ -2450,10 +2479,10 @@ Read the uploaded material carefully and return ONLY valid JSON:
         const audioFormat = audioMimeType === 'audio/mpeg' ? 'mp3' : audioMimeType.split('/')[1] || 'wav';
         const transcribePrompt =
           targetLang === 'sd'
-            ? 'Transcribe the student spoken viva answer accurately into standard Sindhi script (سنڌي), preserving technical STEM terms cleanly. Return ONLY the transcript text.'
+            ? 'Transcribe the student spoken viva answer word-for-word into standard Sindhi script (سنڌي), preserving technical STEM terms. If the clip is silent or unintelligible, return strictly an empty string "". Return ONLY the transcript text.'
             : targetLang === 'ur'
-            ? 'Transcribe the student spoken viva answer accurately into Urdu script (اردو), preserving technical STEM terms cleanly. Return ONLY the transcript text.'
-            : 'Transcribe the student spoken viva answer accurately. Return ONLY the transcript text.';
+            ? 'Transcribe the student spoken viva answer word-for-word into Urdu script (اردو), preserving technical STEM terms. If the clip is silent or unintelligible, return strictly an empty string "". Return ONLY the transcript text.'
+            : 'Transcribe the student spoken viva answer word-for-word. If the clip is silent or unintelligible, return strictly an empty string "". Return ONLY the transcript text.';
 
         studentAnswer = await executeWithAiFallback(
           async () => {
@@ -3672,7 +3701,7 @@ Rules:
 - Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
 - If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend (crack a gentle smile/joke if stressed or tired, celebrate if happy, or offer easy help if confused). If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
 - Also provide a super short 1-line "quickTip" (max 12 words) in the same language.
-- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/study-planner", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mistake-vault", "/mock-exam", "/formula-studio", "/mind-map", "/audio-revision", ""]. Otherwise use "".
+- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/formula-studio", "/mind-map", "/audio-revision", "/ai-chat", ""]. Otherwise use "".
 
 Return ONLY valid JSON:
 {
@@ -3701,17 +3730,17 @@ Return ONLY valid JSON:
         const validExpressions = new Set(['focused', 'happy', 'confused', 'tired', 'stressed', 'curious', 'neutral']);
         const validMoods = new Set(['happy', 'encouraging', 'thinking', 'focused', 'caring', 'curious']);
         const validRoutes = new Set([
-          '/study-planner',
+          '/dashboard',
           '/mcqs',
           '/explainer',
           '/handwritten-grader',
           '/viva-examiner',
           '/quiz-battle',
-          '/mistake-vault',
           '/mock-exam',
           '/formula-studio',
           '/mind-map',
           '/audio-revision',
+          '/ai-chat',
         ]);
 
         const expression = validExpressions.has(parsed.expression) ? parsed.expression : 'neutral';

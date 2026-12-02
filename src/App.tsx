@@ -22,11 +22,9 @@ import SindhiVoiceExplainer from './components/SindhiVoiceExplainer';
 import MobileNavigation from './components/MobileNavigation';
 import AdminPanel from './components/AdminPanel';
 import LearnLabHub from './components/LearnLabHub';
-import StudyPlanner from './components/StudyPlanner';
 import HandwrittenGrader from './components/HandwrittenGrader';
 import VivaExaminer from './components/VivaExaminer';
 import QuizBattleRoom from './components/QuizBattleRoom';
-import MistakeVault from './components/MistakeVault';
 import BoardMockExam from './components/BoardMockExam';
 import FormulaStudio from './components/FormulaStudio';
 import MindMapStudio from './components/MindMapStudio';
@@ -134,11 +132,7 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
 
-        <Route path="/study-planner" element={
-          <ProtectedRoute>
-            <AppLayout><PageWrapper><StudyPlanner /></PageWrapper></AppLayout>
-          </ProtectedRoute>
-        } />
+        <Route path="/study-planner" element={<Navigate to="/dashboard#dashboard-study-planner" replace />} />
 
         <Route path="/handwritten-grader" element={
           <ProtectedRoute>
@@ -158,11 +152,7 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
 
-        <Route path="/mistake-vault" element={
-          <ProtectedRoute>
-            <AppLayout><PageWrapper><MistakeVault /></PageWrapper></AppLayout>
-          </ProtectedRoute>
-        } />
+        <Route path="/mistake-vault" element={<Navigate to="/dashboard" replace />} />
 
         <Route path="/mock-exam" element={
           <ProtectedRoute>

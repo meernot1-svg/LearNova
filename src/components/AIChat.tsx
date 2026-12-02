@@ -1,6 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { User, Bot, Loader2, PenLine, Globe, RotateCw, Send, Sparkles, AlertCircle } from 'lucide-react';
+import {
+  User,
+  Loader2,
+  PenLine,
+  Globe,
+  RotateCw,
+  Send,
+  Sparkles,
+  AlertCircle,
+  Volume2,
+  Square,
+  Atom,
+  Calculator,
+  Dna,
+  BrainCircuit,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { aiService } from '../services/ai';
 import { useLanguage } from '../hooks/useLanguage';
@@ -9,51 +24,110 @@ import Markdown from 'react-markdown';
 type Message = { role: 'user' | 'assistant'; content: string };
 
 type TeachingModeId =
-  | 'beginner'
   | 'class9'
+  | 'beginner'
   | 'detailed'
   | 'real-life'
   | 'diagram'
   | 'socratic'
   | 'guided';
 
-const TEACHING_MODES: Array<{ id: TeachingModeId; label: string; instruction: string }> = [
+const TEACHING_MODES: Array<{ id: TeachingModeId; label: string; badge: string; instruction: string }> = [
   {
     id: 'class9',
-    label: 'Class 9 Level',
+    label: 'Board Standard',
+    badge: 'Class 9–12 definitions & key marks',
     instruction: 'Explain clearly at Class 9/10 curriculum level with key definitions and board-relevant points.',
   },
   {
     id: 'beginner',
     label: 'Beginner',
+    badge: 'Simple words, zero jargon',
     instruction: 'Explain as if the student is a complete beginner using simple everyday words and zero jargon.',
   },
   {
     id: 'detailed',
-    label: 'In Detail',
+    label: 'Deep Dive',
+    badge: 'Formulas, derivations & SI units',
     instruction: 'Provide an in-depth explanation including formulas, step-by-step derivations, and units.',
   },
   {
     id: 'real-life',
-    label: 'Real-Life Example',
+    label: 'Real-Life Analogies',
+    badge: 'Everyday examples you can picture',
     instruction: 'Teach the concept primarily through concrete everyday life examples and analogies.',
   },
   {
     id: 'diagram',
-    label: 'With Diagram',
+    label: 'Visual Layout',
+    badge: 'Labeled step map & lab tip',
     instruction: 'Explain using a clear ASCII / labelled step diagram and recommend which interactive lab to try.',
   },
   {
     id: 'socratic',
-    label: 'Teach via Questions',
+    label: 'Coach Q&A',
+    badge: 'Learn step-by-step via questions',
     instruction: 'Use the Socratic method: guide the student by asking one thoughtful question at a time.',
   },
   {
     id: 'guided',
-    label: 'Hint Without Spoiler',
+    label: 'Hint First',
+    badge: 'Guided clues without spoilers',
     instruction: 'Help the student solve the problem step-by-step without revealing the final answer immediately.',
   },
 ];
+
+const STARTER_CARDS = [
+  {
+    subject: 'Chemistry',
+    icon: <Sparkles size={16} />,
+    title: 'Chemical Bonding',
+    subtitle: 'Compare ionic vs covalent bonds with crisp examples',
+    prompt: 'Explain ionic and covalent chemical bonding with simple examples',
+  },
+  {
+    subject: 'Physics',
+    icon: <Atom size={16} />,
+    title: 'Newtonian Mechanics',
+    subtitle: 'Solve 3 step-by-step F = ma & friction problems',
+    prompt: 'Give me 3 practice problems on Newtonian mechanics with hints',
+  },
+  {
+    subject: 'Biology',
+    icon: <Dna size={16} />,
+    title: 'Cell Organelles',
+    subtitle: 'Mitochondria vs chloroplasts in board exam style',
+    prompt: 'Compare mitochondria and chloroplasts clearly for board exams',
+  },
+  {
+    subject: 'Math & Lab Report',
+    icon: <Calculator size={16} />,
+    title: 'Structured Study Help',
+    subtitle: 'Draft a clean Physics or Chemistry practical report',
+    prompt: 'Help me structure a clean physics practical lab report',
+  },
+];
+
+function LumiMiniEmblem() {
+  return (
+    <svg viewBox="0 0 64 64" className="w-9 h-9 shrink-0" aria-hidden="true">
+      <defs>
+        <radialGradient id="lumiChatShell" cx="42%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="65%" stopColor="#e2e8f0" />
+          <stop offset="100%" stopColor="#94a3b8" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="29" fill="url(#lumiChatShell)" stroke="#cbd5e1" strokeWidth="2" />
+      <rect x="13" y="18" width="38" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.8" />
+      <circle cx="24" cy="30" r="5" fill="#38bdf8" />
+      <circle cx="25.5" cy="28.5" r="1.7" fill="#ffffff" />
+      <circle cx="40" cy="30" r="5" fill="#38bdf8" />
+      <circle cx="41.5" cy="28.5" r="1.7" fill="#ffffff" />
+      <polygon points="32,33 29,38 35,38" fill="#cbd5e1" />
+    </svg>
+  );
+}
 
 export default function AIChat() {
   const { language, languageMeta } = useLanguage();
@@ -63,11 +137,64 @@ export default function AIChat() {
   const [teachingMode, setTeachingMode] = useState<TeachingModeId>('class9');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight);
-  }, [messages]);
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages, loading]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const handleToggleSpeak = (idx: number, rawText: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speakingIdx === idx) {
+      window.speechSynthesis.cancel();
+      setSpeakingIdx(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume();
+    const cleaned = rawText.replace(/[#*`>$_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+
+    const utter = new SpeechSynthesisUtterance(cleaned.slice(0, 1200));
+    utterRef.current = utter;
+    const isUrduOrSindhi = /[\u0600-\u06FF]/.test(cleaned);
+    const voices = window.speechSynthesis.getVoices();
+    const voice = isUrduOrSindhi
+      ? voices.find((v) => v.lang.toLowerCase().startsWith('ur')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
+        voices[0]
+      : voices.find((v) => v.lang.toLowerCase().startsWith('en')) || voices[0];
+
+    if (voice) {
+      utter.voice = voice;
+      utter.lang = voice.lang;
+    } else {
+      utter.lang = isUrduOrSindhi ? 'ur-PK' : 'en-US';
+    }
+    utter.rate = 0.98;
+    utter.onend = () => {
+      utterRef.current = null;
+      setSpeakingIdx(null);
+    };
+    utter.onerror = () => {
+      utterRef.current = null;
+      setSpeakingIdx(null);
+    };
+
+    setSpeakingIdx(idx);
+    window.speechSynthesis.speak(utter);
+  };
 
   const handleSend = async (forcedInput?: string) => {
     const textToSend = forcedInput || input;
@@ -91,114 +218,192 @@ export default function AIChat() {
       const response = await aiService.chat(guidedPrompt, history, language);
       setMessages([...newMsgs, { role: 'assistant', content: response }]);
     } catch (err: any) {
-      setError(err?.message || 'Unable to reach AI service. Please try again.');
+      setError(err?.message || 'Unable to reach Chatbot Lumi right now. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const quickActions = [
-    { icon: <Sparkles size={16} />, label: 'Explain a concept', prompt: 'Explain chemical bonding with simple examples' },
-    { icon: <PenLine size={16} />, label: 'Write or edit', prompt: 'Help me structure a physics lab report' },
-    { icon: <Globe size={16} />, label: 'Practice STEM', prompt: 'Give me 3 practice problems on Newtonian mechanics' },
-  ];
+  const activeModeObj = TEACHING_MODES.find((m) => m.id === teachingMode) || TEACHING_MODES[0];
 
   return (
-    <div className="max-w-screen-xl mx-auto flex flex-col h-[calc(100vh-14rem)] lg:h-[78vh] bg-card border border-border rounded-3xl overflow-hidden transition-colors relative shadow-2xl">
-      {/* Top Navigation */}
-      <div className="flex flex-col gap-2.5 px-4 sm:px-6 py-3 border-b border-border bg-card/50 backdrop-blur-md shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 p-1">
-            <Bot size={18} className="text-primary" />
-            <span className="font-bold text-base sm:text-lg tracking-tight">Learnova AI</span>
+    <div className="max-w-screen-xl mx-auto flex flex-col h-[calc(100vh-13rem)] lg:h-[80vh] bg-card border border-border rounded-3xl overflow-hidden shadow-xl">
+      {/* Top Bar */}
+      <header className="px-4 sm:px-6 py-4 border-b border-border bg-gradient-to-r from-primary/10 via-card to-sky-500/5 shrink-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <LumiMiniEmblem />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-bold text-lg sm:text-xl tracking-tight text-foreground truncate">
+                  Chatbot Lumi
+                </h1>
+                <span className="px-2 py-0.5 rounded-md bg-primary/15 text-primary text-[11px] font-bold">
+                  {languageMeta.nativeLabel}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground truncate">
+                Mode: <strong className="text-foreground">{activeModeObj.label}</strong> — {activeModeObj.badge}
+              </p>
+            </div>
           </div>
-          <button
-            onClick={() => {
-              setMessages([]);
-              setError(null);
-            }}
-            title="New conversation"
-            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted hover:bg-border text-muted-foreground hover:text-foreground transition-all text-xs font-bold"
-          >
-            <RotateCw size={14} />
-            <span className="hidden sm:inline">Reset Chat</span>
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/learn-hub')}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+            >
+              <BrainCircuit size={14} className="text-primary" />
+              <span>LearnLab Hub</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                setSpeakingIdx(null);
+                setMessages([]);
+                setError(null);
+              }}
+              title="Reset conversation"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-muted hover:bg-border text-muted-foreground hover:text-foreground transition-colors text-xs font-semibold cursor-pointer"
+            >
+              <RotateCw size={14} />
+              <span>New Chat</span>
+            </button>
+          </div>
         </div>
 
         {/* Teaching Mode Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground shrink-0 mr-1">
-            Mode:
-          </span>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-hide">
           {TEACHING_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setTeachingMode(m.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 teachingMode === m.id
                   ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/70 text-muted-foreground hover:text-foreground'
+                  : 'bg-muted/70 text-muted-foreground hover:text-foreground border border-transparent hover:border-border'
               }`}
             >
               {m.label}
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
-      {/* Main Content Area */}
-      <div ref={scrollRef} className="flex-1 overflow-auto p-4 sm:p-6 space-y-8">
+      {/* Main Chat Canvas */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center py-20">
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
+          <div className="h-full flex flex-col items-center justify-center max-w-3xl mx-auto py-6 space-y-8">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-3xl md:text-6xl font-bold mb-4 md:mb-12 tracking-tight text-center px-4"
+              className="text-center space-y-3"
             >
-              What's on the agenda today?
-            </motion.h1>
+              <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto">
+                <LumiMiniEmblem />
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground">
+                Ask Chatbot Lumi Anything
+              </h2>
+              <p className="text-sm text-muted-foreground max-w-xl mx-auto">
+                Switch teaching depth anytime — ask STEM formulas, request Hindi/Urdu/Sindhi clarity, or rehearse board exam reasoning step by step.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              {STARTER_CARDS.map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={() => void handleSend(card.prompt)}
+                  className="text-left p-4 rounded-2xl border border-border bg-muted/30 hover:bg-muted/60 hover:border-primary/40 transition-all space-y-1.5 group cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                      {card.icon}
+                      <span>{card.subject}</span>
+                    </span>
+                    <PenLine size={13} className="text-muted-foreground group-hover:text-primary transition-colors" />
+                  </div>
+                  <p className="text-sm font-bold text-foreground">{card.title}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{card.subtitle}</p>
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          <div className="max-w-3xl mx-auto space-y-10">
-            {messages.map((m, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex gap-4 sm:gap-6 group"
-              >
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border border-border ${
-                    m.role === 'user' ? 'bg-primary/10 text-primary' : 'bg-card text-foreground'
-                  }`}
+          <div className="max-w-3xl mx-auto space-y-6">
+            {messages.map((m, i) => {
+              const isUser = m.role === 'user';
+              const isRtlMsg = /[\u0600-\u06FF]/.test(m.content);
+              return (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`flex gap-3 sm:gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
                 >
-                  {m.role === 'user' ? <User size={14} /> : <Bot size={14} />}
-                </div>
-                <div className="flex-1 min-w-0 space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors">
-                    {m.role === 'user' ? 'You' : 'Assistant'}
-                  </p>
-                  <div className="markdown-body transition-all">
-                    <Markdown>{m.content}</Markdown>
+                  <div className="shrink-0 pt-1">
+                    {isUser ? (
+                      <div className="w-9 h-9 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
+                        <User size={16} />
+                      </div>
+                    ) : (
+                      <LumiMiniEmblem />
+                    )}
                   </div>
-                </div>
-              </motion.div>
-            ))}
+
+                  <div
+                    className={`flex-1 min-w-0 max-w-[88%] rounded-2xl p-4 sm:p-5 border ${
+                      isUser
+                        ? 'bg-primary text-primary-foreground border-primary/80 ml-auto'
+                        : 'bg-muted/35 text-foreground border-border'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span
+                        className={`text-[11px] font-bold tracking-wide ${
+                          isUser ? 'text-primary-foreground/80' : 'text-primary'
+                        }`}
+                      >
+                        {isUser ? 'You' : 'Chatbot Lumi'}
+                      </span>
+                      {!isUser && 'speechSynthesis' in window && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSpeak(i, m.content)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-card border border-border text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                        >
+                          {speakingIdx === i ? <Square size={11} fill="currentColor" /> : <Volume2 size={12} />}
+                          <span>{speakingIdx === i ? 'Stop' : 'Listen'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div
+                      dir={isRtlMsg ? 'rtl' : 'ltr'}
+                      className={
+                        isUser
+                          ? 'text-sm sm:text-base leading-relaxed whitespace-pre-wrap'
+                          : 'prose prose-sm dark:prose-invert max-w-none leading-relaxed'
+                      }
+                    >
+                      {isUser ? m.content : <Markdown>{m.content}</Markdown>}
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+
             {loading && (
-              <div className="flex gap-4 sm:gap-6">
-                <div className="w-8 h-8 rounded-full bg-card border border-border flex items-center justify-center shrink-0">
-                  <Bot size={14} className="text-primary animate-pulse" />
-                </div>
-                <div className="flex gap-1 items-center h-8">
-                  {[0, 1, 2].map((i) => (
-                    <motion.div
-                      key={i}
-                      animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }}
-                      transition={{ repeat: Infinity, duration: 1, delay: i * 0.2 }}
-                      className="w-1.5 h-1.5 bg-primary rounded-full"
-                    />
-                  ))}
+              <div className="flex gap-3 sm:gap-4 items-center">
+                <LumiMiniEmblem />
+                <div className="px-4 py-3 rounded-2xl bg-muted/40 border border-border flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                  <Loader2 size={14} className="animate-spin text-primary" />
+                  <span>Chatbot Lumi is thinking...</span>
                 </div>
               </div>
             )}
@@ -206,60 +411,56 @@ export default function AIChat() {
         )}
       </div>
 
-      {/* Input Area */}
-      <div className="p-4 sm:p-6 border-t border-border bg-card/30">
-        <div className="max-w-3xl mx-auto space-y-4">
+      {/* Composer */}
+      <footer className="p-4 sm:p-5 border-t border-border bg-card/80 backdrop-blur-md shrink-0">
+        <div className="max-w-3xl mx-auto space-y-3">
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold">
-              <AlertCircle size={16} className="shrink-0" />
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-semibold">
+              <AlertCircle size={15} className="shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="relative flex items-center bg-card border border-border rounded-2xl sm:rounded-[2.5rem] shadow-xl hover:border-border/80 transition-all p-1.5 pl-4 group shadow-black/5 dark:shadow-black">
+          <div className="flex items-center gap-2 bg-background border border-border rounded-2xl p-1.5 pl-4 focus-within:border-primary/60 transition-colors shadow-sm">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Ask anything about Physics, Chemistry, Biology, or CS..."
-              className="flex-1 bg-transparent py-2 px-2 focus:outline-none font-medium text-base sm:text-lg"
+              onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
+              placeholder="Ask Chatbot Lumi about Physics, Chemistry, Biology, Math, or CS..."
+              className="flex-1 bg-transparent py-2 text-sm sm:text-base text-foreground focus:outline-none"
             />
             <button
-              onClick={() => handleSend()}
+              type="button"
+              onClick={() => void handleSend()}
               disabled={!input.trim() || loading}
-              className={`p-3 rounded-xl sm:rounded-full transition-all flex items-center justify-center ${
+              aria-label="Send message to Chatbot Lumi"
+              className={`px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-all cursor-pointer ${
                 input.trim() && !loading
-                  ? 'bg-primary text-primary-foreground scale-105 shadow-lg'
+                  ? 'bg-primary text-primary-foreground shadow-sm hover:opacity-95'
                   : 'bg-muted text-muted-foreground opacity-50'
               }`}
-              title="Send message"
             >
-              {loading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+              {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+              <span className="hidden sm:inline">Send</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {quickActions.map((action, i) => (
-              <button
-                key={i}
-                onClick={() => handleSend(action.prompt)}
-                className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-full text-xs font-semibold hover:bg-muted transition-all text-muted-foreground hover:text-foreground active:scale-95"
-              >
-                {action.icon}
-                <span>{action.label}</span>
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Globe size={12} className="text-primary" />
+              Responds in your active language ({languageMeta.nativeLabel})
+            </span>
             <button
               type="button"
-              onClick={() => navigate('/learn-hub')}
-              className="px-3.5 py-2 bg-primary/10 border border-primary/25 text-primary rounded-full text-xs font-bold hover:bg-primary/20 transition-all cursor-pointer"
+              onClick={() => navigate('/sindhi-voice-explainer')}
+              className="font-semibold text-primary hover:underline cursor-pointer"
             >
-              Open LearnLab Hub ({languageMeta.nativeLabel})
+              Need full Sindhi audio narration? Open Sindhi Voice →
             </button>
           </div>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

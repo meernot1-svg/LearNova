@@ -24,7 +24,7 @@ const SUBJECTS = [
   'Electrical Engineering',
 ];
 
-export default function PodcastRevision() {
+export default function PodcastRevision({ embedded = false }: { embedded?: boolean }) {
   const { language } = useLanguage();
   const [selectedLang, setSelectedLang] = useState<AppLanguage>(language);
   const [subject, setSubject] = useState('Physics');
@@ -223,8 +223,8 @@ export default function PodcastRevision() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+    <div className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto space-y-8'}>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span>Host + Tutor 2-Min Dialogue</span>
@@ -233,9 +233,15 @@ export default function PodcastRevision() {
             <span aria-hidden="true">·</span>
             <span>Speed Control</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-            Audio Revision Mini-Podcast
-          </h1>
+          {embedded ? (
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
+              Audio Revision Mini-Podcast
+            </h2>
+          ) : (
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+              Audio Revision Mini-Podcast
+            </h1>
+          )}
           <p className="text-sm text-muted-foreground max-w-2xl">
             Convert notes, textbook photos, or PDFs into a brisk 2–3 minute Host &amp; Tutor audio recap you can listen to while commuting or doing quick last-hour revision.
           </p>

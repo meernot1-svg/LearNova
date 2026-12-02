@@ -23,7 +23,6 @@ import {
   FlaskConical,
   Droplets,
   Network,
-  Puzzle,
   Terminal,
   Microscope,
   Sliders,
@@ -38,8 +37,7 @@ import VirtualLab from './VirtualLab';
 import ExperimentCountdownTimer from './ExperimentCountdownTimer';
 import { cn } from '../lib/utils';
 
-import Cell3DLab from './labs/biology/Cell3DLab';
-import BuildCellLab from './labs/biology/BuildCellLab';
+import BiolabPage from './labs/biology/BiolabPage';
 import Molecules3DLab from './labs/chemistry/Molecules3DLab';
 import ReactionsLab from './labs/chemistry/ReactionsLab';
 import PhTitrationLab from './labs/chemistry/PhTitrationLab';
@@ -139,7 +137,7 @@ export default function SubjectView() {
       label: 'Biology',
       icon: Dna,
       color: 'text-green-500',
-      toolLabel: 'Biology Cell & Wet Lab',
+      toolLabel: 'Biolab Atlas',
     },
     chemistry: {
       label: 'Chemistry',
@@ -429,32 +427,13 @@ export default function SubjectView() {
             exit={{ opacity: 0, scale: 0.98 }}
             className="space-y-6"
           >
-            {/* BIOLOGY LAB WORKBENCH */}
+            {/* BIOLOGY LAB WORKBENCH (Biolab Atlas) */}
             {id === 'biology' && (
-              <div className="space-y-6">
-                <SubLabSwitcher
-                  items={[
-                    { id: 'cell', label: 'Cell 3D Explorer', icon: Dna },
-                    { id: 'build-cell', label: 'Build a Cell', icon: Puzzle },
-                    { id: 'wetlab', label: 'Microscope & Lab Bench', icon: Microscope },
-                  ]}
-                  activeId={bioSubLab}
-                  onChange={(next) => setBioSubLab(next as BioSubLab)}
-                />
-
-                {bioSubLab !== 'wetlab' && (
-                  <ExperimentCountdownTimer
-                    subject="biology"
-                    onLogTimedSession={(elapsed) => logTimedSession('biology', elapsed)}
-                  />
-                )}
-
-                {bioSubLab === 'cell' && <Cell3DLab />}
-                {bioSubLab === 'build-cell' && <BuildCellLab />}
-                {bioSubLab === 'wetlab' && (
-                  <VirtualLab initialSubject="biology" hideSwitcher initialViewMode="lab" />
-                )}
-              </div>
+              <BiolabPage
+                activeMode={bioSubLab}
+                onModeChange={setBioSubLab}
+                onLogTimedSession={(elapsed) => logTimedSession('biology', elapsed)}
+              />
             )}
 
             {/* CHEMISTRY LAB WORKBENCH */}

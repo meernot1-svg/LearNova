@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import {
   Brain,
@@ -8,8 +8,10 @@ import {
   Download,
   Flame,
   Gauge,
+  Headphones,
   HelpCircle,
   Loader2,
+  Network,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -17,6 +19,7 @@ import {
   Wifi,
   WifiOff,
   ArrowRight,
+  Layers,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
@@ -27,6 +30,8 @@ import { aiService } from '../services/ai';
 import { buildLearningTwinSnapshot } from '../lib/learningAnalytics';
 import AILearningTwin from './AILearningTwin';
 import CompetitionDemoPanel from './CompetitionDemoPanel';
+import MindMapStudio from './MindMapStudio';
+import PodcastRevision from './PodcastRevision';
 import {
   BUILTIN_STUDY_PACKS,
   downloadStudyPackFile,
@@ -45,6 +50,18 @@ export default function LearnLabHub() {
   const { language, setLanguage, t } = useLanguage();
   const isOnline = useOnlineStatus();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeStudio: 'overview' | 'mindmap' | 'podcast' =
+    rawTab === 'mindmap' ? 'mindmap' : rawTab === 'podcast' ? 'podcast' : 'overview';
+
+  const setActiveStudio = (next: 'overview' | 'mindmap' | 'podcast') => {
+    if (next === 'overview') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab: next });
+    }
+  };
 
   const [savedQuizzes, setSavedQuizzes] = useState<SavedQuiz[]>([]);
   const [labResults, setLabResults] = useState<LabResult[]>([]);
@@ -198,36 +215,149 @@ export default function LearnLabHub() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-16">
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-primary">
-            <Brain size={15} />
-            <span>LearnLab AI Intelligence Center</span>
+      {/* Header + What LearnLab Does */}
+      <header className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-primary/10 text-primary text-xs font-bold">
+              <Brain size={15} />
+              <span>LearnLab AI Intelligence Center</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              {t('hubTitle')}
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              LearnLab is your adaptive mastery command center: it tracks your subject proficiency with an{' '}
+              <strong className="text-foreground">AI Learning Twin</strong>, pinpoints conceptual misunderstandings, turns chapters into{' '}
+              <strong className="text-foreground">Visual Mind-Maps</strong> and{' '}
+              <strong className="text-foreground">2-Minute Audio Podcasts</strong>, and caches study packs offline.
+            </p>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('hubTitle')}</h1>
-          <p className="text-sm text-muted-foreground max-w-2xl">
-            Personalised Learning Twin, Exam Readiness Meter, Misconception Detector, Science Quest missions, Local Explorer, Multilingual Tutor, and Offline Study Packs.
-          </p>
+
+          {/* Multilingual Selector */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-muted rounded-xl border border-border self-start shrink-0">
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => setLanguage(opt.code as AppLanguage)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  language === opt.code
+                    ? 'bg-card text-foreground shadow-sm border border-border/60'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {opt.nativeLabel}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Multilingual Selector */}
-        <div className="flex flex-wrap items-center gap-2">
-          {LANGUAGE_OPTIONS.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              onClick={() => setLanguage(opt.code as AppLanguage)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                language === opt.code
-                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                  : 'bg-card border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {opt.nativeLabel}
-            </button>
-          ))}
+        {/* Core LearnLab Capabilities Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-4 rounded-2xl bg-muted/35 border border-border space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-primary">
+              <Gauge size={15} />
+              <span>AI Learning Twin &amp; Readiness</span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Live mastery scores across Physics, Chemistry, Biology, Math &amp; CS with your next adaptive step.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-muted/35 border border-border space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-rose-500">
+              <ShieldAlert size={15} />
+              <span>Misconception Detector</span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Uncovers why intuition went wrong and verifies your corrected understanding with interactive lab checks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveStudio('mindmap')}
+            className="text-left p-4 rounded-2xl bg-sky-500/5 border border-sky-500/25 hover:border-sky-500/60 transition-all space-y-1 cursor-pointer group"
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+              <span className="inline-flex items-center gap-2">
+                <Network size={15} />
+                <span>Visual Mind-Map Studio</span>
+              </span>
+              <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Convert notes or PDFs into radial mind-maps, flowcharts, and downloadable revision posters.
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveStudio('podcast')}
+            className="text-left p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 hover:border-emerald-500/60 transition-all space-y-1 cursor-pointer group"
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-2">
+                <Headphones size={15} />
+                <span>Audio Revision Podcast</span>
+              </span>
+              <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Generate brisk 2-minute Host + Tutor spoken episodes in English, Sindhi, or Urdu with WAV export.
+            </p>
+          </button>
+        </div>
+
+        {/* LearnLab Embedded Studio Switcher */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+          <button
+            type="button"
+            onClick={() => setActiveStudio('overview')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              activeStudio === 'overview'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Layers size={14} />
+            <span>Overview, Learning Twin &amp; Quests</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveStudio('mindmap')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              activeStudio === 'mindmap'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Network size={14} />
+            <span>Visual Mind-Map Studio</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveStudio('podcast')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              activeStudio === 'podcast'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Headphones size={14} />
+            <span>Audio Podcast Studio</span>
+          </button>
         </div>
       </header>
+
+      {activeStudio === 'mindmap' ? (
+        <section className="bg-card/40 border border-border rounded-3xl p-5 sm:p-7">
+          <MindMapStudio embedded />
+        </section>
+      ) : activeStudio === 'podcast' ? (
+        <section className="bg-card/40 border border-border rounded-3xl p-5 sm:p-7">
+          <PodcastRevision embedded />
+        </section>
+      ) : (
+        <>
 
       {/* A: AI Learning Twin Radar Visualization */}
       <AILearningTwin
@@ -643,6 +773,8 @@ export default function LearnLabHub() {
           })}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

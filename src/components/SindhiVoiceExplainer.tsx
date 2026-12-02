@@ -16,6 +16,9 @@ import {
   History,
   CheckCircle2,
   AudioLines,
+  Copy,
+  Check,
+  MessageCircleQuestion,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Markdown from 'react-markdown';
@@ -242,6 +245,11 @@ export default function SindhiVoiceExplainer() {
 
   const [currentResult, setCurrentResult] = useState<ExplainerResult | null>(null);
   const [history, setHistory] = useState<ExplainerResult[]>([]);
+  const [activeParagraphIdx, setActiveParagraphIdx] = useState<number | null>(null);
+  const [checkedTakeaways, setCheckedTakeaways] = useState<Record<number, boolean>>({});
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [followUpInput, setFollowUpInput] = useState('');
+  const [loadingFollowUp, setLoadingFollowUp] = useState(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -520,6 +528,9 @@ export default function SindhiVoiceExplainer() {
 
       setQuestionInput(data.detectedQuestion);
       setCurrentResult(entry);
+      setActiveParagraphIdx(null);
+      setCheckedTakeaways({});
+      setFollowUpInput('');
       setHistory((prev) => [entry, ...prev.slice(0, 7)]);
       setLoadingExplain(false);
 
@@ -855,11 +866,67 @@ export default function SindhiVoiceExplainer() {
 
   const handleSelectHistory = (item: ExplainerResult) => {
     setCurrentResult(item);
+    setActiveParagraphIdx(null);
+    setCheckedTakeaways({});
     setAudioErrorMsg(null);
     if (item.audioBase64) {
       attachAndPlayAudio(item.audioBase64, item.audioMimeType || 'audio/wav', false);
     } else {
       void synthesizeSpeechForResult(item, voiceName);
+    }
+  };
+
+  const handleCopyScript = async () => {
+    if (!currentResult) return;
+    try {
+      await navigator.clipboard.writeText(currentResult.spokenScript || currentResult.explanation);
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleListenSection = async (idx: number, sectionText: string) => {
+    if (!sectionText.trim()) return;
+    setActiveParagraphIdx(idx);
+    stopBrowserSpeech();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+    const cleanSec = sectionText.replace(/[#*`>$_]+/g, ' ').trim();
+    if (!cleanSec) return;
+    try {
+      setLoadingAudio(true);
+      const tts = await aiService.synthesizeVoice({
+        text: cleanSec.slice(0, 900),
+        voiceName,
+      });
+      if (tts.audioBase64) {
+        attachAndPlayAudio(tts.audioBase64, tts.mimeType || 'audio/wav', true);
+      } else {
+        playBrowserSpeech(cleanSec);
+      }
+    } catch {
+      playBrowserSpeech(cleanSec);
+    } finally {
+      setLoadingAudio(false);
+    }
+  };
+
+  const handleAskFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentResult || !followUpInput.trim() || loadingFollowUp) return;
+    const fQuestion = followUpInput.trim();
+    setLoadingFollowUp(true);
+    try {
+      await runSindhiExplanation({
+        question: `Context topic: ${currentResult.topicTitle}. Follow-up question: ${fQuestion}`,
+        overrideSubject: currentResult.subject,
+      });
+    } finally {
+      setLoadingFollowUp(false);
     }
   };
 
@@ -1311,7 +1378,15 @@ export default function SindhiVoiceExplainer() {
                       سوال: {currentResult.detectedQuestion}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyScript()}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-muted hover:bg-border text-xs font-bold transition-all cursor-pointer"
+                    >
+                      {copiedScript ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                      <span>{copiedScript ? 'Copied' : 'Copy'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={handleDownloadNotes}
@@ -1333,26 +1408,124 @@ export default function SindhiVoiceExplainer() {
                   </div>
                 </div>
 
-                <div dir="rtl" className="markdown-body leading-loose text-base">
-                  <Markdown>{currentResult.explanation}</Markdown>
+                {/* Interactive Section-by-Section Lecture Cards */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                    <span>Click any section below to listen specifically to that part</span>
+                    {activeParagraphIdx !== null && (
+                      <span className="text-primary">Section {activeParagraphIdx + 1} selected</span>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {currentResult.explanation
+                      .split(/\n{2,}/)
+                      .map((para) => para.trim())
+                      .filter(Boolean)
+                      .map((para, pIdx) => {
+                        const isSelected = activeParagraphIdx === pIdx;
+                        return (
+                          <div
+                            key={pIdx}
+                            onClick={() => void handleListenSection(pIdx, para)}
+                            className={`p-4 rounded-2xl border transition-all cursor-pointer group ${
+                              isSelected
+                                ? 'bg-primary/10 border-primary/50 shadow-sm'
+                                : 'bg-muted/25 border-border/80 hover:border-primary/35 hover:bg-muted/45'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <span className="text-[11px] font-bold text-primary inline-flex items-center gap-1.5">
+                                <Volume2 size={13} />
+                                <span>{isSelected ? 'Playing / Selected' : `Section ${pIdx + 1} · Listen`}</span>
+                              </span>
+                            </div>
+                            <div dir="rtl" className="markdown-body leading-loose text-base">
+                              <Markdown>{para}</Markdown>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
                 </div>
 
+                {/* Interactive Key Takeaways Checklist */}
                 {currentResult.keyTakeaways.length > 0 && (
-                  <div dir="rtl" className="bg-primary/5 border border-primary/20 rounded-2xl p-5 space-y-2.5">
-                    <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                      <Sparkles size={16} />
-                      <span>اهم نڪتا (Key Takeaways)</span>
+                  <div dir="rtl" className="bg-primary/5 border border-primary/20 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-primary font-bold text-sm">
+                      <div className="flex items-center gap-2">
+                        <Sparkles size={16} />
+                        <span>اهم نڪتا — سمجھي نشان لڳايو (Interactive Checklist)</span>
+                      </div>
+                      <span className="text-xs tabular-nums">
+                        {Object.values(checkedTakeaways).filter(Boolean).length} / {currentResult.keyTakeaways.length}
+                      </span>
                     </div>
-                    <ul className="space-y-1.5">
-                      {currentResult.keyTakeaways.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-sm font-medium">
-                          <CheckCircle2 size={16} className="text-primary shrink-0 mt-1" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
+                    <ul className="space-y-2">
+                      {currentResult.keyTakeaways.map((item, idx) => {
+                        const done = Boolean(checkedTakeaways[idx]);
+                        return (
+                          <li key={idx}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCheckedTakeaways((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                              }
+                              className={`w-full text-right flex items-start gap-2.5 p-2.5 rounded-xl border transition-colors text-sm font-medium cursor-pointer ${
+                                done
+                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-foreground'
+                                  : 'bg-background/70 border-border hover:border-primary/40 text-foreground'
+                              }`}
+                            >
+                              <CheckCircle2
+                                size={17}
+                                className={`shrink-0 mt-0.5 ${done ? 'text-emerald-500' : 'text-muted-foreground/50'}`}
+                              />
+                              <span className={done ? 'line-through opacity-80' : ''}>{item}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
+
+                {/* Live Follow-Up Sindhi Q&A Bar */}
+                <form
+                  onSubmit={handleAskFollowUp}
+                  className="pt-4 border-t border-border space-y-2.5"
+                >
+                  <label
+                    htmlFor="sindhi-followup"
+                    className="flex items-center justify-between text-xs font-bold text-foreground"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-primary">
+                      <MessageCircleQuestion size={15} />
+                      <span>Ask Follow-Up on This Topic</span>
+                    </span>
+                    <span dir="rtl" className="text-muted-foreground font-semibold">
+                      ھن سبق بابت وڌيڪ سوال پڇو
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="sindhi-followup"
+                      dir="rtl"
+                      type="text"
+                      value={followUpInput}
+                      onChange={(e) => setFollowUpInput(e.target.value)}
+                      placeholder="مثال: ھن جو هڪ ٻيو سادو مثال ڏيو..."
+                      className="flex-1 bg-muted border border-border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!followUpInput.trim() || loadingFollowUp || loadingExplain}
+                      className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {loadingFollowUp ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                      <span>Ask</span>
+                    </button>
+                  </div>
+                </form>
               </div>
             </>
           ) : (

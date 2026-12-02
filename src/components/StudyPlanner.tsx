@@ -96,7 +96,7 @@ function formatCountdown(daysUntil: number, completed: boolean): { text: string;
   return { text: `In ${daysUntil} days`, toneClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' };
 }
 
-export default function StudyPlanner() {
+export default function StudyPlanner({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
@@ -468,7 +468,14 @@ export default function StudyPlanner() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 pb-16">
+    <div
+      id="dashboard-study-planner"
+      className={cn(
+        embedded
+          ? 'bg-card/40 border border-border rounded-3xl p-5 sm:p-7 space-y-6'
+          : 'max-w-7xl mx-auto space-y-8 pb-16'
+      )}
+    >
       {/* Header */}
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-border">
         <div className="space-y-1.5 min-w-0">
@@ -476,9 +483,15 @@ export default function StudyPlanner() {
             <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
               <CalendarDays size={20} />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Study Planner
-            </h1>
+            {embedded ? (
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                Study Planner &amp; Exam Schedule
+              </h2>
+            ) : (
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Study Planner
+              </h1>
+            )}
           </div>
           <p className="text-sm text-muted-foreground">
             Schedule upcoming exam dates and generate AI-prioritized daily study checklists tailored to your weak subjects.

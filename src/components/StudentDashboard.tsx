@@ -34,7 +34,6 @@ import {
   Trophy,
   Video,
   X as CloseIcon,
-  BookMarked,
   FileSpreadsheet,
   Sigma,
   Network,
@@ -68,6 +67,7 @@ import { dbService } from '../services/db';
 import { extractStoredFileId } from '../services/fileUpload';
 import { learningDataService } from '../services/learningData';
 import { db } from '../lib/firebase';
+import StudyPlanner from './StudyPlanner';
 import {
   Course,
   LabResult,
@@ -837,11 +837,13 @@ export default function StudentDashboard() {
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={() => navigate('/study-planner')}
-            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => {
+              document.getElementById('dashboard-study-planner')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <CalendarDays size={16} className="text-primary" />
-            <span>Study Planner</span>
+            <span>Study Planner ↓</span>
           </button>
 
           <button
@@ -861,10 +863,10 @@ export default function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/ai-chat')}
-            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <MessageSquare size={16} />
-            <span>Ask AI Tutor</span>
+            <span>Chatbot Lumi</span>
           </button>
         </div>
       </header>
@@ -987,7 +989,7 @@ export default function StudentDashboard() {
           <StudyToolButton
             icon={<Mic size={16} />}
             title="AI Viva Examiner"
-            subtitle="Notes/PDF → Voice viva test"
+            subtitle="Notes/PDF → Live talking robot test"
             onClick={() => navigate('/viva-examiner')}
           />
           <StudyToolButton
@@ -997,45 +999,33 @@ export default function StudentDashboard() {
             onClick={() => navigate('/quiz-battle')}
           />
           <StudyToolButton
-            icon={<CalendarDays size={16} />}
-            title="Study Planner"
-            subtitle="Exam dates & AI daily checklists"
-            onClick={() => navigate('/study-planner')}
-          />
-          <StudyToolButton
             icon={<MessageSquare size={16} />}
-            title="AI Chatbot"
-            subtitle="Step-by-step homework help"
+            title="Chatbot Lumi"
+            subtitle="Interactive tutor & study Q&A"
             onClick={() => navigate('/ai-chat')}
           />
           <StudyToolButton
             icon={<FileQuestion size={16} />}
-            title="MCQ Practice"
-            subtitle="Timed quizzes & exam mode"
+            title="QuizCraft Studio"
+            subtitle="Custom MCQs & timed exam sprint"
             onClick={() => navigate('/mcqs')}
           />
           <StudyToolButton
             icon={<ImageIcon size={16} />}
-            title="AI Explainer"
-            subtitle="Diagram & image breakdown"
+            title="Homework & Step Solver"
+            subtitle="Step-by-step math, worksheets & SVG"
             onClick={() => navigate('/explainer')}
           />
           <StudyToolButton
             icon={<AudioLines size={16} />}
             title="Sindhi Voice Explainer"
-            subtitle="Ask in Sindhi, learn by voice"
+            subtitle="Interactive Sindhi audio tutor"
             onClick={() => navigate('/sindhi-voice-explainer')}
           />
           <StudyToolButton
-            icon={<BookMarked size={16} />}
-            title="Mistake Vault"
-            subtitle="Spaced-repetition weak cards"
-            onClick={() => navigate('/mistake-vault')}
-          />
-          <StudyToolButton
             icon={<FileSpreadsheet size={16} />}
-            title="Board Mock Exam"
-            subtitle="Timed Sec A + B + C simulator"
+            title="Board Exam Simulator"
+            subtitle="Timed Sec A + B + C mock paper"
             onClick={() => navigate('/mock-exam')}
           />
           <StudyToolButton
@@ -1046,18 +1036,21 @@ export default function StudentDashboard() {
           />
           <StudyToolButton
             icon={<Network size={16} />}
-            title="Mind-Map Studio"
-            subtitle="1-page visual diagram & poster"
-            onClick={() => navigate('/mind-map')}
+            title="LearnLab Mind-Map"
+            subtitle="Visual diagram & poster inside LearnLab"
+            onClick={() => navigate('/learn-hub?tab=mindmap')}
           />
           <StudyToolButton
             icon={<Headphones size={16} />}
-            title="Audio Podcast"
+            title="LearnLab Audio Podcast"
             subtitle="2-min Host + Tutor audio recap"
-            onClick={() => navigate('/audio-revision')}
+            onClick={() => navigate('/learn-hub?tab=podcast')}
           />
         </div>
       </section>
+
+      {/* Embedded Study Planner Directly Inside Dashboard */}
+      <StudyPlanner embedded />
 
       {/* Main Two-Column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -1207,7 +1200,7 @@ export default function StudentDashboard() {
                         onClick={() => navigate('/mcqs')}
                         className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity"
                       >
-                        MCQ Practice
+                        QuizCraft Studio
                       </button>
                     </div>
                   </div>
@@ -1216,14 +1209,14 @@ export default function StudentDashboard() {
             ) : labAndQuizTracker.recentQuizzes.length === 0 ? (
               <div className="h-64 flex flex-col items-center justify-center text-center gap-3 border border-dashed border-border rounded-xl p-6">
                 <p className="text-sm text-muted-foreground">
-                  No saved quizzes yet. Complete and save an MCQ session to visualize individual quiz scores.
+                  No saved quizzes yet. Complete and save a QuizCraft Studio session to visualize individual quiz scores.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate('/mcqs')}
                   className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
                 >
-                  Open MCQ Practice
+                  Open QuizCraft Studio
                 </button>
               </div>
             ) : (

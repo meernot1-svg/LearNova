@@ -20,11 +20,9 @@ import {
   Calculator,
   Cpu,
   BrainCircuit,
-  CalendarDays,
   FileCheck2,
   Mic,
   Swords,
-  BookMarked,
   FileSpreadsheet,
   Sigma,
   Network,
@@ -58,18 +56,16 @@ export default function MobileNavigation() {
 
   const navItems = [
     { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/ai-chat', icon: MessageSquare, label: 'AI Chat' },
-    { to: '/mcqs', icon: FileQuestion, label: 'MCQs' },
-    { to: '/explainer', icon: ImageIcon, label: 'AI Explainer' },
+    { to: '/ai-chat', icon: MessageSquare, label: 'Chatbot Lumi' },
+    { to: '/mcqs', icon: FileQuestion, label: 'QuizCraft' },
+    { to: '/explainer', icon: ImageIcon, label: 'Step Solver' },
   ];
 
   const secondaryItems = [
-    { to: '/study-planner', icon: CalendarDays, label: 'Study Planner' },
     { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
     { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
     { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
-    { to: '/mistake-vault', icon: BookMarked, label: 'Mistake Vault' },
-    { to: '/mock-exam', icon: FileSpreadsheet, label: 'Board Mock Exam' },
+    { to: '/mock-exam', icon: FileSpreadsheet, label: 'Board Exam Simulator' },
     { to: '/formula-studio', icon: Sigma, label: 'Formula Studio' },
     { to: '/mind-map', icon: Network, label: 'Mind-Map Visuals' },
     { to: '/audio-revision', icon: Headphones, label: 'Audio Podcast' },

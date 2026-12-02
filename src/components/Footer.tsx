@@ -34,7 +34,7 @@ export default function Footer() {
             </li>
             <li>
               <Link to="/ai-explainer" className="text-muted-foreground hover:text-primary transition-colors">
-                AI Explainer
+                Homework &amp; Step Solver
               </Link>
             </li>
             <li>
