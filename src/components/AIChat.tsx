@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { aiService } from '../services/ai';
+import { fetchLumiAudioDataUrl, pickLockedLumiBrowserVoice } from '../lib/lumiVoiceCache';
 import { useLanguage } from '../hooks/useLanguage';
 import Markdown from 'react-markdown';
 
@@ -161,41 +162,48 @@ export default function AIChat() {
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const ttsSeqRef = useRef(0);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
 
+  const stopChatAudio = () => {
+    ttsSeqRef.current += 1;
+    if (audioElRef.current) {
+      try {
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
+      } catch {}
+    }
+    utterRef.current = null;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    setSpeakingIdx(null);
+  };
+
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopChatAudio();
     };
   }, []);
 
-  const handleToggleSpeak = (idx: number, rawText: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (speakingIdx === idx) {
-      window.speechSynthesis.cancel();
+  const speakBrowserConsistent = (cleaned: string, idx: number) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       setSpeakingIdx(null);
       return;
     }
-
     window.speechSynthesis.cancel();
     window.speechSynthesis.resume();
-    const cleaned = rawText.replace(/[#*`>$_~]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!cleaned) return;
-
     const utter = new SpeechSynthesisUtterance(cleaned.slice(0, 1200));
     utterRef.current = utter;
     const isUrduOrSindhi = /[\u0600-\u06FF]/.test(cleaned);
     const voices = window.speechSynthesis.getVoices();
-    const voice = isUrduOrSindhi
-      ? voices.find((v) => v.lang.toLowerCase().startsWith('ur')) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
-        voices[0]
-      : voices.find((v) => v.lang.toLowerCase().startsWith('en')) || voices[0];
+    const voice = pickLockedLumiBrowserVoice(voices, isUrduOrSindhi ? 'ur' : 'en');
 
     if (voice) {
       utter.voice = voice;
@@ -204,6 +212,7 @@ export default function AIChat() {
       utter.lang = isUrduOrSindhi ? 'ur-PK' : 'en-US';
     }
     utter.rate = 0.98;
+    utter.pitch = 1.04;
     utter.onend = () => {
       utterRef.current = null;
       setSpeakingIdx(null);
@@ -212,9 +221,49 @@ export default function AIChat() {
       utterRef.current = null;
       setSpeakingIdx(null);
     };
-
-    setSpeakingIdx(idx);
     window.speechSynthesis.speak(utter);
+  };
+
+  const handleToggleSpeak = async (idx: number, rawText: string) => {
+    if (speakingIdx === idx) {
+      stopChatAudio();
+      return;
+    }
+
+    stopChatAudio();
+    const mySeq = ttsSeqRef.current;
+    const cleaned = rawText.replace(/[#*`>$_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+
+    const snippet = cleaned.slice(0, 650);
+    setSpeakingIdx(idx);
+
+    try {
+      const dataUrl = await fetchLumiAudioDataUrl(snippet);
+      if (mySeq !== ttsSeqRef.current) return;
+      if (!dataUrl) {
+        speakBrowserConsistent(cleaned, idx);
+        return;
+      }
+      const audio = audioElRef.current || new Audio();
+      audioElRef.current = audio;
+      audio.src = dataUrl;
+      audio.onended = () => {
+        if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);
+      };
+      audio.onerror = () => {
+        if (mySeq === ttsSeqRef.current) speakBrowserConsistent(cleaned, idx);
+      };
+      try {
+        await audio.play();
+      } catch {
+        if (mySeq === ttsSeqRef.current) speakBrowserConsistent(cleaned, idx);
+      }
+    } catch {
+      if (mySeq === ttsSeqRef.current) {
+        speakBrowserConsistent(cleaned, idx);
+      }
+    }
   };
 
   const handleSend = async (forcedInput?: string) => {
@@ -281,8 +330,7 @@ export default function AIChat() {
             <button
               type="button"
               onClick={() => {
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                setSpeakingIdx(null);
+                stopChatAudio();
                 setMessages([]);
                 setError(null);
               }}
@@ -392,10 +440,10 @@ export default function AIChat() {
                       >
                         {isUser ? 'You' : 'Chatbot Lumi'}
                       </span>
-                      {!isUser && 'speechSynthesis' in window && (
+                      {!isUser && (
                         <button
                           type="button"
-                          onClick={() => handleToggleSpeak(i, m.content)}
+                          onClick={() => void handleToggleSpeak(i, m.content)}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-card border border-border text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                         >
                           {speakingIdx === i ? <Square size={11} fill="currentColor" /> : <Volume2 size={12} />}

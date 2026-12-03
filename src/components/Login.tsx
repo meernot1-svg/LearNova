@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { Chrome, Copy, Check } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
+import { preloadLumiWelcomeVoice } from '../lib/lumiVoiceCache';
 import { Logo } from './Logo';
 
 export default function Login() {
@@ -13,6 +14,10 @@ export default function Login() {
   const [error, setError] = React.useState<string | null>(null);
   const [unauthorizedDomain, setUnauthorizedDomain] = React.useState<string | null>(null);
   const [copiedDomain, setCopiedDomain] = React.useState(false);
+
+  useEffect(() => {
+    preloadLumiWelcomeVoice();
+  }, []);
 
   useEffect(() => {
     if (user && profile) {

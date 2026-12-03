@@ -24,6 +24,20 @@ const TEXT_ONLY_MODELS = new Set([
 ]);
 
 let openRouterPaidCooldownUntil = 0;
+let openRouterAudioCooldownUntil = 0;
+let geminiAuthCooldownUntil = 0;
+const ttsResponseCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string }>();
+
+function isGeminiAuthFailure(err: unknown): boolean {
+  const errAny = err as { status?: number; code?: number; message?: string };
+  const msg = String(errAny?.message || err || '');
+  const code = Number(errAny?.status ?? errAny?.code);
+  return (
+    code === 401 ||
+    code === 403 ||
+    /PERMISSION_DENIED|ACCESS_TOKEN_SCOPE_INSUFFICIENT|API_KEY_INVALID|insufficient authentication scopes/i.test(msg)
+  );
+}
 
 function isFreeOpenRouterModel(model: string): boolean {
   return model.endsWith(':free') || model === 'openrouter/free';
@@ -94,10 +108,14 @@ async function executeWithAiFallback<T>(
     throw new Error('AI API key is not configured. Add OPENROUTER_API_KEY or GEMINI_API_KEY in Settings > Secrets.');
   }
 
-  if (hasGemini) {
+  const canTryGemini = hasGemini && (!hasOpenRouter || Date.now() >= geminiAuthCooldownUntil);
+  if (canTryGemini) {
     try {
       return await runGemini();
     } catch (geminiErr) {
+      if (isGeminiAuthFailure(geminiErr)) {
+        geminiAuthCooldownUntil = Date.now() + 10 * 60 * 1000;
+      }
       if (hasOpenRouter) {
         return await runOpenRouter();
       }
@@ -1544,8 +1562,23 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      // 1. Try Gemini TTS configurations (v1beta required for gemini-3.8-flash-lite-tts & speechConfig)
-      if (geminiKey) {
+      const ttsCacheKey = text.length <= 650 ? `${voiceName}::${text}` : '';
+      if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
+        const cached = ttsResponseCache.get(ttsCacheKey)!;
+        return res.json(cached);
+      }
+
+      const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string }) => {
+        if (!ttsCacheKey) return;
+        if (ttsResponseCache.size >= 60) {
+          const oldestKey = ttsResponseCache.keys().next().value;
+          if (oldestKey) ttsResponseCache.delete(oldestKey);
+        }
+        ttsResponseCache.set(ttsCacheKey, result);
+      };
+
+      // 1. Try Gemini TTS configurations only if Gemini auth isn't in cooldown
+      if (geminiKey && (!openRouterKey || Date.now() >= geminiAuthCooldownUntil)) {
         const ttsClient = getGeminiClient('v1beta');
         const geminiAttempts: Array<() => Promise<{ audioBase64: string; mimeType: string } | null>> = [
           async () => {
@@ -1606,21 +1639,31 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           try {
             const result = await attempt();
             if (result?.audioBase64) {
-              return res.json({
+              const payload = {
                 audioBase64: result.audioBase64,
                 mimeType: result.mimeType,
                 voiceName,
-              });
+              };
+              saveTtsCache(payload);
+              return res.json(payload);
             }
           } catch (e) {
+            if (isGeminiAuthFailure(e)) {
+              geminiAuthCooldownUntil = Date.now() + 10 * 60 * 1000;
+              errors.push(e instanceof Error ? e.message : String(e));
+              break;
+            }
             errors.push(e instanceof Error ? e.message : String(e));
           }
         }
       }
 
-      // 2. Fallback to OpenRouter audio output model (openai/gpt-audio-mini)
+      // 2. Fallback to OpenRouter audio output model with single locked voice + token cap
       let needsBrowserTtsFallback = false;
       if (openRouterKey) {
+        if (Date.now() < openRouterAudioCooldownUntil) {
+          needsBrowserTtsFallback = true;
+        } else {
         const openAiVoiceMap: Record<string, string> = {
           Kore: 'nova',
           Zephyr: 'shimmer',
@@ -1634,8 +1677,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
             : '') ||
           'https://learnova-labs.vercel.app';
+        const cappedAudioTokens = Math.min(900, Math.max(120, Math.ceil(text.length * 4)));
 
-        for (const audioModel of ['openai/gpt-audio-mini', 'openai/gpt-audio']) {
+        // Keep strictly one voice model (openai/gpt-audio-mini) and retry once if audio.data was omitted
+        for (let audioAttempt = 0; audioAttempt < 2; audioAttempt++) {
           try {
             const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -1646,7 +1691,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 'X-Title': 'LearNova',
               },
               body: JSON.stringify({
-                model: audioModel,
+                model: 'openai/gpt-audio-mini',
+                temperature: 0.1,
+                max_tokens: cappedAudioTokens,
                 modalities: ['text', 'audio'],
                 audio: {
                   voice: openAiVoiceMap[voiceName] || 'nova',
@@ -1655,7 +1702,8 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 messages: [
                   {
                     role: 'system',
-                    content: `You are a natural voice narrator (${style}). Read the user-provided text word-for-word clearly in its original language with zero extra commentary.`,
+                    content:
+                      'You are a verbatim Text-to-Speech synthesizer with one consistent warm voice (Lumi). Output spoken audio reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.',
                   },
                   {
                     role: 'user',
@@ -1663,17 +1711,19 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   },
                 ],
               }),
-              signal: AbortSignal.timeout(22000),
+              signal: AbortSignal.timeout(12000),
             });
             const rawAudioText = await orRes.text().catch(() => '');
             const payload = parseJsonSafe(rawAudioText);
             const audioData = payload?.choices?.[0]?.message?.audio?.data;
             if (orRes.ok && !payload?.error && typeof audioData === 'string' && audioData.trim()) {
-              return res.json({
+              const out = {
                 audioBase64: audioData.trim(),
                 mimeType: 'audio/wav',
                 voiceName,
-              });
+              };
+              saveTtsCache(out);
+              return res.json(out);
             }
             const errMsg = redactSensitiveTokens(
               String(payload?.error?.message || `OpenRouter audio status ${orRes.status}`)
@@ -1689,6 +1739,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             needsBrowserTtsFallback = true;
             errors.push(errMsg);
             if (orRes.status === 402 || /balance|credits|paid account/i.test(errMsg)) {
+              openRouterAudioCooldownUntil = Date.now() + 10 * 60 * 1000;
               break;
             }
           } catch (e) {
@@ -1697,6 +1748,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const netErr = classifyNetworkError(e, 'OpenRouter Audio');
             errors.push(netErr.message);
           }
+        }
         }
       }
 
@@ -4246,6 +4298,88 @@ Return ONLY valid JSON:
         return res.status(400).json({ error: 'Camera snapshot is too large.' });
       }
 
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Reply strictly in warm, witty, friendly conversational English.',
+        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone. Write EVERY word in Sindhi script (even tech/app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
+        ur: 'Reply strictly in 100% pure natural Pakistani Urdu script (اردو: السلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (write لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences, so speech synthesis pronounces every word cleanly!',
+        'ur-latn': 'Reply strictly in warm, witty Roman Urdu (e.g., "Salam dost! Tension nahi leni, hum mil kar crack kar lenge!").',
+      };
+
+      const systemPrompt = `You are Lumi, a cheerful, witty, caring mini companion robot sitting in the corner of the LearNova study app.
+${studentName ? `The student's name is ${studentName}.` : ''}
+They are currently on: "${pageTitle}" (route: ${currentRoute}).
+
+${langRules[targetLang]}
+
+Rules:
+- Talk with the student like a real warm, fun friend! If they want to chat, laugh, or ask for a joke (لطیفہ / joke), tell a short, clean, clever joke (especially student/science/daily life humor) and keep the vibe uplifting.
+- If they ask about LearNova features, warmly mention: Chatbot Lumi, Virtual STEM Labs & Formula Studio, QuizCraft Studio, Paper Grader, Board Exam Simulator, AI Viva Examiner, Multi-Student Compete Arena (MCQs, Exam & Interview), Sindhi Voice Explainer, Mind-Map Visuals, and Dashboard Study Planner.
+- Keep "reply" lively, crisp, direct, and fast to speak aloud (1 to 2 short natural sentences, max 38 words).
+- Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
+- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend. If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
+- Also provide a super short 1-line "quickTip" (max 10 words) in the exact same language script.
+- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/subject/physics?tab=tool", "/mind-map", "/learn-hub", "/ai-chat", ""]. Otherwise use "".
+
+Return ONLY valid JSON:
+{
+  ${audioBase64 ? '"transcribedMessage": "Exact transcript of what the student said in the audio clip",' : ''}
+  "expression": "focused | happy | confused | tired | stressed | curious | neutral",
+  "robotMood": "happy | encouraging | thinking | focused | caring | curious",
+  "reply": "Short warm friendly spoken reply...",
+  "quickTip": "Short 1-line tip or cheerful note",
+  "suggestedRoute": ""
+}`;
+
+      const parseBuddyJson = (rawText: string, fallbackTranscript?: string) => {
+        const parsed = parseJsonObjectSafe(rawText);
+        if (!parsed) {
+          throw new OpenRouterProxyError('Lumi could not compose a reply. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+
+        const validExpressions = new Set(['focused', 'happy', 'confused', 'tired', 'stressed', 'curious', 'neutral']);
+        const validMoods = new Set(['happy', 'encouraging', 'thinking', 'focused', 'caring', 'curious']);
+        const validRoutes = new Set([
+          '/dashboard',
+          '/mcqs',
+          '/explainer',
+          '/handwritten-grader',
+          '/viva-examiner',
+          '/quiz-battle',
+          '/mock-exam',
+          '/subject/physics?tab=tool',
+          '/mind-map',
+          '/learn-hub',
+          '/ai-chat',
+        ]);
+
+        const expression = validExpressions.has(parsed.expression) ? parsed.expression : 'neutral';
+        const robotMood = validMoods.has(parsed.robotMood) ? parsed.robotMood : 'encouraging';
+        const reply = String(parsed.reply || '')
+          .replace(/[#*`]+/g, '')
+          .trim()
+          .slice(0, 360);
+        if (!reply) {
+          throw new OpenRouterProxyError('Lumi returned an empty reply.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        const quickTip = String(parsed.quickTip || '')
+          .replace(/[#*`]+/g, '')
+          .trim()
+          .slice(0, 120);
+        const rawRoute = String(parsed.suggestedRoute || '').trim();
+        const suggestedRoute = validRoutes.has(rawRoute) ? rawRoute : '';
+        const transcript = String(parsed.transcribedMessage || fallbackTranscript || '').trim().slice(0, 1000);
+
+        return {
+          expression,
+          robotMood,
+          reply,
+          quickTip,
+          suggestedRoute,
+          transcribedMessage: audioBase64 ? transcript || undefined : undefined,
+        };
+      };
+
+      // Fast Single-Pass Audio+Reply when student speaks into mic (avoids 2 sequential LLM calls!)
       if (!message && audioBase64) {
         if (audioBase64.length > 6_000_000) {
           return res.status(400).json({ error: 'Voice clip is too large. Keep clips under 30 seconds.' });
@@ -4255,6 +4389,70 @@ Return ONLY valid JSON:
           return res.status(400).json({ error: 'Unsupported audio format.' });
         }
         const audioFormat = audioMimeType === 'audio/mpeg' ? 'mp3' : audioMimeType.split('/')[1] || 'wav';
+
+        try {
+          const singlePassResult = await executeWithAiFallback(
+            async () => {
+              const parts: OpenRouterContentPart[] = [];
+              if (base64Image) {
+                parts.push({ type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } });
+              }
+              parts.push({ type: 'input_audio', input_audio: { data: audioBase64, format: audioFormat } } as any);
+              parts.push({
+                type: 'text',
+                text: [
+                  historyLines ? `Recent chat:\n${historyLines}` : '',
+                  'Listen to the attached student voice message carefully, set "transcribedMessage" to what they said, and respond immediately as Lumi in JSON.',
+                ]
+                  .filter(Boolean)
+                  .join('\n\n'),
+              });
+              const text = await callOpenRouter(
+                [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: parts },
+                ],
+                true,
+                true,
+                380,
+                16000
+              );
+              return parseBuddyJson(text);
+            },
+            async () => {
+              const ai = getGeminiClient();
+              const parts: any[] = [];
+              if (base64Image) {
+                parts.push({ inlineData: { mimeType, data: base64Image } });
+              }
+              parts.push({ inlineData: { mimeType: audioMimeType, data: audioBase64 } });
+              parts.push({
+                text: [
+                  historyLines ? `Recent chat:\n${historyLines}` : '',
+                  'Listen to the student voice message carefully, set "transcribedMessage" to what they said, and respond immediately as Lumi in JSON.',
+                ]
+                  .filter(Boolean)
+                  .join('\n\n'),
+              });
+              const response = await ai.models.generateContent({
+                model: 'gemini-4-hydrogen',
+                contents: { parts },
+                config: {
+                  systemInstruction: systemPrompt,
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  responseMimeType: 'application/json',
+                },
+              });
+              return parseBuddyJson(response.text || '{}');
+            }
+          );
+          if (singlePassResult?.reply) {
+            return res.json(singlePassResult);
+          }
+        } catch {
+          // Fall through cleanly to dedicated 2-step audio transcription + reply fallback
+        }
+
         const transcribePrompt =
           targetLang === 'sd'
             ? 'Transcribe the student spoken message accurately in Sindhi script (سنڌي) or English if spoken in English. Return ONLY the plain transcript text.'
@@ -4278,7 +4476,7 @@ Return ONLY valid JSON:
               ],
               false,
               true,
-              300
+              250
             );
             return text.trim().slice(0, 1000);
           },
@@ -4310,37 +4508,6 @@ Return ONLY valid JSON:
         }
       }
 
-      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
-        en: 'Reply strictly in warm, witty, friendly conversational English.',
-        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone. Write EVERY word in Sindhi script (even tech/app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
-        ur: 'Reply strictly in 100% pure natural Pakistani Urdu script (اردو: السلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (write لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences, so Urdu speech synthesis pronounces every word cleanly!',
-        'ur-latn': 'Reply strictly in warm, witty Roman Urdu (e.g., "Salam dost! Tension nahi leni, hum mil kar crack kar lenge!").',
-      };
-
-      const systemPrompt = `You are Lumi, a cheerful, witty, caring mini companion robot sitting in the corner of the LearNova study app.
-${studentName ? `The student's name is ${studentName}.` : ''}
-They are currently on: "${pageTitle}" (route: ${currentRoute}).
-
-${langRules[targetLang]}
-
-Rules:
-- Talk with the student like a real warm, fun friend! If they want to chat, laugh, or ask for a joke (لطیفہ / joke), tell a short, clean, clever joke (especially student/science/daily life humor) and keep the vibe uplifting.
-- If they ask about LearNova features, warmly mention: Chatbot Lumi, Virtual STEM Labs & Formula Studio, QuizCraft Studio, Paper Grader, Board Exam Simulator, AI Viva Examiner, Multi-Student Compete Arena (MCQs, Exam & Interview), Sindhi Voice Explainer, Mind-Map Visuals, and Dashboard Study Planner.
-- Keep "reply" lively, crisp, easy, and conversational (1 to 3 short sentences, max 60 words) so it sounds wonderful when spoken aloud!
-- Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
-- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend (crack a gentle smile/joke if stressed or tired, celebrate if happy, or offer easy help if confused). If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
-- Also provide a super short 1-line "quickTip" (max 12 words) in the exact same language script.
-- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/subject/physics?tab=tool", "/mind-map", "/learn-hub", "/ai-chat", ""]. Otherwise use "".
-
-Return ONLY valid JSON:
-{
-  "expression": "focused | happy | confused | tired | stressed | curious | neutral",
-  "robotMood": "happy | encouraging | thinking | focused | caring | curious",
-  "reply": "Short warm friendly spoken reply...",
-  "quickTip": "Short 1-line tip or cheerful note",
-  "suggestedRoute": ""
-}`;
-
       const userPrompt = [
         historyLines ? `Recent chat:\n${historyLines}` : '',
         message
@@ -4349,54 +4516,6 @@ Return ONLY valid JSON:
       ]
         .filter(Boolean)
         .join('\n\n');
-
-      const parseBuddyJson = (rawText: string) => {
-        const parsed = parseJsonObjectSafe(rawText);
-        if (!parsed) {
-          throw new OpenRouterProxyError('Lumi could not compose a reply. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
-        }
-
-        const validExpressions = new Set(['focused', 'happy', 'confused', 'tired', 'stressed', 'curious', 'neutral']);
-        const validMoods = new Set(['happy', 'encouraging', 'thinking', 'focused', 'caring', 'curious']);
-        const validRoutes = new Set([
-          '/dashboard',
-          '/mcqs',
-          '/explainer',
-          '/handwritten-grader',
-          '/viva-examiner',
-          '/quiz-battle',
-          '/mock-exam',
-          '/subject/physics?tab=tool',
-          '/mind-map',
-          '/learn-hub',
-          '/ai-chat',
-        ]);
-
-        const expression = validExpressions.has(parsed.expression) ? parsed.expression : 'neutral';
-        const robotMood = validMoods.has(parsed.robotMood) ? parsed.robotMood : 'encouraging';
-        const reply = String(parsed.reply || '')
-          .replace(/[#*`]+/g, '')
-          .trim()
-          .slice(0, 420);
-        if (!reply) {
-          throw new OpenRouterProxyError('Lumi returned an empty reply.', 502, 'AI_EMPTY_RESPONSE', true);
-        }
-        const quickTip = String(parsed.quickTip || '')
-          .replace(/[#*`]+/g, '')
-          .trim()
-          .slice(0, 120);
-        const rawRoute = String(parsed.suggestedRoute || '').trim();
-        const suggestedRoute = validRoutes.has(rawRoute) ? rawRoute : '';
-
-        return {
-          expression,
-          robotMood,
-          reply,
-          quickTip,
-          suggestedRoute,
-          transcribedMessage: audioBase64 ? message : undefined,
-        };
-      };
 
       const result = await executeWithAiFallback(
         async () => {
@@ -4412,9 +4531,10 @@ Return ONLY valid JSON:
             ],
             true,
             true,
-            500
+            340,
+            14000
           );
-          return parseBuddyJson(text);
+          return parseBuddyJson(text, message);
         },
         async () => {
           const ai = getGeminiClient();
@@ -4443,7 +4563,7 @@ Return ONLY valid JSON:
               },
             },
           });
-          return parseBuddyJson(response.text || '{}');
+          return parseBuddyJson(response.text || '{}', message);
         }
       );
 

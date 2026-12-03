@@ -21,6 +21,12 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { type AppLanguage } from '../hooks/useLanguage';
 import { aiService, type BuddyCoachResult } from '../services/ai';
+import {
+  LUMI_WELCOME_URDU_TEXT,
+  fetchLumiAudioDataUrl,
+  getCachedLumiAudio,
+  pickLockedLumiBrowserVoice,
+} from '../lib/lumiVoiceCache';
 import { cn } from '../lib/utils';
 
 type RobotMood = BuddyCoachResult['robotMood'];
@@ -115,10 +121,8 @@ function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
   return out;
 }
 
-function buildLoginUrduGreeting(name?: string): string {
-  const firstName = name ? name.trim().split(/\s+/)[0] : '';
-  const salutation = firstName ? `السلام علیکم ${firstName}! ` : 'السلام علیکم دوست! ';
-  return `${salutation}لرن نووا پر دل سے خوش آمدید! میں لومی ہوں، آپ کا اسمارٹ اسٹڈی روبوٹ دوست۔ یہاں آپ کو ورچوئل سائنس لیبز، فارمولا اسٹوڈیو، پیپر گریڈر، کوئز کرافٹ، زبانی وائس امتحان، دوستوں کے ساتھ مقابلہ ارینا، سندھی وائس اور اسٹڈی پلانر ملتا ہے۔ مجھ سے اردو میں بات کریں یا مجھ پر کلک کر کے لطیفہ سنیں!`;
+function buildLoginUrduGreeting(): string {
+  return LUMI_WELCOME_URDU_TEXT;
 }
 
 function buildGreeting(langCode: AppLanguage, name?: string): string {
@@ -600,7 +604,13 @@ export default function MiniStudyBuddy() {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
-  const pendingAutoSpeakRef = useRef<{ text: string; lang: AppLanguage; onDone?: () => void } | null>(null);
+  const ttsRequestSeqRef = useRef(0);
+  const pendingAutoSpeakRef = useRef<{
+    text: string;
+    lang: AppLanguage;
+    audioDataUrl?: string;
+    onDone?: () => void;
+  } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const isBusyRef = useRef(false);
 
@@ -704,6 +714,7 @@ export default function MiniStudyBuddy() {
   }, []);
 
   const stopSpeaking = useCallback(() => {
+    ttsRequestSeqRef.current += 1;
     if (audioElRef.current) {
       try {
         audioElRef.current.pause();
@@ -768,137 +779,174 @@ export default function MiniStudyBuddy() {
         return;
       }
 
-      try {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.resume();
+      const startUtterance = () => {
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.resume();
 
-        const voices =
-          cachedVoicesRef.current.length > 0
-            ? cachedVoicesRef.current
-            : window.speechSynthesis.getVoices?.() || [];
+          const voices =
+            cachedVoicesRef.current.length > 0
+              ? cachedVoicesRef.current
+              : window.speechSynthesis.getVoices?.() || [];
+          if (voices.length > 0) cachedVoicesRef.current = voices;
 
-        const findBestVoice = (): SpeechSynthesisVoice | null => {
-          if (langCode === 'en') {
-            return (
-              voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
-              voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-              voices[0] ||
-              null
-            );
+          const voiceGroup: 'en' | 'ur' | 'sd' =
+            langCode === 'en' ? 'en' : langCode === 'sd' ? 'sd' : 'ur';
+          const chosenVoice = pickLockedLumiBrowserVoice(voices, voiceGroup);
+          const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(text, langCode));
+          activeUtterRef.current = utter;
+          if (chosenVoice) {
+            utter.voice = chosenVoice;
+            utter.lang = chosenVoice.lang;
+          } else {
+            utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
           }
-          const prefix = langCode === 'sd' ? 'sd' : 'ur';
-          // Avoid assigning an English (en-*) voice object onto an Urdu/Sindhi utterance,
-          // otherwise Chromium skips non-Latin script and only speaks stray English words.
-          return (
-            voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
-            voices.find((v) => /urdu|ur-pk|ur-in/i.test(`${v.lang} ${v.name}`)) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith('fa')) ||
-            null
-          );
-        };
+          utter.rate = 0.98;
+          utter.pitch = 1.04;
 
-        const chosenVoice = findBestVoice();
-        const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(text, langCode));
-        activeUtterRef.current = utter;
-        if (chosenVoice) {
-          utter.voice = chosenVoice;
-          utter.lang = chosenVoice.lang;
-        } else {
-          utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
-        }
-        utter.rate = 0.96;
-        utter.pitch = 1.04;
-
-        utter.onend = () => {
-          activeUtterRef.current = null;
-          setIsSpeaking(false);
-          setWaitingAudioGesture(false);
-          onDone?.();
-        };
-        utter.onerror = (ev: any) => {
-          activeUtterRef.current = null;
-          if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
-            pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
-            setWaitingAudioGesture(true);
+          utter.onend = () => {
+            activeUtterRef.current = null;
             setIsSpeaking(false);
-            return;
-          }
+            setWaitingAudioGesture(false);
+            onDone?.();
+          };
+          utter.onerror = (ev: any) => {
+            activeUtterRef.current = null;
+            if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
+              pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
+              setWaitingAudioGesture(true);
+              setIsSpeaking(false);
+              return;
+            }
+            setIsSpeaking(false);
+            onDone?.();
+          };
+
+          setIsSpeaking(true);
+          setWaitingAudioGesture(false);
+          window.speechSynthesis.speak(utter);
+        } catch {
           setIsSpeaking(false);
           onDone?.();
-        };
+        }
+      };
 
-        setIsSpeaking(true);
-        setWaitingAudioGesture(false);
-        window.speechSynthesis.speak(utter);
-      } catch {
-        setIsSpeaking(false);
-        onDone?.();
+      const availableNow =
+        cachedVoicesRef.current.length > 0
+          ? cachedVoicesRef.current
+          : window.speechSynthesis.getVoices?.() || [];
+      if (availableNow.length === 0) {
+        // Wait briefly once so first utterance uses the exact same voice as all later utterances
+        let launched = false;
+        const launchOnce = () => {
+          if (launched) return;
+          launched = true;
+          startUtterance();
+        };
+        window.setTimeout(launchOnce, 140);
+        return;
       }
+      startUtterance();
     },
     []
   );
 
+  const playCachedAudioUrl = useCallback(
+    async (
+      audioDataUrl: string,
+      preparedText: string,
+      langCode: AppLanguage,
+      queueIfBlocked: boolean,
+      requestSeq: number,
+      onDone?: () => void
+    ) => {
+      if (requestSeq !== ttsRequestSeqRef.current) return;
+      const audio = audioElRef.current || new Audio();
+      audioElRef.current = audio;
+      audio.src = audioDataUrl;
+      audio.onended = () => {
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        setIsSpeaking(false);
+        setWaitingAudioGesture(false);
+        onDone?.();
+      };
+      audio.onerror = () => {
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone);
+      };
+      try {
+        setIsSpeaking(true);
+        await audio.play();
+        if (requestSeq !== ttsRequestSeqRef.current) {
+          audio.pause();
+          return;
+        }
+        pendingAutoSpeakRef.current = null;
+        setWaitingAudioGesture(false);
+      } catch {
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        if (queueIfBlocked) {
+          setIsSpeaking(false);
+          pendingAutoSpeakRef.current = {
+            text: preparedText,
+            lang: langCode,
+            audioDataUrl,
+            onDone,
+          };
+          setWaitingAudioGesture(true);
+        } else {
+          speakBrowserFallback(preparedText, langCode, false, onDone);
+        }
+      }
+    },
+    [speakBrowserFallback]
+  );
+
   const speakText = useCallback(
-    async (text: string, langCode: AppLanguage, queueIfBlocked = false, onDone?: () => void) => {
+    async (
+      text: string,
+      langCode: AppLanguage,
+      queueIfBlocked = false,
+      onDone?: () => void,
+      preloadedAudioUrl?: string
+    ) => {
       const prepared = sanitizeForSpeech(text.trim(), langCode);
       if (!prepared) {
         onDone?.();
         return;
       }
       stopSpeaking();
+      const mySeq = ttsRequestSeqRef.current;
+      const cacheKey = prepared.slice(0, 650);
+      const cachedUrl = preloadedAudioUrl || getCachedLumiAudio(cacheKey);
+
+      if (cachedUrl) {
+        await playCachedAudioUrl(cachedUrl, prepared, langCode, queueIfBlocked, mySeq, onDone);
+        return;
+      }
+
       setIsSpeaking(true);
 
-      const stylePrompt =
-        langCode === 'sd'
-          ? 'Warm, cheerful, playful Sindhi study buddy speaking kindly and smiling.'
-          : langCode === 'ur' || langCode === 'ur-latn'
-            ? 'Warm, cheerful, clear native Pakistani Urdu speaker speaking cleanly every single Urdu word.'
-            : 'Warm, cheerful, witty study companion robot speaking briefly and smiling.';
-
       try {
-        const res = await aiService.synthesizeVoice({
-          text: prepared.slice(0, 900),
-          voiceName: 'Kore',
-          style: stylePrompt,
-        });
+        const audioDataUrl = await fetchLumiAudioDataUrl(prepared.slice(0, 650));
 
-        if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
+        if (mySeq !== ttsRequestSeqRef.current) return;
+
+        if (!audioDataUrl) {
           speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
           return;
         }
 
-        const audio = audioElRef.current || new Audio();
-        audioElRef.current = audio;
-        audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
-        audio.onended = () => {
-          setIsSpeaking(false);
-          setWaitingAudioGesture(false);
-          onDone?.();
-        };
-        audio.onerror = () => speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
-        try {
-          await audio.play();
-          pendingAutoSpeakRef.current = null;
-          setWaitingAudioGesture(false);
-        } catch {
-          if (queueIfBlocked) {
-            setIsSpeaking(false);
-            pendingAutoSpeakRef.current = { text: prepared, lang: langCode, onDone };
-            setWaitingAudioGesture(true);
-          } else {
-            speakBrowserFallback(prepared, langCode, false, onDone);
-          }
-        }
+        await playCachedAudioUrl(audioDataUrl, prepared, langCode, queueIfBlocked, mySeq, onDone);
       } catch {
+        if (mySeq !== ttsRequestSeqRef.current) return;
         speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
       }
     },
-    [speakBrowserFallback, stopSpeaking]
+    [playCachedAudioUrl, speakBrowserFallback, stopSpeaking]
   );
 
-  // Automatic warm Urdu welcome + LearNova features intro after login/entering workspace
+  // Automatic warm Urdu welcome + LearNova features intro immediately after login/entering workspace
   useEffect(() => {
     if (!canRenderBuddy || !user?.uid) {
       if (!user?.uid) {
@@ -918,7 +966,7 @@ export default function MiniStudyBuddy() {
       lastInteractionAtRef.current = Date.now();
       visitedRoutesSpokenRef.current.add(location.pathname);
       hasToldInteractionJokeRef.current = false;
-      const loginMsg = buildLoginUrduGreeting(displayName);
+      const loginMsg = buildLoginUrduGreeting();
       initialGreetingRef.current = loginMsg;
       setMessages([{ id: `welcome_${currentUid}`, role: 'assistant', text: loginMsg }]);
       setCornerBubbleText(loginMsg);
@@ -927,7 +975,7 @@ export default function MiniStudyBuddy() {
       if (autoSpeak) {
         void speakText(loginMsg, 'ur', true);
       }
-    }, 550);
+    }, 60);
 
     return () => window.clearTimeout(loginTimer);
   }, [autoSpeak, canRenderBuddy, displayName, location.pathname, speakText, user?.uid]);
@@ -977,7 +1025,7 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, speakText, unlockAudio]
   );
 
-  // Flush queued auto-greeting voice automatically on any page interaction (click, key, touch)
+  // Flush queued auto-greeting voice instantaneously on any page interaction (zero re-fetch!)
   useEffect(() => {
     const handleFirstInteraction = () => {
       const pending = pendingAutoSpeakRef.current;
@@ -985,7 +1033,7 @@ export default function MiniStudyBuddy() {
         pendingAutoSpeakRef.current = null;
         setWaitingAudioGesture(false);
         unlockAudio();
-        void speakText(pending.text, pending.lang, false, pending.onDone);
+        void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
       }
     };
     window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
@@ -1180,7 +1228,7 @@ export default function MiniStudyBuddy() {
               if (voiceSessionActiveRef.current && handsFreeVoice && isOpen && !isBusyRef.current) {
                 void startWavVoiceRef.current?.();
               }
-            }, 480);
+            }, 260);
           }
         };
 
@@ -1343,12 +1391,12 @@ export default function MiniStudyBuddy() {
         setMicLevel(Math.min(100, Math.round(rms * 420)));
 
         const now = Date.now();
-        if (rms > 0.025) {
+        if (rms > 0.022) {
           hasDetectedSpeech = true;
           silenceStartAt = null;
         } else if (hasDetectedSpeech) {
           if (!silenceStartAt) silenceStartAt = now;
-          if (now - silenceStartAt > 1800 && now - startedAt > 1100) {
+          if (now - silenceStartAt > 1000 && now - startedAt > 850) {
             stopWavAndSend();
           }
         } else if (now - startedAt > 8000) {
