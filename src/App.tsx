@@ -26,9 +26,7 @@ import HandwrittenGrader from './components/HandwrittenGrader';
 import VivaExaminer from './components/VivaExaminer';
 import QuizBattleRoom from './components/QuizBattleRoom';
 import BoardMockExam from './components/BoardMockExam';
-import FormulaStudio from './components/FormulaStudio';
 import MindMapStudio from './components/MindMapStudio';
-import PodcastRevision from './components/PodcastRevision';
 
 // SEO and Public Pages
 import FreeQuizMaker from './components/seo-pages/FreeQuizMaker';
@@ -160,11 +158,7 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
 
-        <Route path="/formula-studio" element={
-          <ProtectedRoute>
-            <AppLayout><PageWrapper><FormulaStudio /></PageWrapper></AppLayout>
-          </ProtectedRoute>
-        } />
+        <Route path="/formula-studio" element={<Navigate to="/subject/physics?tab=formula" replace />} />
 
         <Route path="/mind-map" element={
           <ProtectedRoute>
@@ -172,11 +166,7 @@ function AppRoutes() {
           </ProtectedRoute>
         } />
 
-        <Route path="/audio-revision" element={
-          <ProtectedRoute>
-            <AppLayout><PageWrapper><PodcastRevision /></PageWrapper></AppLayout>
-          </ProtectedRoute>
-        } />
+        <Route path="/audio-revision" element={<Navigate to="/learn-hub" replace />} />
 
         <Route path="/predictor" element={<Navigate to="/sindhi-voice-explainer" replace />} />
 

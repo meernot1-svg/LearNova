@@ -8,7 +8,6 @@ import {
   Download,
   Flame,
   Gauge,
-  Headphones,
   HelpCircle,
   Loader2,
   Network,
@@ -31,7 +30,6 @@ import { buildLearningTwinSnapshot } from '../lib/learningAnalytics';
 import AILearningTwin from './AILearningTwin';
 import CompetitionDemoPanel from './CompetitionDemoPanel';
 import MindMapStudio from './MindMapStudio';
-import PodcastRevision from './PodcastRevision';
 import {
   BUILTIN_STUDY_PACKS,
   downloadStudyPackFile,
@@ -52,10 +50,9 @@ export default function LearnLabHub() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
-  const activeStudio: 'overview' | 'mindmap' | 'podcast' =
-    rawTab === 'mindmap' ? 'mindmap' : rawTab === 'podcast' ? 'podcast' : 'overview';
+  const activeStudio: 'overview' | 'mindmap' = rawTab === 'mindmap' ? 'mindmap' : 'overview';
 
-  const setActiveStudio = (next: 'overview' | 'mindmap' | 'podcast') => {
+  const setActiveStudio = (next: 'overview' | 'mindmap') => {
     if (next === 'overview') {
       setSearchParams({});
     } else {
@@ -229,8 +226,7 @@ export default function LearnLabHub() {
             <p className="text-sm text-muted-foreground leading-relaxed">
               LearnLab is your adaptive mastery command center: it tracks your subject proficiency with an{' '}
               <strong className="text-foreground">AI Learning Twin</strong>, pinpoints conceptual misunderstandings, turns chapters into{' '}
-              <strong className="text-foreground">Visual Mind-Maps</strong> and{' '}
-              <strong className="text-foreground">2-Minute Audio Podcasts</strong>, and caches study packs offline.
+              <strong className="text-foreground">Visual Mind-Maps</strong>, and caches study packs offline.
             </p>
           </div>
 
@@ -254,7 +250,7 @@ export default function LearnLabHub() {
         </div>
 
         {/* Core LearnLab Capabilities Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-4 rounded-2xl bg-muted/35 border border-border space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-primary">
               <Gauge size={15} />
@@ -281,28 +277,12 @@ export default function LearnLabHub() {
             <div className="flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
               <span className="inline-flex items-center gap-2">
                 <Network size={15} />
-                <span>Visual Mind-Map Studio</span>
+                <span>Visual Mind-Map &amp; Simulations</span>
               </span>
               <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Convert notes or PDFs into radial mind-maps, flowcharts, and downloadable revision posters.
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveStudio('podcast')}
-            className="text-left p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 hover:border-emerald-500/60 transition-all space-y-1 cursor-pointer group"
-          >
-            <div className="flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
-              <span className="inline-flex items-center gap-2">
-                <Headphones size={15} />
-                <span>Audio Revision Podcast</span>
-              </span>
-              <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Generate brisk 2-minute Host + Tutor spoken episodes in English, Sindhi, or Urdu with WAV export.
+              Generate interactive simulations (like how a plane flies), radial mind-maps, and flowcharts.
             </p>
           </button>
         </div>
@@ -331,19 +311,7 @@ export default function LearnLabHub() {
             }`}
           >
             <Network size={14} />
-            <span>Visual Mind-Map Studio</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveStudio('podcast')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              activeStudio === 'podcast'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'bg-muted text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Headphones size={14} />
-            <span>Audio Podcast Studio</span>
+            <span>Visual Mind-Map &amp; Simulation Studio</span>
           </button>
         </div>
       </header>
@@ -351,10 +319,6 @@ export default function LearnLabHub() {
       {activeStudio === 'mindmap' ? (
         <section className="bg-card/40 border border-border rounded-3xl p-5 sm:p-7">
           <MindMapStudio embedded />
-        </section>
-      ) : activeStudio === 'podcast' ? (
-        <section className="bg-card/40 border border-border rounded-3xl p-5 sm:p-7">
-          <PodcastRevision embedded />
         </section>
       ) : (
         <>

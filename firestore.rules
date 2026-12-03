@@ -367,7 +367,7 @@ service cloud.firestore {
                       (existing().userId == request.auth.uid || isAdmin());
     }
 
-    // 10. 1v1 Quiz Battle Rooms (4-Digit Room Code)
+    // 10. Multi-Student Compete Rooms (MCQs, Exam, Interview · 4-Digit Room Code)
     match /quizBattles/{roomCode} {
       function isValidBattleId(code) {
         return code is string && code.size() == 4 && code.matches('^[0-9]{4}$');
@@ -375,41 +375,33 @@ service cloud.firestore {
 
       function isValidQuizBattle(data) {
         return data.keys().hasAll([
-                 'id', 'roomCode', 'subject', 'topic', 'language', 'status',
-                 'hostId', 'hostName', 'hostScore', 'hostAnswered', 'hostAnswers', 'hostFinishedAtMs',
-                 'guestId', 'guestName', 'guestScore', 'guestAnswered', 'guestAnswers', 'guestFinishedAtMs',
-                 'questions', 'questionDurationSeconds', 'startedAtMs', 'createdAt', 'updatedAt'
+                 'id', 'roomCode', 'mode', 'subject', 'topic', 'language', 'status',
+                 'hostId', 'hostName', 'questions', 'questionDurationSeconds', 'startedAtMs',
+                 'createdAt', 'updatedAt'
                ]) &&
                data.keys().hasOnly([
-                 'id', 'roomCode', 'subject', 'topic', 'language', 'status',
-                 'hostId', 'hostName', 'hostScore', 'hostAnswered', 'hostAnswers', 'hostFinishedAtMs',
-                 'guestId', 'guestName', 'guestScore', 'guestAnswered', 'guestAnswers', 'guestFinishedAtMs',
-                 'questions', 'questionDurationSeconds', 'startedAtMs', 'createdAt', 'updatedAt'
+                 'id', 'roomCode', 'mode', 'subject', 'topic', 'language', 'status',
+                 'hostId', 'hostName', 'questions', 'examPaper', 'interviewPack',
+                 'questionDurationSeconds', 'startedAtMs', 'createdAt', 'updatedAt'
                ]) &&
                isValidBattleId(data.id) &&
                data.id == roomCode &&
                data.roomCode == roomCode &&
+               data.mode in ['mcq', 'exam', 'interview'] &&
                data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
                data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
                data.language in ['en', 'sd', 'ur', 'ur-latn'] &&
                data.status in ['waiting', 'active', 'finished'] &&
                data.hostId is string && isValidId(data.hostId) &&
                data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
-               data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 10 &&
-               data.hostAnswered is int && data.hostAnswered >= 0 && data.hostAnswered <= 10 &&
-               data.hostAnswers is list && data.hostAnswers.size() <= 10 &&
-               (data.hostAnswers.size() == 0 || data.hostAnswers[0] is int) &&
-               data.hostFinishedAtMs is int && data.hostFinishedAtMs >= 0 && data.hostFinishedAtMs <= 3600000 &&
-               data.guestId is string && (data.guestId == '' || isValidId(data.guestId)) &&
-               data.guestName is string && data.guestName.size() <= 80 &&
-               data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 10 &&
-               data.guestAnswered is int && data.guestAnswered >= 0 && data.guestAnswered <= 10 &&
-               data.guestAnswers is list && data.guestAnswers.size() <= 10 &&
-               (data.guestAnswers.size() == 0 || data.guestAnswers[0] is int) &&
-               data.guestFinishedAtMs is int && data.guestFinishedAtMs >= 0 && data.guestFinishedAtMs <= 3600000 &&
-               data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 10 &&
-               data.questions[0] is map &&
-               data.questionDurationSeconds is int && data.questionDurationSeconds >= 10 && data.questionDurationSeconds <= 60 &&
+               data.questions is list && data.questions.size() <= 10 &&
+               (data.questions.size() == 0 || data.questions[0] is map) &&
+               (!('examPaper' in data) || data.examPaper is map) &&
+               (!('interviewPack' in data) || data.interviewPack is map) &&
+               (data.mode != 'mcq' || data.questions.size() >= 1) &&
+               (data.mode != 'exam' || ('examPaper' in data && data.examPaper is map)) &&
+               (data.mode != 'interview' || ('interviewPack' in data && data.interviewPack is map)) &&
+               data.questionDurationSeconds is int && data.questionDurationSeconds >= 10 && data.questionDurationSeconds <= 1800 &&
                data.startedAtMs is int && data.startedAtMs >= 0 &&
                data.createdAt is timestamp &&
                data.updatedAt is timestamp;
@@ -418,6 +410,7 @@ service cloud.firestore {
       function battleStaticFieldsUnchanged() {
         return incoming().id == existing().id &&
                incoming().roomCode == existing().roomCode &&
+               incoming().mode == existing().mode &&
                incoming().subject == existing().subject &&
                incoming().topic == existing().topic &&
                incoming().language == existing().language &&
@@ -432,7 +425,6 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidBattleId(roomCode);
       allow list: if isSignedIn() && (
         resource.data.hostId == request.auth.uid ||
-        resource.data.guestId == request.auth.uid ||
         isAdmin()
       );
       allow create: if isEmailVerified() &&
@@ -440,75 +432,120 @@ service cloud.firestore {
                       isValidQuizBattle(incoming()) &&
                       incoming().hostId == request.auth.uid &&
                       incoming().status == 'waiting' &&
-                      incoming().guestId == '' &&
-                      incoming().guestName == '' &&
-                      incoming().hostScore == 0 &&
-                      incoming().hostAnswered == 0 &&
-                      incoming().hostAnswers.size() == 0 &&
-                      incoming().hostFinishedAtMs == 0 &&
-                      incoming().guestScore == 0 &&
-                      incoming().guestAnswered == 0 &&
-                      incoming().guestAnswers.size() == 0 &&
-                      incoming().guestFinishedAtMs == 0 &&
                       incoming().startedAtMs == 0 &&
                       incoming().createdAt == request.time &&
                       incoming().updatedAt == request.time;
       allow update: if isEmailVerified() &&
                       isValidBattleId(roomCode) &&
                       isValidQuizBattle(incoming()) &&
+                      battleStaticFieldsUnchanged() &&
                       (
-                        (isAdmin() && battleStaticFieldsUnchanged()) ||
+                        isAdmin() ||
                         (
+                          request.auth.uid == existing().hostId &&
                           existing().status != 'finished' &&
-                          battleStaticFieldsUnchanged() &&
                           (
-                            // Branch 1: Guest joins a waiting room
-                            (
-                              existing().status == 'waiting' &&
-                              existing().guestId == '' &&
-                              request.auth.uid != existing().hostId &&
-                              incoming().guestId == request.auth.uid &&
-                              incoming().guestName.size() >= 1 &&
-                              incoming().status == 'waiting' &&
-                              incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'updatedAt'])
-                            ) ||
-                            // Branch 2: Host starts the sprint once guest has joined
-                            (
-                              request.auth.uid == existing().hostId &&
-                              existing().status == 'waiting' &&
-                              existing().guestId != '' &&
-                              incoming().status == 'active' &&
-                              incoming().startedAtMs > 0 &&
-                              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'startedAtMs', 'updatedAt'])
-                            ) ||
-                            // Branch 3: Host records live question progress or finishes sprint
-                            (
-                              request.auth.uid == existing().hostId &&
-                              existing().status == 'active' &&
-                              incoming().hostAnswered >= existing().hostAnswered &&
-                              incoming().hostScore >= existing().hostScore &&
-                              incoming().hostScore <= incoming().hostAnswered &&
-                              incoming().hostAnswers.size() == incoming().hostAnswered &&
-                              (incoming().status == 'active' || (incoming().status == 'finished' && incoming().hostFinishedAtMs > 0)) &&
-                              incoming().diff(existing()).affectedKeys().hasOnly(['hostScore', 'hostAnswered', 'hostAnswers', 'hostFinishedAtMs', 'status', 'updatedAt'])
-                            ) ||
-                            // Branch 4: Guest records live question progress or finishes sprint
-                            (
-                              existing().guestId != '' &&
-                              request.auth.uid == existing().guestId &&
-                              existing().status == 'active' &&
-                              incoming().guestAnswered >= existing().guestAnswered &&
-                              incoming().guestScore >= existing().guestScore &&
-                              incoming().guestScore <= incoming().guestAnswered &&
-                              incoming().guestAnswers.size() == incoming().guestAnswered &&
-                              (incoming().status == 'active' || (incoming().status == 'finished' && incoming().guestFinishedAtMs > 0)) &&
-                              incoming().diff(existing()).affectedKeys().hasOnly(['guestScore', 'guestAnswered', 'guestAnswers', 'guestFinishedAtMs', 'status', 'updatedAt'])
-                            )
+                            (existing().status == 'waiting' &&
+                             incoming().status == 'active' &&
+                             incoming().startedAtMs > 0 &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'startedAtMs', 'updatedAt'])) ||
+                            (existing().status == 'active' &&
+                             incoming().status == 'finished' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
                           )
                         )
                       );
       allow delete: if isEmailVerified() && isValidBattleId(roomCode) &&
                       (existing().hostId == request.auth.uid || isAdmin());
+
+      match /participants/{participantId} {
+        function parentBattleExists() {
+          return exists(/databases/$(database)/documents/quizBattles/$(roomCode));
+        }
+
+        function parentBattle() {
+          return get(/databases/$(database)/documents/quizBattles/$(roomCode)).data;
+        }
+
+        function isValidParticipant(data) {
+          return data.keys().hasAll([
+                   'uid', 'displayName', 'roomCode', 'mode',
+                   'score', 'maxScore', 'answeredCount', 'totalItems',
+                   'mcqAnswers', 'summaryNote', 'completed', 'finishedAtMs',
+                   'joinedAt', 'updatedAt'
+                 ]) &&
+                 data.keys().hasOnly([
+                   'uid', 'displayName', 'roomCode', 'mode',
+                   'score', 'maxScore', 'answeredCount', 'totalItems',
+                   'mcqAnswers', 'summaryNote', 'completed', 'finishedAtMs',
+                   'joinedAt', 'updatedAt'
+                 ]) &&
+                 data.uid is string && data.uid == participantId && isValidId(data.uid) &&
+                 data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+                 data.roomCode == roomCode &&
+                 data.mode in ['mcq', 'exam', 'interview'] &&
+                 data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 500 &&
+                 data.score is number && data.score >= 0 && data.score <= data.maxScore &&
+                 data.totalItems is int && data.totalItems >= 1 && data.totalItems <= 20 &&
+                 data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= data.totalItems &&
+                 data.mcqAnswers is list && data.mcqAnswers.size() <= 10 &&
+                 (data.mcqAnswers.size() == 0 || data.mcqAnswers[0] is int) &&
+                 data.summaryNote is string && data.summaryNote.size() <= 1500 &&
+                 data.completed is bool &&
+                 data.finishedAtMs is int && data.finishedAtMs >= 0 && data.finishedAtMs <= 7200000 &&
+                 data.joinedAt is timestamp &&
+                 data.updatedAt is timestamp;
+        }
+
+        allow get: if isSignedIn() && isValidBattleId(roomCode) && isValidId(participantId) && parentBattleExists();
+        allow list: if isSignedIn() && isValidBattleId(roomCode) && parentBattleExists();
+        allow create: if isEmailVerified() &&
+                        isValidBattleId(roomCode) &&
+                        isValidId(participantId) &&
+                        participantId == request.auth.uid &&
+                        parentBattleExists() &&
+                        parentBattle().status in ['waiting', 'active'] &&
+                        isValidParticipant(incoming()) &&
+                        incoming().mode == parentBattle().mode &&
+                        incoming().score == 0 &&
+                        incoming().answeredCount == 0 &&
+                        incoming().mcqAnswers.size() == 0 &&
+                        incoming().completed == false &&
+                        incoming().finishedAtMs == 0 &&
+                        incoming().joinedAt == request.time &&
+                        incoming().updatedAt == request.time;
+        allow update: if isEmailVerified() &&
+                        isValidBattleId(roomCode) &&
+                        isValidId(participantId) &&
+                        parentBattleExists() &&
+                        isValidParticipant(incoming()) &&
+                        incoming().uid == existing().uid &&
+                        incoming().roomCode == existing().roomCode &&
+                        incoming().mode == existing().mode &&
+                        incoming().maxScore == existing().maxScore &&
+                        incoming().totalItems == existing().totalItems &&
+                        incoming().joinedAt == existing().joinedAt &&
+                        incoming().updatedAt == request.time &&
+                        (
+                          isAdmin() ||
+                          (
+                            participantId == request.auth.uid &&
+                            parentBattle().status == 'active' &&
+                            existing().completed == false &&
+                            incoming().answeredCount >= existing().answeredCount &&
+                            incoming().score >= existing().score &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'displayName', 'score', 'answeredCount', 'mcqAnswers',
+                              'summaryNote', 'completed', 'finishedAtMs', 'updatedAt'
+                            ])
+                          )
+                        );
+        allow delete: if isEmailVerified() && isValidBattleId(roomCode) && isValidId(participantId) && (
+                        participantId == request.auth.uid ||
+                        (parentBattleExists() && parentBattle().hostId == request.auth.uid) ||
+                        isAdmin()
+                      );
+      }
     }
 
     // 11. Mistake Vault (Spaced-Repetition Deck)

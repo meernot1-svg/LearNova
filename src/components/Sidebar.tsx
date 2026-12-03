@@ -16,11 +16,8 @@ import {
   BrainCircuit,
   FileCheck2,
   Mic,
-  Swords,
   FileSpreadsheet,
-  Sigma,
-  Network,
-  Headphones
+  Network
 } from 'lucide-react';
 import { Logo, BrandWordmark } from './Logo';
 import { useAuth } from '../hooks/useAuth';
@@ -42,11 +39,8 @@ export default function Sidebar() {
     { to: '/explainer', icon: ImageIcon, label: 'Homework & Step Solver' },
     { to: '/handwritten-grader', icon: FileCheck2, label: 'Paper Grader' },
     { to: '/viva-examiner', icon: Mic, label: 'AI Viva Voice' },
-    { to: '/quiz-battle', icon: Swords, label: '1v1 Quiz Battle' },
     { to: '/mock-exam', icon: FileSpreadsheet, label: 'Board Exam Simulator' },
-    { to: '/formula-studio', icon: Sigma, label: 'Formula Studio' },
     { to: '/mind-map', icon: Network, label: 'Mind-Map Visuals' },
-    { to: '/audio-revision', icon: Headphones, label: 'Audio Podcast' },
     { to: '/sindhi-voice-explainer', icon: AudioLines, label: 'Sindhi Voice' },
   ];
 
@@ -139,8 +133,8 @@ export default function Sidebar() {
               </div>
             </div>
             <div className="mt-2 text-center">
-              <span className="text-[11px] font-semibold text-muted-foreground/60 font-sans">
-                Created by <span className="text-primary font-bold">Safiullah</span>
+              <span className="text-[11px] font-semibold text-muted-foreground font-sans">
+                Created by <span className="text-primary font-bold">HASAS Group</span>
               </span>
             </div>
           </div>

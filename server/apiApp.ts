@@ -67,13 +67,14 @@ function getGeminiKey(): string {
   return normalizeEnvSecret(process.env.GEMINI_API_KEY);
 }
 
-function getGeminiClient(): GoogleGenAI {
+function getGeminiClient(apiVersion?: 'v1' | 'v1beta' | 'v1alpha'): GoogleGenAI {
   const apiKey = getGeminiKey();
   if (!apiKey) {
     throw new Error('AI API key is not configured. Add OPENROUTER_API_KEY or GEMINI_API_KEY in Settings > Secrets.');
   }
   return new GoogleGenAI({
     apiKey,
+    ...(apiVersion ? { apiVersion } : {}),
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -228,7 +229,8 @@ async function callOpenRouter(
   messages: OpenRouterMessage[],
   expectJson = false,
   preferFast = false,
-  maxTokensOverride?: number
+  maxTokensOverride?: number,
+  timeoutMsOverride?: number
 ): Promise<string> {
   const apiKey = getOpenRouterKey();
   if (!apiKey) {
@@ -334,9 +336,6 @@ async function callOpenRouter(
       if (expectJson) {
         body.temperature = 0.25;
       }
-      if (!preferFast && /gemini-(?:3\.8|4)|gemma-4|reasoning/i.test(model)) {
-        body.reasoning = { effort: 'low' };
-      }
 
       let response: Response;
       try {
@@ -349,7 +348,7 @@ async function callOpenRouter(
             'X-Title': 'LearNova',
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(hasMore ? 7500 : 12000),
+          signal: AbortSignal.timeout(timeoutMsOverride ?? (hasMore ? 9500 : 16000)),
         });
       } catch (networkErr) {
         lastError = classifyNetworkError(networkErr, 'OpenRouter');
@@ -1512,13 +1511,20 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       const normalizeTtsAudio = (base64Data: string, rawMimeType?: string): { audioBase64: string; mimeType: string } => {
         const mime = String(rawMimeType || 'audio/wav').trim();
         const lower = mime.toLowerCase();
+        const rawBuf = Buffer.from(base64Data, 'base64');
+        // Never double-wrap a buffer that already carries a complete RIFF/WAVE header
+        if (rawBuf.length >= 12 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF') {
+          return {
+            audioBase64: base64Data,
+            mimeType: 'audio/wav',
+          };
+        }
         if (lower.includes('pcm') || lower.includes('l16') || (!lower.includes('wav') && !lower.includes('mp3') && !lower.includes('mpeg') && !lower.includes('ogg') && !lower.includes('aac'))) {
           const rateMatch = lower.match(/rate=(\d+)/);
           const sampleRate = rateMatch ? Math.min(96000, Math.max(8000, Number(rateMatch[1]))) : 24000;
-          const pcm = Buffer.from(base64Data, 'base64');
           const header = Buffer.alloc(44);
           header.write('RIFF', 0);
-          header.writeUInt32LE(36 + pcm.length, 4);
+          header.writeUInt32LE(36 + rawBuf.length, 4);
           header.write('WAVE', 8);
           header.write('fmt ', 12);
           header.writeUInt32LE(16, 16);
@@ -1529,25 +1535,21 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           header.writeUInt16LE(2, 32);
           header.writeUInt16LE(16, 34);
           header.write('data', 36);
-          header.writeUInt32LE(pcm.length, 40);
+          header.writeUInt32LE(rawBuf.length, 40);
           return {
-            audioBase64: Buffer.concat([header, pcm]).toString('base64'),
+            audioBase64: Buffer.concat([header, rawBuf]).toString('base64'),
             mimeType: 'audio/wav',
           };
         }
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      // 1. Try Gemini TTS configurations
+      // 1. Try Gemini TTS configurations (v1beta required for gemini-3.8-flash-lite-tts & speechConfig)
       if (geminiKey) {
+        const ttsClient = getGeminiClient('v1beta');
         const geminiAttempts: Array<() => Promise<{ audioBase64: string; mimeType: string } | null>> = [
           async () => {
-            const aiAlpha = new GoogleGenAI({
-              apiKey: geminiKey,
-              apiVersion: 'v1alpha',
-              httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-            });
-            const r = await aiAlpha.models.generateContent({
+            const r = await ttsClient.models.generateContent({
               model: 'gemini-3.8-flash-lite-tts',
               contents: [
                 {
@@ -1566,10 +1568,14 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               : null;
           },
           async () => {
-            const aiBeta = getGeminiClient();
-            const r = await aiBeta.models.generateContent({
+            const r = await ttsClient.models.generateContent({
               model: 'gemini-3.8-flash-tts',
-              contents: `${style}:\n\n${text}`,
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text, speechMetadata: { style } } as any],
+                },
+              ],
               config: {
                 responseModalities: ['AUDIO'],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -1581,10 +1587,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               : null;
           },
           async () => {
-            const aiBeta = getGeminiClient();
-            const r = await aiBeta.models.generateContent({
+            const r = await ttsClient.models.generateContent({
               model: 'gemini-2.5-flash-preview-tts',
-              contents: `Speak clearly and warmly:\n\n${text}`,
+              contents: `Speak clearly and warmly in the text's original language:\n\n${text}`,
               config: {
                 responseModalities: ['AUDIO'],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -2064,7 +2069,7 @@ ${strongSummary || 'None recorded yet'}`;
           ? req.body.boardStandard.trim().slice(0, 120)
           : 'Board / University Exam Standard';
       const rawMaxMarks = Number(req.body?.maxMarks);
-      const maxMarks = Number.isFinite(rawMaxMarks) ? Math.min(100, Math.max(1, Math.round(rawMaxMarks))) : 10;
+      const maxMarks = Number.isFinite(rawMaxMarks) ? Math.min(500, Math.max(1, Math.round(rawMaxMarks))) : 10;
       const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
       const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
         requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
@@ -2771,6 +2776,114 @@ ${langInstruction ? `${langInstruction}\n` : ''}${notesText ? `Reference study n
     }
   });
 
+  // Multi-Student Compete Arena — Shared Interview / Viva Prompt Pack Generator
+  app.post('/api/ai/compete-interview-questions', async (req, res) => {
+    try {
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'Physics';
+      const topic = typeof req.body?.topic === 'string' && req.body.topic.trim()
+        ? req.body.topic.trim().slice(0, 200)
+        : subject;
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 12000) : '';
+      const rawCount = Number(req.body?.count);
+      const count = Number.isFinite(rawCount) ? Math.min(5, Math.max(3, Math.round(rawCount))) : 3;
+      const langInstruction = resolveLanguageInstruction(req.body?.language);
+
+      const sysPrompt = `You are a Senior STEM Viva & Oral Interview Examiner.
+Create a ${count}-question progressive oral interview competition set for ${subject} on topic "${topic}".
+${langInstruction ? `${langInstruction}\n` : ''}Return ONLY valid JSON:
+{
+  "topicSummary": "1 crisp sentence summarizing the oral interview scope",
+  "keyConcepts": ["concept 1", "concept 2", "concept 3"],
+  "interviewQuestions": [
+    "Question 1 (conceptual warm-up)",
+    "Question 2 (applied law/formula reasoning)",
+    "Question 3 (deep analytical or real-world problem)"
+  ]
+}`;
+
+      const userPrompt = notesText
+        ? `Subject: ${subject}\nTopic: ${topic}\nStudy Notes:\n${notesText}\n\nGenerate ${count} progressive interview questions.`
+        : `Subject: ${subject}\nTopic: ${topic}\n\nGenerate ${count} progressive oral viva interview questions.`;
+
+      const normalizeInterviewPack = (rawText: string) => {
+        const cleaned = rawText
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          const s = cleaned.indexOf('{');
+          const e = cleaned.lastIndexOf('}');
+          if (s !== -1 && e > s) {
+            try {
+              parsed = JSON.parse(cleaned.slice(s, e + 1));
+            } catch {}
+          }
+        }
+        const interviewQuestions = Array.isArray(parsed?.interviewQuestions)
+          ? parsed.interviewQuestions.map((q: unknown) => String(q ?? '').trim().slice(0, 320)).filter(Boolean).slice(0, count)
+          : [];
+        if (interviewQuestions.length === 0) {
+          throw new OpenRouterProxyError('Failed to generate interview questions.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        return {
+          topicSummary: String(parsed?.topicSummary || `${subject}: ${topic}`).trim().slice(0, 220),
+          keyConcepts: Array.isArray(parsed?.keyConcepts)
+            ? parsed.keyConcepts.map((c: unknown) => String(c ?? '').trim().slice(0, 80)).filter(Boolean).slice(0, 5)
+            : [subject, topic],
+          interviewQuestions,
+        };
+      };
+
+      const pack = await executeWithAiFallback(
+        async () => {
+          const text = await callOpenRouter(
+            [
+              { role: 'system', content: sysPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            true,
+            true,
+            1200
+          );
+          return normalizeInterviewPack(text);
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: userPrompt,
+            config: {
+              systemInstruction: sysPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  topicSummary: { type: Type.STRING },
+                  keyConcepts: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  interviewQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['topicSummary', 'keyConcepts', 'interviewQuestions'],
+              },
+            },
+          });
+          return normalizeInterviewPack(response.text || '{}');
+        }
+      );
+
+      return res.json(pack);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/compete-interview-questions');
+    }
+  });
+
   // Full Board Past-Paper Mock Simulator (Section A MCQs + Section B Short + Section C Long Numerical/Photo)
   app.post('/api/ai/mock-exam', async (req, res) => {
     try {
@@ -3396,6 +3509,521 @@ Include 4 to 6 main branches, each with 2 to 4 children.`;
     }
   });
 
+  // Interactive AI Concept Simulation Generator (e.g. "How an airplane works", "How a DC motor works")
+  app.post('/api/ai/simulation', async (req, res) => {
+    try {
+      const promptInput = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 260) : '';
+      const subject = typeof req.body?.subject === 'string' && req.body.subject.trim()
+        ? req.body.subject.trim().slice(0, 80)
+        : 'Physics & Engineering';
+      const notesText = typeof req.body?.notesText === 'string' ? req.body.notesText.trim().slice(0, 8000) : '';
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
+      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
+        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+
+      if (!promptInput && !notesText) {
+        return res.status(400).json({ error: 'Describe what you want to simulate (e.g. "How an airplane flies").' });
+      }
+
+      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
+        en: 'Write title, summary, spokenScript, keyPrinciples, tryExperiments, and slider labels in clear English.',
+        sd: 'Write title, summary, spokenScript, keyPrinciples, tryExperiments, and slider labels in authentic Sindhi script (سنڌي), keeping short English/symbol labels inside drawScript if helpful.',
+        ur: 'Write title, summary, spokenScript, keyPrinciples, tryExperiments, and slider labels in clear Urdu script (اردو), keeping units crisp.',
+        'ur-latn': 'Write title, summary, spokenScript, keyPrinciples, tryExperiments, and labels in clear Roman Urdu.',
+      };
+
+      const systemPrompt = `You are an Interactive Educational Simulation Engineer on Learnova.
+When a student asks how something works (e.g. "How an airplane works", "How a heart pumps blood", "How a DC motor spins", "How a 4-stroke engine works"), generate an interactive simulation specification and a concise, bug-free Canvas 2D render function.
+${langRules[targetLang]}
+
+Output ONLY these two XML-style blocks (no extra prose outside them, and do NOT put drawScript inside JSON):
+
+<META_JSON>
+{
+  "title": "Short simulation title (max 70 chars)",
+  "summary": "2 clear sentences explaining what the simulation shows and how it works.",
+  "spokenScript": "3 conversational sentences explaining the mechanism aloud.",
+  "keyPrinciples": ["Principle 1", "Principle 2", "Principle 3"],
+  "tryExperiments": ["Move slider X to Y to observe Z", "Experiment 2"],
+  "controls": [
+    { "id": "speed", "label": "Parameter Name", "min": 0, "max": 100, "step": 1, "defaultValue": 50, "unit": "km/h" }
+  ]
+}
+</META_JSON>
+
+<DRAW_SCRIPT>
+// Write 40 to 85 lines of clean Canvas 2D JS for the body of function(ctx, w, h, t, p, state, helpers)
+// Available parameters:
+// - ctx: CanvasRenderingContext2D (canvas already cleared & subtle grid drawn!)
+// - w, h: number (canvas width and height in CSS px)
+// - t: number (elapsed time in seconds)
+// - p: object mapping each control.id to its current numeric slider value (e.g. p.speed)
+// - state: persistent mutable {} object cleared on Reset (great for particles!)
+// - helpers: { drawArrow(x1, y1, x2, y2, color, label), drawTag(x, y, text, color), clamp(v, min, max), lerp(a, b, f) }
+// Return an array of 2 to 4 HUD telemetry objects: return [{ label: "Lift", value: liftVal.toFixed(0) + " N", color: "#38bdf8" }];
+</DRAW_SCRIPT>
+
+CRITICAL RULES FOR <DRAW_SCRIPT>:
+- Include 2 to 4 interactive slider controls in <META_JSON> whose exact "id" values you read from "p.<id>" inside <DRAW_SCRIPT>.
+- Keep code clean and under 85 lines, drawing clear shapes (airfoils, streamlines, chambers, particles, pistons, coils, vectors) that visibly respond in real time to EVERY slider in p and animate with t.
+- Use ONLY pure Canvas 2D JavaScript (ctx + Math + helpers) — NEVER reference window, document, fetch, or external libraries, and ensure balanced braces/parentheses and valid ES2020 JavaScript.`;
+
+      const userPrompt = [
+        `Subject: ${subject}`,
+        promptInput ? `Concept / Question to Simulate: ${promptInput}` : '',
+        notesText ? `Notes:\n${notesText}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      interface SimControlDef {
+        id: string;
+        label: string;
+        min: number;
+        max: number;
+        step: number;
+        defaultValue: number;
+        unit: string;
+      }
+
+      const escapeHtml = (str: string): string =>
+        str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      const sanitizeDrawScript = (rawScript: string): string => {
+        let code = rawScript.trim();
+        code = code.replace(/^```(?:js|javascript|ts)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        // Strip leading single-line/multi-line comments before checking for an outer function wrapper
+        const withoutLeadingComments = code.replace(/^(?:\s*\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\s*)*/, '');
+        if (/^(?:function\b|\([^)]*\)\s*=>)/.test(withoutLeadingComments)) {
+          const openBrace = withoutLeadingComments.indexOf('{');
+          const closeBrace = withoutLeadingComments.lastIndexOf('}');
+          if (openBrace !== -1 && closeBrace > openBrace) {
+            code = withoutLeadingComments.slice(openBrace + 1, closeBrace).trim();
+          }
+        }
+        code = code
+          .replace(/\b(window|document|parent|top|globalThis|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|cookie|eval)\b/g, 'undefined')
+          .replace(/<\/script>/gi, '');
+        if (!code || code.length < 25) {
+          throw new OpenRouterProxyError('Simulation script was incomplete. Please try again.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+        try {
+          new Function('ctx', 'w', 'h', 't', 'p', 'state', 'helpers', code);
+        } catch (syntaxErr: any) {
+          throw new OpenRouterProxyError(
+            `Simulation code syntax error (${syntaxErr?.message || 'invalid JS'}). Please retry.`,
+            502,
+            'AI_EMPTY_RESPONSE',
+            true
+          );
+        }
+        return code;
+      };
+
+      const buildInteractiveCanvasShell = (controls: SimControlDef[], safeDrawScript: string, isRtlDoc: boolean): string => {
+        const controlsJson = JSON.stringify(controls).replace(/</g, '\\u003c');
+        const scriptLiteral = safeDrawScript.replace(/<\/script/gi, '<\\/script');
+        return `<!DOCTYPE html>
+<html lang="en" dir="${isRtlDoc ? 'rtl' : 'ltr'}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1120; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+  .shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .stage { position: relative; flex: 1 1 auto; min-height: 260px; width: 100%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #162238 0%, #0b1120 75%); }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 4; }
+  .hud-card { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px; padding: 6px 10px; backdrop-filter: blur(6px); }
+  .hud-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700; }
+  .hud-val { font-size: 13px; font-weight: 800; color: #38bdf8; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .controls { flex: 0 0 auto; background: #111827; border-top: 1px solid #1f2937; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  .btn-group { display: flex; align-items: center; gap: 8px; }
+  button { cursor: pointer; border: 1px solid #334155; background: #1e293b; color: #f8fafc; border-radius: 9px; padding: 7px 14px; font-size: 12px; font-weight: 700; transition: background 0.15s; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+  button:hover { opacity: 0.92; }
+  .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px 16px; flex: 1 1 320px; }
+  .slider-item { display: flex; flex-direction: column; gap: 4px; }
+  .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #cbd5e1; }
+  .slider-num { color: #38bdf8; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; margin: 0; }
+  .err-banner { position: absolute; inset: auto 16px 16px 16px; background: rgba(127, 29, 29, 0.92); color: #fecaca; border: 1px solid #f87171; border-radius: 10px; padding: 10px 12px; font-size: 12px; display: none; z-index: 6; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="stage" id="stage">
+    <canvas id="simCanvas"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="err-banner" id="errBanner"></div>
+  </div>
+  <div class="controls">
+    <div class="btn-group">
+      <button type="button" id="togglePlay" class="primary">Pause</button>
+      <button type="button" id="resetBtn">Reset</button>
+    </div>
+    <div class="sliders" id="sliders"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var controlsDef = ${controlsJson};
+  var canvas = document.getElementById('simCanvas');
+  var stage = document.getElementById('stage');
+  var hudEl = document.getElementById('hud');
+  var slidersEl = document.getElementById('sliders');
+  var errBanner = document.getElementById('errBanner');
+  var toggleBtn = document.getElementById('togglePlay');
+  var resetBtn = document.getElementById('resetBtn');
+  var ctx = canvas.getContext('2d');
+
+  var playing = true;
+  var simTime = 0;
+  var lastTs = performance.now();
+  var state = {};
+  var params = {};
+  var sliderInputs = {};
+
+  function initParams() {
+    state = {};
+    simTime = 0;
+    for (var i = 0; i < controlsDef.length; i++) {
+      var c = controlsDef[i];
+      params[c.id] = Number(c.defaultValue);
+      if (sliderInputs[c.id]) {
+        sliderInputs[c.id].input.value = String(c.defaultValue);
+        sliderInputs[c.id].valEl.textContent = String(c.defaultValue) + (c.unit ? ' ' + c.unit : '');
+      }
+    }
+  }
+
+  for (var i = 0; i < controlsDef.length; i++) {
+    (function (c) {
+      var wrap = document.createElement('div');
+      wrap.className = 'slider-item';
+      var head = document.createElement('div');
+      head.className = 'slider-head';
+      var lbl = document.createElement('span');
+      lbl.textContent = c.label;
+      var valEl = document.createElement('span');
+      valEl.className = 'slider-num';
+      valEl.textContent = String(c.defaultValue) + (c.unit ? ' ' + c.unit : '');
+      head.appendChild(lbl);
+      head.appendChild(valEl);
+
+      var inp = document.createElement('input');
+      inp.type = 'range';
+      inp.min = String(c.min);
+      inp.max = String(c.max);
+      inp.step = String(c.step || 1);
+      inp.value = String(c.defaultValue);
+      inp.addEventListener('input', function () {
+        var v = Number(inp.value);
+        params[c.id] = v;
+        valEl.textContent = String(v) + (c.unit ? ' ' + c.unit : '');
+      });
+      wrap.appendChild(head);
+      wrap.appendChild(inp);
+      slidersEl.appendChild(wrap);
+      sliderInputs[c.id] = { input: inp, valEl: valEl };
+      params[c.id] = Number(c.defaultValue);
+    })(controlsDef[i]);
+  }
+
+  toggleBtn.addEventListener('click', function () {
+    playing = !playing;
+    toggleBtn.textContent = playing ? 'Pause' : 'Play';
+  });
+  resetBtn.addEventListener('click', initParams);
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function lerp(a, b, f) { return a + (b - a) * f; }
+  function drawArrow(x1, y1, x2, y2, color, label) {
+    var col = color || '#38bdf8';
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len = Math.hypot(dx, dy);
+    if (len < 4) return;
+    var ang = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    var head = Math.min(12, Math.max(7, len * 0.25));
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+    ctx.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+    if (label) {
+      drawTag((x1 + x2) / 2, (y1 + y2) / 2 - 12, label, col);
+    }
+    ctx.restore();
+  }
+  function drawTag(x, y, text, color) {
+    ctx.save();
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var tw = ctx.measureText(String(text)).width + 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.strokeStyle = color || '#38bdf8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - tw / 2, y - 10, tw, 20, 6) : ctx.rect(x - tw / 2, y - 10, tw, 20);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(String(text), x, y + 0.5);
+    ctx.restore();
+  }
+
+  var helpers = { drawArrow: drawArrow, drawTag: drawTag, clamp: clamp, lerp: lerp };
+  var userRender = new Function('ctx', 'w', 'h', 't', 'p', 'state', 'helpers', ${JSON.stringify(scriptLiteral)});
+
+  function renderTelemetry(res) {
+    var items = Array.isArray(res) ? res : (res && Array.isArray(res.telemetry) ? res.telemetry : []);
+    if (!items.length) { hudEl.innerHTML = ''; return; }
+    var html = '';
+    for (var i = 0; i < Math.min(4, items.length); i++) {
+      var item = items[i] || {};
+      var c = item.color || '#38bdf8';
+      html += '<div class="hud-card"><div class="hud-label">' +
+        String(item.label || 'Metric').replace(/</g, '&lt;') +
+        '</div><div class="hud-val" style="color:' + String(c).replace(/"/g, '') + '">' +
+        String(item.value != null ? item.value : '').replace(/</g, '&lt;') +
+        '</div></div>';
+    }
+    hudEl.innerHTML = html;
+  }
+
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(220, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function frame(now) {
+    var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    if (playing) simTime += dt;
+
+    var w = stage.clientWidth || 640;
+    var h = stage.clientHeight || 420;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle scientific grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx < w; gx += 40) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+    }
+    for (var gy = 0; gy < h; gy += 40) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+    }
+    ctx.restore();
+
+    try {
+      var out = userRender(ctx, w, h, simTime, params, state, helpers);
+      renderTelemetry(out);
+      errBanner.style.display = 'none';
+    } catch (err) {
+      errBanner.textContent = 'Frame notice: ' + (err && err.message ? err.message : 'Simulation error');
+      errBanner.style.display = 'block';
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>`;
+      };
+
+      const parseSimulationOutput = (rawText: string) => {
+        const cleanedRaw = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        const metaMatch = cleanedRaw.match(/<META_JSON>([\s\S]*?)(?:<\/META_JSON>|(?=<DRAW_SCRIPT>))/i);
+        const scriptMatch = cleanedRaw.match(/<DRAW_SCRIPT>([\s\S]*?)(?:<\/DRAW_SCRIPT>|$)/i);
+
+        let parsed: Record<string, any> | null = null;
+        if (metaMatch?.[1]) {
+          parsed = parseJsonObjectSafe(metaMatch[1]);
+        }
+        if (!parsed) {
+          const beforeScript = scriptMatch?.index ? cleanedRaw.slice(0, scriptMatch.index) : cleanedRaw;
+          parsed = parseJsonObjectSafe(beforeScript) || parseJsonObjectSafe(cleanedRaw);
+        }
+
+        let extractedScript = scriptMatch?.[1]?.trim() || '';
+        if (!extractedScript && parsed) {
+          const candidate =
+            parsed.drawScript ??
+            parsed.canvasScript ??
+            parsed.renderScript ??
+            parsed.simulationCode ??
+            parsed.functionBody ??
+            parsed.render ??
+            parsed.draw ??
+            parsed.script ??
+            parsed.code;
+          if (typeof candidate === 'string') {
+            extractedScript = candidate.trim();
+          }
+        }
+        if (!extractedScript) {
+          // Strip <META_JSON>...</META_JSON> before searching code fences or raw JS
+          const withoutMeta = cleanedRaw.replace(/<META_JSON>[\s\S]*?<\/META_JSON>/gi, '').trim();
+          const jsBlockMatch =
+            withoutMeta.match(/```(?:js|javascript|ts)\s*([\s\S]*?)(?:```|$)/i) ||
+            withoutMeta.match(/```(?!json\b)\s*([\s\S]*?)(?:```|$)/i);
+          if (jsBlockMatch?.[1] && !/^\s*\{[\s\S]*"title"/.test(jsBlockMatch[1])) {
+            extractedScript = jsBlockMatch[1].trim();
+          } else {
+            const fnMatch = withoutMeta.match(/(?:function\s*\w*\s*\(\s*ctx[\s\S]*|\(\s*ctx[\s\S]*?\)\s*=>\s*\{[\s\S]*)/);
+            if (fnMatch?.[0]) {
+              extractedScript = fnMatch[0].trim();
+            } else if (/ctx\./.test(withoutMeta) && /return\s*\[/.test(withoutMeta)) {
+              extractedScript = withoutMeta.replace(/^[\s\S]*?(?=(?:\/\/|const |let |var |ctx\.|state\.))/, '').trim();
+            }
+          }
+        }
+
+        if (!extractedScript) {
+          console.warn('[simulation] Failed to locate drawScript. Output preview:', cleanedRaw.slice(0, 420));
+          throw new OpenRouterProxyError('Failed to assemble interactive simulation. Please retry.', 502, 'AI_EMPTY_RESPONSE', true);
+        }
+
+        const safeScript = sanitizeDrawScript(extractedScript);
+        const rawControls = Array.isArray(parsed?.controls) ? parsed!.controls : [];
+        const controls: SimControlDef[] = rawControls.slice(0, 4).map((c: any, idx: number) => {
+          const min = Number.isFinite(Number(c?.min)) ? Number(c.min) : 0;
+          const maxRaw = Number.isFinite(Number(c?.max)) ? Number(c.max) : 100;
+          const max = maxRaw > min ? maxRaw : min + 100;
+          const stepRaw = Number(c?.step);
+          const step = Number.isFinite(stepRaw) && stepRaw > 0 ? stepRaw : 1;
+          const defRaw = Number(c?.defaultValue);
+          const defaultValue = Number.isFinite(defRaw)
+            ? Math.min(max, Math.max(min, defRaw))
+            : Math.round((min + max) / 2);
+          const cleanId = String(c?.id || `param${idx + 1}`).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) || `param${idx + 1}`;
+          return {
+            id: cleanId,
+            label: escapeHtml(String(c?.label || `Parameter ${idx + 1}`).trim().slice(0, 32)),
+            min,
+            max,
+            step,
+            defaultValue,
+            unit: escapeHtml(String(c?.unit || '').trim().slice(0, 12)),
+          };
+        });
+
+        // Also detect any p.<identifier> read in safeScript not present in controls so sliders always match!
+        if (controls.length === 0) {
+          const detectedIds = Array.from(new Set(Array.from(safeScript.matchAll(/\bp\.([a-zA-Z_][a-zA-Z0-9_]*)\b/g)).map((m) => m[1]))).slice(0, 4);
+          if (detectedIds.length > 0) {
+            for (const cid of detectedIds) {
+              controls.push({ id: cid, label: escapeHtml(cid.replace(/([A-Z])/g, ' $1').trim()), min: 0, max: 100, step: 1, defaultValue: 50, unit: '' });
+            }
+          } else {
+            controls.push({ id: 'speed', label: 'Rate / Speed', min: 10, max: 100, step: 5, defaultValue: 50, unit: '%' });
+          }
+        }
+
+        const simulationHtml = buildInteractiveCanvasShell(
+          controls,
+          safeScript,
+          targetLang === 'sd' || targetLang === 'ur'
+        );
+
+        const title = String(parsed?.title || promptInput || `${subject} Simulation`).trim().slice(0, 90);
+        const summary = String(
+          parsed?.summary || `Interactive simulation illustrating ${promptInput || subject}. Adjust the sliders below to explore each physical effect.`
+        )
+          .trim()
+          .slice(0, 500);
+
+        return {
+          title,
+          subject,
+          summary,
+          spokenScript: String(parsed?.spokenScript || summary).trim().slice(0, 900),
+          keyPrinciples: Array.isArray(parsed?.keyPrinciples)
+            ? parsed!.keyPrinciples.map((x: unknown) => String(x || '').trim()).filter(Boolean).slice(0, 5)
+            : [],
+          tryExperiments: Array.isArray(parsed?.tryExperiments)
+            ? parsed!.tryExperiments.map((x: unknown) => String(x || '').trim()).filter(Boolean).slice(0, 4)
+            : [],
+          simulationHtml,
+        };
+      };
+
+      const simResult = await executeWithAiFallback(
+        async () => {
+          let lastAttemptErr: unknown = null;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const attemptMessages: OpenRouterMessage[] = attempt === 0
+                ? [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt },
+                  ]
+                : [
+                    { role: 'system', content: systemPrompt },
+                    {
+                      role: 'user',
+                      content: `${userPrompt}\n\nIMPORTANT: Keep <DRAW_SCRIPT> concise (45-70 lines max) and strictly close both </META_JSON> and </DRAW_SCRIPT> tags with valid Canvas 2D JavaScript.`,
+                    },
+                  ];
+              const text = await callOpenRouter(
+                attemptMessages,
+                false,
+                attempt === 0,
+                3000,
+                28000
+              );
+              return parseSimulationOutput(text);
+            } catch (err) {
+              lastAttemptErr = err;
+              const isRetryableParseErr =
+                err instanceof OpenRouterProxyError && err.code === 'AI_EMPTY_RESPONSE' && attempt === 0;
+              if (!isRetryableParseErr) throw err;
+            }
+          }
+          throw lastAttemptErr;
+        },
+        async () => {
+          const ai = getGeminiClient();
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: userPrompt,
+            config: {
+              systemInstruction: systemPrompt,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              maxOutputTokens: 3200,
+            },
+          });
+          return parseSimulationOutput(response.text || '');
+        }
+      );
+
+      return res.json(simResult);
+    } catch (err) {
+      return sendAiError(res, err, '/api/ai/simulation');
+    }
+  });
+
   // Audio Revision "Mini-Podcast" Mode (Notes/PDF/Topic -> 2-3 Min Host + Tutor Conversational Recap)
   app.post('/api/ai/audio-podcast', async (req, res) => {
     try {
@@ -3684,8 +4312,8 @@ Return ONLY valid JSON:
 
       const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
         en: 'Reply strictly in warm, witty, friendly conversational English.',
-        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone, with NO Urdu mixing.',
-        ur: 'Reply strictly in natural, warm, witty Pakistani Urdu script (اردو: اسلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). Speak like a cheerful close friend — crack lighthearted clean jokes when asked or to cheer them up, chat warmly, and explain things simply.',
+        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone. Write EVERY word in Sindhi script (even tech/app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
+        ur: 'Reply strictly in 100% pure natural Pakistani Urdu script (اردو: السلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (write لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences, so Urdu speech synthesis pronounces every word cleanly!',
         'ur-latn': 'Reply strictly in warm, witty Roman Urdu (e.g., "Salam dost! Tension nahi leni, hum mil kar crack kar lenge!").',
       };
 
@@ -3697,11 +4325,12 @@ ${langRules[targetLang]}
 
 Rules:
 - Talk with the student like a real warm, fun friend! If they want to chat, laugh, or ask for a joke (لطیفہ / joke), tell a short, clean, clever joke (especially student/science/daily life humor) and keep the vibe uplifting.
-- Keep "reply" lively, crisp, easy, and conversational (1 to 3 short sentences, max 55 words) so it sounds wonderful when spoken aloud!
+- If they ask about LearNova features, warmly mention: Chatbot Lumi, Virtual STEM Labs & Formula Studio, QuizCraft Studio, Paper Grader, Board Exam Simulator, AI Viva Examiner, Multi-Student Compete Arena (MCQs, Exam & Interview), Sindhi Voice Explainer, Mind-Map Visuals, and Dashboard Study Planner.
+- Keep "reply" lively, crisp, easy, and conversational (1 to 3 short sentences, max 60 words) so it sounds wonderful when spoken aloud!
 - Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
 - If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend (crack a gentle smile/joke if stressed or tired, celebrate if happy, or offer easy help if confused). If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
-- Also provide a super short 1-line "quickTip" (max 12 words) in the same language.
-- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/formula-studio", "/mind-map", "/audio-revision", "/ai-chat", ""]. Otherwise use "".
+- Also provide a super short 1-line "quickTip" (max 12 words) in the exact same language script.
+- Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/subject/physics?tab=tool", "/mind-map", "/learn-hub", "/ai-chat", ""]. Otherwise use "".
 
 Return ONLY valid JSON:
 {
@@ -3737,9 +4366,9 @@ Return ONLY valid JSON:
           '/viva-examiner',
           '/quiz-battle',
           '/mock-exam',
-          '/formula-studio',
+          '/subject/physics?tab=tool',
           '/mind-map',
-          '/audio-revision',
+          '/learn-hub',
           '/ai-chat',
         ]);
 

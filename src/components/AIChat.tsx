@@ -108,24 +108,45 @@ const STARTER_CARDS = [
   },
 ];
 
-function LumiMiniEmblem() {
+const LUMI_MODEL_IMAGE_SRC =
+  '/assets/aistudio/pngtree-advanced-ai-alpha-mini-robot-cute-and-futuristic-interactive-design-png-image_15393490_2339b8f3.png';
+
+function LumiMiniEmblem({ size = 38 }: { size?: number }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (imgFailed) {
+    return (
+      <svg
+        viewBox="0 0 64 64"
+        width={size}
+        height={size}
+        className="shrink-0"
+        aria-hidden="true"
+      >
+        <circle cx="32" cy="32" r="29" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
+        <path d="M18 11 Q32 22 46 11 Q32 4 18 11 Z" fill="#94a3b8" />
+        <circle cx="22" cy="33" r="8" fill="#0f172a" stroke="#38bdf8" strokeWidth="2" />
+        <circle cx="24" cy="30.5" r="2.2" fill="#ffffff" />
+        <circle cx="42" cy="33" r="8" fill="#0f172a" stroke="#38bdf8" strokeWidth="2" />
+        <circle cx="44" cy="30.5" r="2.2" fill="#ffffff" />
+        <ellipse cx="16" cy="42" rx="4" ry="2" fill="#fda4af" opacity="0.7" />
+        <ellipse cx="48" cy="42" rx="4" ry="2" fill="#fda4af" opacity="0.7" />
+        <path d="M28 45 Q32 49 36 45" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+
   return (
-    <svg viewBox="0 0 64 64" className="w-9 h-9 shrink-0" aria-hidden="true">
-      <defs>
-        <radialGradient id="lumiChatShell" cx="42%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="65%" stopColor="#e2e8f0" />
-          <stop offset="100%" stopColor="#94a3b8" />
-        </radialGradient>
-      </defs>
-      <circle cx="32" cy="32" r="29" fill="url(#lumiChatShell)" stroke="#cbd5e1" strokeWidth="2" />
-      <rect x="13" y="18" width="38" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.8" />
-      <circle cx="24" cy="30" r="5" fill="#38bdf8" />
-      <circle cx="25.5" cy="28.5" r="1.7" fill="#ffffff" />
-      <circle cx="40" cy="30" r="5" fill="#38bdf8" />
-      <circle cx="41.5" cy="28.5" r="1.7" fill="#ffffff" />
-      <polygon points="32,33 29,38 35,38" fill="#cbd5e1" />
-    </svg>
+    <img
+      src={LUMI_MODEL_IMAGE_SRC}
+      alt="Lumi AI robot"
+      referrerPolicy="no-referrer"
+      width={size}
+      height={size}
+      onError={() => setImgFailed(true)}
+      className="object-contain shrink-0 drop-shadow-[0_4px_10px_rgba(56,189,248,0.28)] select-none"
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -302,8 +323,8 @@ export default function AIChat() {
               animate={{ opacity: 1, y: 0 }}
               className="text-center space-y-3"
             >
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto">
-                <LumiMiniEmblem />
+              <div className="w-20 h-20 rounded-full bg-sky-500/10 border border-sky-400/25 flex items-center justify-center mx-auto">
+                <LumiMiniEmblem size={64} />
               </div>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground">
                 Ask Chatbot Lumi Anything

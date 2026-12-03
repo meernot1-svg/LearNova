@@ -26,6 +26,7 @@ import {
   Terminal,
   Microscope,
   Sliders,
+  Sigma,
 } from 'lucide-react';
 import { dbService } from '../services/db';
 import { learningDataService } from '../services/learningData';
@@ -35,6 +36,7 @@ import { MaterialViewer } from './Dashboard';
 import PythonIDE from './PythonIDE';
 import VirtualLab from './VirtualLab';
 import ExperimentCountdownTimer from './ExperimentCountdownTimer';
+import FormulaStudio from './FormulaStudio';
 import { cn } from '../lib/utils';
 
 import BiolabPage from './labs/biology/BiolabPage';
@@ -74,9 +76,10 @@ export default function SubjectView() {
   const { user } = useAuth();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
-  const [activeTab, setActiveTab] = useState<'content' | 'tool'>(() =>
-    searchParams.get('tab') === 'tool' ? 'tool' : 'content'
-  );
+  const [activeTab, setActiveTab] = useState<'content' | 'tool' | 'formula'>(() => {
+    const t = searchParams.get('tab');
+    return t === 'formula' ? 'formula' : t === 'tool' ? 'tool' : 'content';
+  });
 
   // Subject-specific StudyFi lab module states
   const [bioSubLab, setBioSubLab] = useState<BioSubLab>('cell');
@@ -88,6 +91,8 @@ export default function SubjectView() {
     const requestedTab = searchParams.get('tab');
     const requestedLab = searchParams.get('lab');
     if (requestedTab === 'tool') setActiveTab('tool');
+    if (requestedTab === 'formula') setActiveTab('formula');
+    if (requestedLab === 'formula') setActiveTab('formula');
     if (requestedLab) {
       if (id === 'biology' && ['cell', 'build-cell', 'wetlab'].includes(requestedLab)) {
         setBioSubLab(requestedLab as BioSubLab);
@@ -192,11 +197,11 @@ export default function SubjectView() {
           </p>
         </div>
 
-        <div className="flex bg-muted p-1 rounded-2xl overflow-hidden self-start md:self-auto">
+        <div className="flex flex-wrap bg-muted p-1 rounded-2xl overflow-hidden self-start md:self-auto gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('content')}
-            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all ${
+            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
               activeTab === 'content'
                 ? 'bg-background text-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -207,13 +212,25 @@ export default function SubjectView() {
           <button
             type="button"
             onClick={() => setActiveTab('tool')}
-            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all ${
+            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
               activeTab === 'tool'
                 ? 'bg-background text-primary shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {subjectMeta.toolLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('formula')}
+            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'formula'
+                ? 'bg-background text-primary shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Sigma size={15} />
+            <span>Formula Studio</span>
           </button>
         </div>
       </header>
@@ -269,7 +286,24 @@ export default function SubjectView() {
       )}
 
       <AnimatePresence mode="wait">
-        {activeTab === 'content' ? (
+        {activeTab === 'formula' ? (
+          <motion.div
+            key="formula"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="bg-card/40 border border-border rounded-3xl p-5 sm:p-7"
+          >
+            <FormulaStudio
+              embedded
+              defaultSubject={
+                id === 'physics' || id === 'chemistry' || id === 'math' || id === 'electrical'
+                  ? id
+                  : 'all'
+              }
+            />
+          </motion.div>
+        ) : activeTab === 'content' ? (
           <motion.div
             key="content"
             initial={{ opacity: 0, y: 10 }}

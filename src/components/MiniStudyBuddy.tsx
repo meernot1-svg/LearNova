@@ -45,14 +45,12 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/explainer', title: 'Homework & Step Solver' },
   { prefix: '/handwritten-grader', title: 'Handwritten Paper Grader' },
   { prefix: '/viva-examiner', title: 'AI Viva Voice Examiner' },
-  { prefix: '/quiz-battle', title: '1v1 Quiz Battle Room' },
+  { prefix: '/quiz-battle', title: 'Multi-Student Compete Arena' },
   { prefix: '/mock-exam', title: 'Board Exam Simulator' },
-  { prefix: '/formula-studio', title: 'Interactive Formula Studio' },
   { prefix: '/mind-map', title: 'Visual Mind-Map Studio' },
-  { prefix: '/audio-revision', title: 'Audio Revision Podcast' },
   { prefix: '/sindhi-voice-explainer', title: 'Sindhi Voice Explainer' },
   { prefix: '/subject/biology', title: 'Biolab Atlas & Wet Lab' },
-  { prefix: '/subject/', title: 'Subject Interactive Lab' },
+  { prefix: '/subject/', title: 'Subject Interactive Lab & Formula Studio' },
 ];
 
 const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: string }> = [
@@ -63,9 +61,8 @@ const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: s
 ];
 
 const URDU_WELCOME_JOKES = [
-  'السلام علیکم دوست! میں لومی ہوں، آپ کا خوش مزاج ساتھی۔ کتاب سے ڈرنا نہیں، کیونکہ استاد کہتے ہیں جو سوتا ہے وہ کھوتا ہے... پر امتحان سے ایک رات پہلے جاگنے والا سب یاد کر لیتا ہے! آئیں گپ شپ کریں یا پڑھائی شروع کریں۔',
-  'خوش آمدید دوست! میں لومی ہوں۔ ایک لطیفہ سنیں: استاد نے پوچھا نیوٹن کے سر پر سیب گرا تو اس نے کشش ثقل دریافت کی، اگر تمہارے سر پر گرتا تو؟ شاگرد بولا سر ہم تو دھو کر کھا جاتے! بتائیں آج کس موضوع پر بات کریں؟',
-  'السلام علیکم! میں لومی ہوں، آپ کا پیارا روبوٹ دوست۔ پڑھائی میں ٹینشن بالکل نہیں لینی، ورنہ دماغ بھی موبائل کی طرح لو بیٹری دکھانے لگتا ہے! چلیں ہنستے مسکراتے آگے بڑھتے ہیں۔',
+  'السلام علیکم دوست! میں لومی ہوں، آپ کا اسمارٹ اسٹڈی دوست۔ یہاں ورچوئل سائنس لیبز، پیپر گریڈر، کوئز کرافٹ، وائس انٹرویو اور مقابلہ ارینا سب موجود ہیں! بتائیں آج کیا پڑھیں یا مزے دار لطیفہ سنیں؟',
+  'خوش آمدید دوست! میں لومی ہوں۔ ایک لطیفہ سنیں: استاد نے پوچھا نیوٹن کے سر پر سیب گرا تو اس نے کشش ثقل دریافت کی، اگر تمہارے سر پر گرتا تو؟ شاگرد بولا سر ہم تو دھو کر کھا جاتے! چلیں ہنستے مسکراتے پڑھائی شروع کریں۔',
 ];
 
 const URDU_INTERACTIVE_JOKES = [
@@ -87,10 +84,41 @@ const SINDHI_INTERACTIVE_JOKES = [
   'رياضيءَ جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد چيو: سائين موڊ سٺو هجي ته چار، ٽينشن هجي ته پنج! هاهاها!',
 ];
 
+function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
+  if (langCode !== 'ur') return text;
+  const replacements: Array<[RegExp, string]> = [
+    [/\bLearNova\b/gi, 'لرن نووا'],
+    [/\bLumi\b/gi, 'لومی'],
+    [/\bQuizCraft\b/gi, 'کوئز کرافٹ'],
+    [/\bDashboard\b/gi, 'ڈیش بورڈ'],
+    [/\bFormula Studio\b/gi, 'فارمولا اسٹوڈیو'],
+    [/\bPaper Grader\b/gi, 'پیپر گریڈر'],
+    [/\bMock Exam\b/gi, 'بورڈ امتحان'],
+    [/\bBoard Exam Simulator\b/gi, 'بورڈ امتحان سمیلیٹر'],
+    [/\bViva\b/gi, 'زبانی امتحان'],
+    [/\bCompete\b/gi, 'مقابلہ'],
+    [/\bMCQs\b/gi, 'ایم سی کیوز'],
+    [/\bPhysics\b/gi, 'فزکس'],
+    [/\bChemistry\b/gi, 'کیمسٹری'],
+    [/\bBiology\b/gi, 'بائیولوجی'],
+    [/\bMathematics\b/gi, 'ریاضی'],
+    [/\bMath\b/gi, 'ریاضی'],
+    [/\bComputer Science\b/gi, 'کمپیوٹر سائنس'],
+    [/\bStudy Planner\b/gi, 'اسٹڈی پلانر'],
+    [/\bMind-Map\b/gi, 'مائنڈ میپ'],
+    [/\bLearnLab\b/gi, 'لرن لیب'],
+  ];
+  let out = text;
+  for (const [pattern, replacement] of replacements) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
 function buildLoginUrduGreeting(name?: string): string {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
   const salutation = firstName ? `السلام علیکم ${firstName}! ` : 'السلام علیکم دوست! ';
-  return `${salutation}LearNova پر دل سے خوش آمدید! میں لومی ہوں، آپ کا پیارا روبوٹ دوست۔ پڑھائی میں ٹینشن نہیں لینی — مجھ پر کلک کریں تو مزے دار لطیفہ سناؤں یا مائیک آن کر کے مجھ سے اردو میں بات کریں!`;
+  return `${salutation}لرن نووا پر دل سے خوش آمدید! میں لومی ہوں، آپ کا اسمارٹ اسٹڈی روبوٹ دوست۔ یہاں آپ کو ورچوئل سائنس لیبز، فارمولا اسٹوڈیو، پیپر گریڈر، کوئز کرافٹ، زبانی وائس امتحان، دوستوں کے ساتھ مقابلہ ارینا، سندھی وائس اور اسٹڈی پلانر ملتا ہے۔ مجھ سے اردو میں بات کریں یا مجھ پر کلک کر کے لطیفہ سنیں!`;
 }
 
 function buildGreeting(langCode: AppLanguage, name?: string): string {
@@ -110,9 +138,114 @@ function buildGreeting(langCode: AppLanguage, name?: string): string {
       : 'Salam dost! Main Lumi hoon, aapka friendly robot buddy. Mic dabayein, gap-shap karein, ya maze daar joke sunein!';
   }
   return firstName
-    ? `Hey ${firstName}! I am Lumi, your friendly corner buddy. Tap the mic to talk, ask me for a joke, or turn on camera mode!`
-    : 'Hey there! I am Lumi, your cheerful corner buddy. Tap the mic to talk, ask me for a joke, or turn on camera mode!';
+    ? `Hey ${firstName}! I am Lumi, your friendly study robot. Tap the mic to talk, ask about LearNova tools, or tap me for a joke!`
+    : 'Hey there! I am Lumi, your friendly study robot. Tap the mic to talk, ask about LearNova tools, or tap me for a joke!';
 }
+
+function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, name?: string): string | null {
+  const firstName = name ? name.trim().split(/\s+/)[0] : '';
+  const friendUr = firstName ? `${firstName} دوست` : 'دوست';
+  const friendEn = firstName || 'friend';
+
+  const routeMap: Array<{
+    match: (p: string) => boolean;
+    ur: string;
+    en: string;
+    sd: string;
+    roman: string;
+  }> = [
+    {
+      match: (p) => p.startsWith('/subject/biology'),
+      ur: `${friendUr}، بائیولوجی لیب میں خوش آمدید! انسانی جسم اور خلیوں کا تھری ڈی ماڈل دیکھیں، کوئی بھی سوال ہو تو مجھ سے پوچھیں۔`,
+      en: `Welcome to Biolab, ${friendEn}! Explore the interactive anatomy and cell models — ask me anytime if something seems tricky.`,
+      sd: `بايولوجي ليبارٽري ۾ ڀليڪار! انساني جسم جا ماڊل ڏسو ۽ جيڪڏهن ڪو سوال هجي ته مون کان پڇو.`,
+      roman: `${friendEn}, Biology Lab mein khush aamdeed! Human body models dekhein aur koi bhi sawal ho to mujhse poochein.`,
+    },
+    {
+      match: (p) => p.startsWith('/subject/'),
+      ur: `${friendUr}، زبردست! آپ ورچوئل لیب میں آ گئے ہیں۔ سلائیڈرز چلائیں اور تجربے کر کے دیکھیں، میں ساتھ ہی ہوں!`,
+      en: `Awesome, ${friendEn}! Experiment freely with the live controls here — I am watching along ready to help.`,
+      sd: `تمام سٺو! هاڻي توهان ورچوئل ليبارٽري ۾ آهيو، سلائيڊر هلائي تجربا ڪريو، مان گڏ آهيان!`,
+      roman: `Zabardast ${friendEn}! Sliders chalayein aur live experiment try karein, main yahin hoon help ke liye.`,
+    },
+    {
+      match: (p) => p.startsWith('/handwritten-grader'),
+      ur: `${friendUr}، اپنے ہاتھ سے لکھے پیپر کی تصویر اپ لوڈ کریں، بورڈ کے مطابق نمبر اور اصلاح فوراً مل جائے گی!`,
+      en: `Upload a photo of your handwritten work, ${friendEn}, and get instant board-style marks and step corrections!`,
+      sd: `پنهنجي هٿ سان لکيل پيپر جو فوٽو اپلوڊ ڪريو، فوري طور مارڪون ۽ سڌارا ملي ويندا!`,
+      roman: `${friendEn}, apne handwritten paper ki photo upload karein, foran board marks aur corrections mil jayenge!`,
+    },
+    {
+      match: (p) => p.startsWith('/mcqs'),
+      ur: `${friendUr}، کوئز کرافٹ اسٹوڈیو میں تیز پریکٹس شروع کریں! غلطی ہو تو گھبرانا نہیں، میں سمجھا دوں گا۔`,
+      en: `Ready for QuizCraft Sprint, ${friendEn}? Pick your topic and let us test your speed cleanly.`,
+      sd: `ڪوئز ڪرافٽ اسٽوڊيو ۾ تيز مشق لاءِ تيار؟ موضوع چونڊيو ۽ شروع ڪريو!`,
+      roman: `QuizCraft Studio mein practice ke liye tayyar ${friendEn}? Ghabrana nahi, main sath hoon!`,
+    },
+    {
+      match: (p) => p.startsWith('/mock-exam'),
+      ur: `${friendUr}، بورڈ امتحان سمیلیٹر کے لیے نیک تمنائیں! پر سکون ہو کر حل کریں، آپ اچھا کریں گے۔`,
+      en: `Best of luck in the Board Exam Simulator, ${friendEn}! Stay calm and pace yourself step by step.`,
+      sd: `بورڊ امتحان سميليٽر لاءِ نيڪ تمنائون! آرام سان حل ڪريو، توهان سٺو ڪندؤ.`,
+      roman: `Board Exam Simulator ke liye best of luck ${friendEn}! Relax ho kar solve karein.`,
+    },
+    {
+      match: (p) => p.startsWith('/mind-map'),
+      ur: `${friendUr}، کوئی بھی سوال پوچھیں جیسے ہوائی جہاز کیسے اڑتا ہے اور لائیو سمولیشن چلتے ہوئے دیکھیں!`,
+      en: `Ask how anything works—like how an airplane flies—and watch it animate live with sliders!`,
+      sd: `ڪو به سوال پڇو جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو ۽ لائيو سموليشن هلندي ڏسو!`,
+      roman: `${friendEn}, kuch bhi poochein jaise airplane kaise urta hai aur live simulation dekhein!`,
+    },
+    {
+      match: (p) => p.startsWith('/viva-examiner'),
+      ur: `${friendUr}، زبانی وائس امتحان شروع کریں! بس اعتماد سے بولیں، پروفیسر روبوٹ سن کر نمبر دے گا۔`,
+      en: `Step into the AI Viva Studio, ${friendEn}! Speak confidently and clearly for instant oral scoring.`,
+      sd: `زباني وائس امتحان شروع ڪريو، بس اعتماد سان ڳالهايو ۽ فوري نمبر حاصل ڪريو!`,
+      roman: `AI Viva Test shuru karein ${friendEn}, confidence se bolein aur score hasil karein!`,
+    },
+    {
+      match: (p) => p.startsWith('/quiz-battle'),
+      ur: `${friendUr}، مقابلہ ارینا میں دوستوں کو چیلنج کریں — ایم سی کیوز، امتحان یا انٹرویو موڈ میں!`,
+      en: `Time to challenge friends in the Compete Arena — pick MCQs, Exam, or Interview mode!`,
+      sd: `مقابلي ارينا ۾ دوستن کي چيلينج ڪريو — ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾!`,
+      roman: `Compete Arena mein doston ko challenge karein — MCQs, Exam ya Interview mode mein!`,
+    },
+    {
+      match: (p) => p.startsWith('/explainer'),
+      ur: `${friendUr}، کسی بھی مشکل سوال کا عکس یا ٹیکسٹ دیں، میں قدم بہ قدم آسان حل نکال دوں گا۔`,
+      en: `Drop any tough homework step or photo here, ${friendEn}, and get a clean visual breakdown.`,
+      sd: `ڪنهن به ڏکئي سوال جو فوٽو يا لکت ڏيو، اسان سولو حل ڪڍنداسين.`,
+      roman: `Koi bhi mushkil sawal yahan dein ${friendEn}, step-by-step aasan hal mil jayega.`,
+    },
+  ];
+
+  const found = routeMap.find((entry) => entry.match(pathname));
+  if (!found) return null;
+  if (langCode === 'ur') return found.ur;
+  if (langCode === 'sd') return found.sd;
+  if (langCode === 'ur-latn') return found.roman;
+  return found.en;
+}
+
+const PROACTIVE_IDLE_NOTES: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+  ur: [
+    'کیسی چل رہی ہے پڑھائی؟ اگر تھکان ہو تو مجھ پر کلک کر کے ایک مزے دار لطیفہ سن لیں!',
+    'شاباش! لگاتار محنت کامیابی کی کنجی ہے۔ کوئی سوال مشکل لگے تو بس مائیک دبا کر اردو میں پوچھ لیں۔',
+    'تھوڑا مسکرائیں دوست! ایک لمحے کا گہرا سانس لیں اور اگلے ٹاپک پر پوری توجہ سے آگے بڑھیں۔',
+  ],
+  sd: [
+    'پڙهائي ڪيئن پئي هلي دوست؟ جيڪڏهن ٿڪجي پيا آهيو ته هڪ مزيدار سنڌي لطيفو ٻڌو!',
+    'شاباش! محنت جاري رکو، ڪو به ڏکيو سوال هجي ته مون کان پڇو.',
+  ],
+  en: [
+    'How is your focus going? Tap me anytime for a quick science joke or ask a question with your voice!',
+    'Great momentum! Take a slow breath—you are making real progress right now.',
+  ],
+  'ur-latn': [
+    'Padhai kaisi chal rahi hai dost? Thakan lage to mujh par click kar ke ek joke sun lein!',
+    'Shabash! Koi bhi mushkil concept ho to mic daba kar pooch lein, main madad ke liye hazir hoon.',
+  ],
+};
 
 const EXPRESSION_LABELS: Record<DetectedExpression, string> = {
   focused: 'Focused',
@@ -205,6 +338,9 @@ function encodeWavBase64(chunks: Float32Array[], inputSampleRate: number, target
   return btoa(binary);
 }
 
+const LUMI_MODEL_IMAGE_SRC =
+  '/assets/aistudio/pngtree-advanced-ai-alpha-mini-robot-cute-and-futuristic-interactive-design-png-image_15393490_2339b8f3.png';
+
 function RobotAvatar({
   mood,
   expression,
@@ -213,7 +349,7 @@ function RobotAvatar({
   isThinking,
   isBlinking,
   cameraActive,
-  size = 94,
+  size = 104,
 }: {
   mood: RobotMood;
   expression: DetectedExpression;
@@ -225,395 +361,157 @@ function RobotAvatar({
   size?: number;
 }) {
   const uid = useId().replace(/:/g, '');
+  const [imgFailed, setImgFailed] = useState(false);
 
-  const irisColor =
-    isListening
-      ? '#f43f5e'
-      : expression === 'happy' || mood === 'happy' || mood === 'encouraging'
-        ? '#fbbf24'
-        : expression === 'tired'
-          ? '#a78bfa'
-          : expression === 'stressed' || mood === 'caring'
-            ? '#fb7185'
-            : expression === 'confused'
-              ? '#f97316'
-              : expression === 'focused' || mood === 'focused'
-                ? '#34d399'
-                : '#38bdf8';
-
-  const irisRim =
-    isListening
-      ? '#e11d48'
-      : expression === 'happy' || mood === 'happy' || mood === 'encouraging'
-        ? '#f59e0b'
-        : expression === 'tired'
-          ? '#7c3aed'
-          : expression === 'stressed' || mood === 'caring'
-            ? '#e11d48'
-            : expression === 'confused'
-              ? '#ea580c'
-              : expression === 'focused' || mood === 'focused'
-                ? '#059669'
-                : '#0284c7';
-
-  const cyanGlow = isListening ? '#fb7185' : cameraActive ? '#34d399' : '#38bdf8';
-  const pupilOffsetX = isThinking ? 2.1 : expression === 'curious' ? 1.4 : 0;
-  const pupilOffsetY = isThinking ? -1.4 : expression === 'tired' ? 1.2 : 0;
+  const ringAccent = isListening
+    ? '#fb7185'
+    : isSpeaking
+      ? '#fbbf24'
+      : cameraActive
+        ? '#34d399'
+        : expression === 'confused'
+          ? '#fb923c'
+          : mood === 'happy' || expression === 'happy'
+            ? '#38bdf8'
+            : '#22d3ee';
 
   return (
-    <motion.svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 108"
-      fill="none"
+    <motion.div
       aria-hidden="true"
+      className="relative flex items-center justify-center select-none"
+      style={{ width: size, height: size }}
       animate={
         isSpeaking
-          ? { y: [0, -4, 0], rotate: [0, -2.5, 2.5, 0] }
+          ? { y: [0, -4.5, 0], rotate: [0, -2.2, 2.2, 0], scale: [1, 1.03, 1] }
           : isListening
-            ? { y: [0, -2.5, 0], scale: [1, 1.03, 1] }
+            ? { y: [0, -2.5, 0], scale: [1, 1.045, 1] }
             : isThinking
-              ? { y: [0, -2, 0], rotate: [-3.2, 3.2, -3.2] }
+              ? { y: [0, -3, 0], rotate: [-3.5, 3.5, -3.5] }
               : expression === 'confused'
-                ? { y: [0, -2, 0], rotate: [0, 5, 0] }
-                : { y: [0, -4.5, 0] }
+                ? { y: [0, -2, 0], rotate: [0, 5.5, 0] }
+                : { y: [0, -5, 0], rotate: [-0.8, 0.8, -0.8] }
       }
       transition={{
-        duration: isSpeaking ? 0.48 : isListening ? 0.9 : isThinking ? 1.1 : 2.9,
+        duration: isSpeaking ? 0.48 : isListening ? 0.85 : isThinking ? 1.2 : 2.8,
         repeat: Infinity,
         ease: 'easeInOut',
       }}
     >
-      <defs>
-        <linearGradient id={`${uid}-pearl`} x1="16" y1="8" x2="84" y2="92" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="52%" stopColor="#f1f5f9" />
-          <stop offset="100%" stopColor="#cbd5e1" />
-        </linearGradient>
-        <linearGradient id={`${uid}-belly`} x1="30" y1="54" x2="70" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="65%" stopColor="#e2e8f0" />
-          <stop offset="100%" stopColor="#94a3b8" />
-        </linearGradient>
-        <linearGradient id={`${uid}-wing`} x1="10" y1="48" x2="34" y2="88" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="65%" stopColor="#e2e8f0" />
-          <stop offset="100%" stopColor="#94a3b8" />
-        </linearGradient>
-        <linearGradient id={`${uid}-dark`} x1="25" y1="20" x2="75" y2="85" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#334155" />
-          <stop offset="50%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#090f1e" />
-        </linearGradient>
-        <linearGradient id={`${uid}-beak`} x1="45" y1="44" x2="55" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#f8fafc" />
-          <stop offset="55%" stopColor="#94a3b8" />
-          <stop offset="100%" stopColor="#334155" />
-        </linearGradient>
-        <radialGradient id={`${uid}-iris`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#fef9c3" />
-          <stop offset="50%" stopColor={irisColor} />
-          <stop offset="100%" stopColor={irisRim} />
-        </radialGradient>
-        <radialGradient id={`${uid}-aura`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={cyanGlow} stopOpacity="0.52" />
-          <stop offset="100%" stopColor={cyanGlow} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* Soft Shadow & Holographic Halo Ring */}
-      <ellipse cx="50" cy="101" rx="25" ry="4" fill="#020617" opacity="0.45" />
-      <motion.ellipse
-        cx="50"
-        cy="55"
-        rx="43"
-        ry="43"
-        fill={`url(#${uid}-aura)`}
-        animate={{ opacity: [0.35, 0.8, 0.35], scale: [0.94, 1.06, 0.94] }}
-        style={{ transformOrigin: '50px 55px' }}
-        transition={{ duration: 2.3, repeat: Infinity, ease: 'easeInOut' }}
-      />
-
-      {/* Thin Orbital Energy Arc */}
-      <motion.circle
-        cx="50"
-        cy="54"
-        r="45"
-        stroke={cyanGlow}
-        strokeWidth="0.9"
-        strokeDasharray="14 18 6 22"
-        opacity="0.55"
-        animate={{ rotate: 360 }}
-        style={{ transformOrigin: '50px 54px' }}
-        transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
-      />
-
-      {/* Articulated Talons */}
-      <g stroke="#475569" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M37 87 V94 M37 94 L31 97 M37 94 L37 98 M37 94 L42 97" />
-        <path d="M63 87 V94 M63 94 L58 97 M63 94 L63 98 M63 94 L69 97" />
-      </g>
-
-      {/* Left & Right Sculpted Bionic Wings */}
-      <motion.g
-        animate={
-          isSpeaking || mood === 'happy' || mood === 'encouraging'
-            ? { rotate: [0, -12, 4, 0] }
-            : isListening
-              ? { rotate: [0, -6, 0] }
-              : { rotate: [0, -3, 0] }
-        }
-        style={{ transformOrigin: '24px 56px' }}
-        transition={{ duration: isSpeaking ? 0.55 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
-      >
-        <path
-          d="M25 53 C12 57 7 72 12 85 L18 78 L21 86 L26 76 C28 69 27 59 25 53 Z"
-          fill={`url(#${uid}-wing)`}
-          stroke="#64748b"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
+      {/* Active sonar / voice aura ring aligned behind chest & head */}
+      {(isSpeaking || isListening) && (
+        <motion.span
+          className="pointer-events-none absolute inset-[6%] rounded-full border-2"
+          style={{ borderColor: ringAccent }}
+          animate={{ scale: [0.92, 1.14, 0.92], opacity: [0.65, 0.12, 0.65] }}
+          transition={{ duration: isListening ? 0.9 : 0.65, repeat: Infinity, ease: 'easeInOut' }}
         />
-        <path d="M15.5 64 C14 70 13.5 76 14.5 81" stroke={cyanGlow} strokeWidth="1.8" strokeLinecap="round" opacity="0.9" />
-        <circle cx="22.5" cy="59" r="3.6" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-        <circle cx="22.5" cy="59" r="1.6" fill={cyanGlow} />
-      </motion.g>
+      )}
 
-      <motion.g
-        animate={
-          isSpeaking || mood === 'happy' || mood === 'encouraging'
-            ? { rotate: [0, 12, -4, 0] }
-            : isListening
-              ? { rotate: [0, 6, 0] }
-              : { rotate: [0, 3, 0] }
-        }
-        style={{ transformOrigin: '76px 56px' }}
-        transition={{ duration: isSpeaking ? 0.55 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
-      >
-        <path
-          d="M75 53 C88 57 93 72 88 85 L82 78 L79 86 L74 76 C72 69 73 59 75 53 Z"
-          fill={`url(#${uid}-wing)`}
-          stroke="#64748b"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-        <path d="M84.5 64 C86 70 86.5 76 85.5 81" stroke={cyanGlow} strokeWidth="1.8" strokeLinecap="round" opacity="0.9" />
-        <circle cx="77.5" cy="59" r="3.6" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-        <circle cx="77.5" cy="59" r="1.6" fill={cyanGlow} />
-      </motion.g>
+      {!imgFailed ? (
+        <div className="relative w-full h-full flex items-center justify-center">
+          <img
+            src={LUMI_MODEL_IMAGE_SRC}
+            alt="Lumi Alpha Mini Robot Companion"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-contain drop-shadow-[0_10px_20px_rgba(2,6,23,0.45)]"
+          />
 
-      {/* Dark Titanium Inner Core Chassis */}
-      <ellipse cx="50" cy="70" rx="25.5" ry="20" fill={`url(#${uid}-dark)`} />
+          {/* Natural Eyelid Blink Overlay calibrated to Alpha Mini eye centers */}
+          {(isBlinking || expression === 'tired') && (
+            <svg
+              viewBox="0 0 100 100"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+            >
+              <path
+                d="M27 38 Q36.5 43.5 46 37.5"
+                stroke="#f8fafc"
+                strokeWidth="4.4"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M27 38 Q36.5 43.5 46 37.5"
+                stroke="#0f172a"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M55.5 36.5 Q65 42 74 35.5"
+                stroke="#f8fafc"
+                strokeWidth="4.4"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M55.5 36.5 Q65 42 74 35.5"
+                stroke="#0f172a"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </svg>
+          )}
 
-      {/* Pearl-White Armored Belly Plate */}
-      <path
-        d="M26.5 64 C26.5 55.5 36 53 50 53 C64 53 73.5 55.5 73.5 64 C73.5 79.5 63 89.5 50 89.5 C37 89.5 26.5 79.5 26.5 64 Z"
-        fill={`url(#${uid}-belly)`}
-        stroke="#64748b"
-        strokeWidth="1.5"
-      />
-      <path d="M35 80 Q50 85 65 80" stroke="#94a3b8" strokeWidth="1.1" strokeLinecap="round" opacity="0.7" fill="none" />
+          {/* Chest Arc-Reactor Radiant Pulse when speaking or listening */}
+          {(isSpeaking || isListening || cameraActive) && (
+            <motion.span
+              className="pointer-events-none absolute rounded-full blur-[5px]"
+              style={{
+                width: '18%',
+                height: '18%',
+                left: '41%',
+                top: '67%',
+                backgroundColor: ringAccent,
+              }}
+              animate={{ opacity: [0.35, 0.92, 0.35], scale: [0.85, 1.35, 0.85] }}
+              transition={{ duration: isSpeaking ? 0.45 : 1.1, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          )}
 
-      {/* Pulsing Collar Arc & Nova Reactor Heart Core */}
-      <path d="M32 58 Q50 66.5 68 58" stroke="#1e293b" strokeWidth="4.4" strokeLinecap="round" fill="none" />
-      <motion.path
-        d="M34 58 Q50 65.5 66 58"
-        stroke={cyanGlow}
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        fill="none"
-        animate={{ opacity: [0.55, 1, 0.55] }}
-        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.circle
-        cx="50"
-        cy="72"
-        r="5"
-        fill="#0f172a"
-        stroke={irisColor}
-        strokeWidth="1.8"
-        animate={{ scale: [0.95, 1.1, 0.95] }}
-        style={{ transformOrigin: '50px 72px' }}
-        transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <circle cx="50" cy="72" r="2.2" fill={cyanGlow} />
-
-      {/* Glowing Sculpted Owl Ear-Tuft Brow Fins */}
-      <motion.path
-        d="M21 25 L9 13 Q20 13 30 20 Z"
-        fill={`url(#${uid}-pearl)`}
-        stroke="#64748b"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-        animate={
-          expression === 'confused'
-            ? { rotate: -14 }
-            : expression === 'curious' || isThinking
-              ? { rotate: -9 }
-              : mood === 'happy'
-                ? { rotate: -4 }
-                : { rotate: 0 }
-        }
-        style={{ transformOrigin: '26px 22px' }}
-      />
-      <path d="M13 15 L23 19" stroke={cyanGlow} strokeWidth="1.4" strokeLinecap="round" />
-
-      <motion.path
-        d="M79 25 L91 13 Q80 13 70 20 Z"
-        fill={`url(#${uid}-pearl)`}
-        stroke="#64748b"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-        animate={
-          expression === 'confused'
-            ? { rotate: 3 }
-            : expression === 'curious' || isThinking
-              ? { rotate: 9 }
-              : mood === 'happy'
-                ? { rotate: 4 }
-                : { rotate: 0 }
-        }
-        style={{ transformOrigin: '74px 22px' }}
-      />
-      <path d="M87 15 L77 19" stroke={cyanGlow} strokeWidth="1.4" strokeLinecap="round" />
-
-      {/* Rounded Ceramic Owl Head Shell */}
-      <path
-        d="M16 36 C16 17 31.5 10 50 10 C68.5 10 84 17 84 36 C84 51.5 70 59.5 50 59.5 C30 59.5 16 51.5 16 36 Z"
-        fill={`url(#${uid}-pearl)`}
-        stroke="#64748b"
-        strokeWidth="1.8"
-      />
-      {/* Forehead Crown Seam & Optical Vision Sensor */}
-      <path d="M36 13.5 Q50 19 64 13.5" stroke="#cbd5e1" strokeWidth="1.2" fill="none" />
-      <circle cx="50" cy="18" r="2.5" fill={cameraActive ? '#10b981' : isListening ? '#f43f5e' : '#334155'} stroke="#64748b" strokeWidth="0.9" />
-
-      {/* Left & Right Titanium Eye Bezels */}
-      <circle cx="33.5" cy="36" r="14" fill={`url(#${uid}-dark)`} stroke="#94a3b8" strokeWidth="1.8" />
-      <circle cx="66.5" cy="36" r="14" fill={`url(#${uid}-dark)`} stroke="#94a3b8" strokeWidth="1.8" />
-
-      {/* Expressive Glass Dome Eyes + Expression-Reactive Eyebrows/Eyelids */}
-      {isBlinking ? (
-        <>
-          <path d="M23.5 36 Q33.5 41.5 43.5 36" stroke={irisColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
-          <path d="M56.5 36 Q66.5 41.5 76.5 36" stroke={irisColor} strokeWidth="3.2" strokeLinecap="round" fill="none" />
-        </>
+          {/* Subtle Animated Voice Bars beside Lumi while speaking */}
+          {isSpeaking && (
+            <div className="pointer-events-none absolute -bottom-0.5 left-1/2 -translate-x-1/2 flex items-end gap-[3px] px-2 py-0.5 rounded-full bg-slate-950/70 border border-sky-400/40 backdrop-blur-sm">
+              {[0, 1, 2, 3, 4].map((bar) => (
+                <motion.span
+                  key={bar}
+                  className="w-[2.5px] rounded-full bg-sky-300"
+                  animate={{ height: ['4px', bar % 2 === 0 ? '11px' : '8px', '4px'] }}
+                  transition={{
+                    duration: 0.32 + bar * 0.05,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
-        <>
-          <circle cx="33.5" cy="36" r="10.6" fill={`url(#${uid}-iris)`} />
-          <circle cx="66.5" cy="36" r="10.6" fill={`url(#${uid}-iris)`} />
-
-          {/* Deep Glossy Pupils */}
-          <circle cx={33.5 + pupilOffsetX} cy={36 + pupilOffsetY} r={expression === 'curious' ? 5.6 : 6.4} fill="#090d16" />
-          <circle cx={66.5 + pupilOffsetX} cy={36 + pupilOffsetY} r={expression === 'curious' ? 5.6 : 6.4} fill="#090d16" />
-
-          {/* Dual Specular Glass Catchlights */}
-          <ellipse cx={30.3 + pupilOffsetX * 0.5} cy={31.8 + pupilOffsetY * 0.5} rx="3.2" ry="2.2" transform="rotate(-24 30 32)" fill="#ffffff" opacity="0.95" />
-          <circle cx={36.6 + pupilOffsetX * 0.5} cy={38.8 + pupilOffsetY * 0.5} r="1.25" fill="#ffffff" opacity="0.85" />
-          <ellipse cx={63.3 + pupilOffsetX * 0.5} cy={31.8 + pupilOffsetY * 0.5} rx="3.2" ry="2.2" transform="rotate(-24 63 32)" fill="#ffffff" opacity="0.95" />
-          <circle cx={69.6 + pupilOffsetX * 0.5} cy={38.8 + pupilOffsetY * 0.5} r="1.25" fill="#ffffff" opacity="0.85" />
-
-          {/* Expression-Specific Upper Eyelid / Brow Overlay */}
-          {expression === 'tired' && (
-            <>
-              <path d="M21 31 Q33.5 35.5 46 31 L44 24 Q33.5 22 23 24 Z" fill="#1e293b" opacity="0.86" />
-              <path d="M54 31 Q66.5 35.5 79 31 L77 24 Q66.5 22 56 24 Z" fill="#1e293b" opacity="0.86" />
-              <path d="M22 31 Q33.5 35.5 45 31" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" fill="none" />
-              <path d="M55 31 Q66.5 35.5 78 31" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" fill="none" />
-            </>
-          )}
-
-          {(expression === 'stressed' || mood === 'caring') && (
-            <>
-              <path d="M22 25 Q30 22 39 27" stroke="#fb7185" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-              <path d="M78 25 Q70 22 61 27" stroke="#fb7185" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-            </>
-          )}
-
-          {expression === 'confused' && (
-            <>
-              <path d="M22 22.5 Q32 18 42 23" stroke="#f97316" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-              <path d="M57 26 Q66.5 25 76 23" stroke="#f97316" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-            </>
-          )}
-
-          {expression === 'focused' && (
-            <>
-              <path d="M22.5 24 L43 27.5" stroke="#10b981" strokeWidth="2.1" strokeLinecap="round" />
-              <path d="M77.5 24 L57 27.5" stroke="#10b981" strokeWidth="2.1" strokeLinecap="round" />
-            </>
-          )}
-
-          {(expression === 'happy' || mood === 'happy' || mood === 'encouraging') && expression !== 'tired' && expression !== 'confused' && expression !== 'stressed' && (
-            <>
-              <path d="M22.5 21.5 Q33.5 16.5 44 21.5" stroke="#f59e0b" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-              <path d="M56 21.5 Q66.5 16.5 77.5 21.5" stroke="#f59e0b" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-            </>
-          )}
-        </>
+        /* Zero-Broken-Image SVG Fallback styled after the Alpha Mini face */
+        <svg viewBox="0 0 100 100" width={size} height={size} fill="none">
+          <defs>
+            <linearGradient id={`${uid}-fb`} x1="20" y1="8" x2="82" y2="90" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#cbd5e1" />
+            </linearGradient>
+          </defs>
+          <circle cx="50" cy="40" r="30" fill={`url(#${uid}-fb)`} stroke="#94a3b8" strokeWidth="1.8" />
+          <path d="M31 15 Q50 28 69 15 Q50 6 31 15 Z" fill="#94a3b8" />
+          <circle cx="38" cy="41" r="8.5" fill="#0f172a" stroke={ringAccent} strokeWidth="2.2" />
+          <circle cx="40.5" cy="38" r="2.4" fill="#ffffff" />
+          <circle cx="62" cy="41" r="8.5" fill="#0f172a" stroke={ringAccent} strokeWidth="2.2" />
+          <circle cx="64.5" cy="38" r="2.4" fill="#ffffff" />
+          <ellipse cx="28" cy="51" rx="4.5" ry="2.2" fill="#fda4af" opacity="0.7" />
+          <ellipse cx="72" cy="51" rx="4.5" ry="2.2" fill="#fda4af" opacity="0.7" />
+          <path d="M45 53 Q50 57 55 53" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M34 71 C34 65 66 65 66 71 L64 92 C60 96 40 96 36 92 Z" fill={`url(#${uid}-fb)`} stroke="#94a3b8" strokeWidth="1.6" />
+          <circle cx="50" cy="81" r="6" fill={ringAccent} stroke="#0f172a" strokeWidth="1.5" />
+        </svg>
       )}
-
-      {/* Rosy Cheek Glow */}
-      {(expression === 'happy' || expression === 'stressed' || mood === 'happy' || mood === 'encouraging' || mood === 'caring') && (
-        <>
-          <ellipse cx="23.5" cy="49" rx="4.4" ry="2.2" fill="#fb7185" opacity="0.52" />
-          <ellipse cx="76.5" cy="49" rx="4.4" ry="2.2" fill="#fb7185" opacity="0.52" />
-        </>
-      )}
-
-      {/* Chrome Owl Beak */}
-      <motion.g
-        animate={isSpeaking ? { y: [0, 1.5, 0] } : { y: 0 }}
-        transition={{ duration: 0.25, repeat: isSpeaking ? Infinity : 0 }}
-      >
-        <path
-          d="M44.2 43.5 Q50 40.8 55.8 43.5 L50 52.5 Z"
-          fill={`url(#${uid}-beak)`}
-          stroke="#475569"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
-        />
-        <path d="M48 44 L50 49.5" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.65" />
-      </motion.g>
-
-      {/* Holographic Voice Equalizer / Expression Mouth */}
-      {isSpeaking ? (
-        <g>
-          <rect x="40" y="64" width="2.4" height="5" rx="1.2" fill={cyanGlow}>
-            <animate attributeName="height" values="2.5;7.5;2.5" dur="0.34s" repeatCount="indefinite" />
-            <animate attributeName="y" values="66.5;64;66.5" dur="0.34s" repeatCount="indefinite" />
-          </rect>
-          <rect x="44.4" y="62.5" width="2.4" height="8" rx="1.2" fill={irisColor}>
-            <animate attributeName="height" values="8;3;8" dur="0.28s" repeatCount="indefinite" />
-            <animate attributeName="y" values="62.5;65;62.5" dur="0.28s" repeatCount="indefinite" />
-          </rect>
-          <rect x="48.8" y="62" width="2.4" height="9" rx="1.2" fill={cyanGlow}>
-            <animate attributeName="height" values="4;9;4" dur="0.31s" repeatCount="indefinite" />
-            <animate attributeName="y" values="64.5;62;64.5" dur="0.31s" repeatCount="indefinite" />
-          </rect>
-          <rect x="53.2" y="62.5" width="2.4" height="8" rx="1.2" fill={irisColor}>
-            <animate attributeName="height" values="7;2.8;7" dur="0.36s" repeatCount="indefinite" />
-            <animate attributeName="y" values="63;65.2;63" dur="0.36s" repeatCount="indefinite" />
-          </rect>
-          <rect x="57.6" y="64" width="2.4" height="5" rx="1.2" fill={cyanGlow}>
-            <animate attributeName="height" values="3;6.5;3" dur="0.39s" repeatCount="indefinite" />
-            <animate attributeName="y" values="65.5;63.5;65.5" dur="0.39s" repeatCount="indefinite" />
-          </rect>
-        </g>
-      ) : expression === 'confused' ? (
-        <path d="M44 55.5 Q47 53.5 50 55.5 T56 55.5" stroke="#f97316" strokeWidth="1.9" strokeLinecap="round" fill="none" />
-      ) : expression === 'tired' ? (
-        <path d="M45 55.5 H55" stroke="#a78bfa" strokeWidth="1.9" strokeLinecap="round" />
-      ) : (
-        <path
-          d="M43.5 54.3 Q50 58.5 56.5 54.3"
-          stroke={cyanGlow}
-          strokeWidth="2"
-          strokeLinecap="round"
-          fill="none"
-          opacity="0.9"
-        />
-      )}
-    </motion.svg>
+    </motion.div>
   );
 }
 
@@ -623,9 +521,12 @@ export default function MiniStudyBuddy() {
   const navigate = useNavigate();
 
   const hiddenRoute =
+    location.pathname === '/' ||
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/registration') ||
     location.pathname.startsWith('/admin');
+
+  const canRenderBuddy = Boolean(user?.uid && profile && !hiddenRoute);
 
   const [buddyLang, setBuddyLang] = useState<AppLanguage>(() => {
     try {
@@ -659,12 +560,19 @@ export default function MiniStudyBuddy() {
   const [isThinking, setIsThinking] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [handsFreeVoice, setHandsFreeVoice] = useState(true);
+  const [autoInteract, setAutoInteract] = useState(true);
+  const [waitingAudioGesture, setWaitingAudioGesture] = useState(false);
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
   const welcomedUserIdRef = useRef<string | null>(null);
-  const hasGuestWelcomedRef = useRef(false);
+  const loginDoneAtRef = useRef(0);
+  const visitedRoutesSpokenRef = useRef<Set<string>>(new Set());
+  const lastInteractionAtRef = useRef(Date.now());
+  const idleCheckCountRef = useRef(0);
   const jokeIndexRef = useRef(0);
   const hasToldInteractionJokeRef = useRef(false);
+  const voiceSessionActiveRef = useRef(false);
 
   // Camera state
   const [cameraOn, setCameraOn] = useState(false);
@@ -675,7 +583,7 @@ export default function MiniStudyBuddy() {
   const streamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Voice mic state (Reliable Studio WAV Recorder with VAD auto-stop + live Speech fallback)
+  // Voice mic state (Reliable Studio WAV Recorder with VAD auto-stop)
   const [listening, setListening] = useState(false);
   const [recordingMode, setRecordingMode] = useState<'none' | 'speech' | 'wav'>('none');
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -692,7 +600,7 @@ export default function MiniStudyBuddy() {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
-  const pendingAutoSpeakRef = useRef<{ text: string; lang: AppLanguage } | null>(null);
+  const pendingAutoSpeakRef = useRef<{ text: string; lang: AppLanguage; onDone?: () => void } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const isBusyRef = useRef(false);
 
@@ -812,13 +720,13 @@ export default function MiniStudyBuddy() {
   }, []);
 
   useEffect(() => {
-    if (hiddenRoute) {
+    if (!canRenderBuddy) {
       stopCamera();
       stopMicCleanup();
       stopSpeaking();
       setIsOpen(false);
     }
-  }, [hiddenRoute, stopCamera, stopMicCleanup, stopSpeaking]);
+  }, [canRenderBuddy, stopCamera, stopMicCleanup, stopSpeaking]);
 
   useEffect(() => {
     return () => {
@@ -842,9 +750,10 @@ export default function MiniStudyBuddy() {
   }, [cameraOn, isOpen]);
 
   const speakBrowserFallback = useCallback(
-    (text: string, langCode: AppLanguage, queueIfBlocked = false) => {
+    (text: string, langCode: AppLanguage, queueIfBlocked = false, onDone?: () => void) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         setIsSpeaking(false);
+        onDone?.();
         return;
       }
       const hasUserActivation =
@@ -853,7 +762,8 @@ export default function MiniStudyBuddy() {
           : true;
 
       if (queueIfBlocked && !hasUserActivation) {
-        pendingAutoSpeakRef.current = { text, lang: langCode };
+        pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
+        setWaitingAudioGesture(true);
         setIsSpeaking(false);
         return;
       }
@@ -867,83 +777,76 @@ export default function MiniStudyBuddy() {
             ? cachedVoicesRef.current
             : window.speechSynthesis.getVoices?.() || [];
 
-        const findBestVoice = () => {
+        const findBestVoice = (): SpeechSynthesisVoice | null => {
           if (langCode === 'en') {
             return (
               voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
               voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-              voices[0]
+              voices[0] ||
+              null
             );
           }
           const prefix = langCode === 'sd' ? 'sd' : 'ur';
+          // Avoid assigning an English (en-*) voice object onto an Urdu/Sindhi utterance,
+          // otherwise Chromium skips non-Latin script and only speaks stray English words.
           return (
             voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith('ur')) ||
+            voices.find((v) => /urdu|ur-pk|ur-in/i.test(`${v.lang} ${v.name}`)) ||
             voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
             voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ||
-            voices.find((v) => v.default) ||
-            voices[0]
+            voices.find((v) => v.lang.toLowerCase().startsWith('fa')) ||
+            null
           );
         };
 
         const chosenVoice = findBestVoice();
-        const utter = new SpeechSynthesisUtterance(text);
+        const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(text, langCode));
         activeUtterRef.current = utter;
         if (chosenVoice) {
           utter.voice = chosenVoice;
           utter.lang = chosenVoice.lang;
         } else {
-          utter.lang = langCode === 'en' ? 'en-US' : 'ur-PK';
+          utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
         }
-        utter.rate = 0.98;
-        utter.pitch = 1.06;
+        utter.rate = 0.96;
+        utter.pitch = 1.04;
 
         utter.onend = () => {
           activeUtterRef.current = null;
           setIsSpeaking(false);
+          setWaitingAudioGesture(false);
+          onDone?.();
         };
         utter.onerror = (ev: any) => {
           activeUtterRef.current = null;
           if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
-            pendingAutoSpeakRef.current = { text, lang: langCode };
+            pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
+            setWaitingAudioGesture(true);
             setIsSpeaking(false);
             return;
           }
-          // Last-ditch retry using any default OS voice if preferred language voice pack failed
-          if (chosenVoice && voices.length > 0 && voices[0] !== chosenVoice && ev?.error !== 'canceled') {
-            try {
-              const safeUtter = new SpeechSynthesisUtterance(text);
-              safeUtter.voice = voices[0];
-              safeUtter.lang = voices[0].lang;
-              safeUtter.onend = () => {
-                activeUtterRef.current = null;
-                setIsSpeaking(false);
-              };
-              safeUtter.onerror = () => {
-                activeUtterRef.current = null;
-                setIsSpeaking(false);
-              };
-              activeUtterRef.current = safeUtter;
-              window.speechSynthesis.speak(safeUtter);
-              return;
-            } catch {}
-          }
           setIsSpeaking(false);
+          onDone?.();
         };
 
         setIsSpeaking(true);
+        setWaitingAudioGesture(false);
         window.speechSynthesis.speak(utter);
       } catch {
         setIsSpeaking(false);
+        onDone?.();
       }
     },
     []
   );
 
   const speakText = useCallback(
-    async (text: string, langCode: AppLanguage, queueIfBlocked = false) => {
-      const clean = text.trim();
-      if (!clean) return;
+    async (text: string, langCode: AppLanguage, queueIfBlocked = false, onDone?: () => void) => {
+      const prepared = sanitizeForSpeech(text.trim(), langCode);
+      if (!prepared) {
+        onDone?.();
+        return;
+      }
       stopSpeaking();
       setIsSpeaking(true);
 
@@ -951,72 +854,69 @@ export default function MiniStudyBuddy() {
         langCode === 'sd'
           ? 'Warm, cheerful, playful Sindhi study buddy speaking kindly and smiling.'
           : langCode === 'ur' || langCode === 'ur-latn'
-            ? 'Warm, cheerful, witty Pakistani Urdu companion robot speaking happily and smiling.'
+            ? 'Warm, cheerful, clear native Pakistani Urdu speaker speaking cleanly every single Urdu word.'
             : 'Warm, cheerful, witty study companion robot speaking briefly and smiling.';
 
       try {
         const res = await aiService.synthesizeVoice({
-          text: clean.slice(0, 800),
+          text: prepared.slice(0, 900),
           voiceName: 'Kore',
           style: stylePrompt,
         });
 
         if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-          speakBrowserFallback(clean, langCode, queueIfBlocked);
+          speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
           return;
         }
 
         const audio = audioElRef.current || new Audio();
         audioElRef.current = audio;
         audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
-        audio.onended = () => setIsSpeaking(false);
-        audio.onerror = () => speakBrowserFallback(clean, langCode, queueIfBlocked);
+        audio.onended = () => {
+          setIsSpeaking(false);
+          setWaitingAudioGesture(false);
+          onDone?.();
+        };
+        audio.onerror = () => speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
         try {
           await audio.play();
           pendingAutoSpeakRef.current = null;
+          setWaitingAudioGesture(false);
         } catch {
           if (queueIfBlocked) {
             setIsSpeaking(false);
-            pendingAutoSpeakRef.current = { text: clean, lang: langCode };
+            pendingAutoSpeakRef.current = { text: prepared, lang: langCode, onDone };
+            setWaitingAudioGesture(true);
           } else {
-            speakBrowserFallback(clean, langCode, false);
+            speakBrowserFallback(prepared, langCode, false, onDone);
           }
         }
       } catch {
-        speakBrowserFallback(clean, langCode, queueIfBlocked);
+        speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
       }
     },
     [speakBrowserFallback, stopSpeaking]
   );
 
-  // Automatic warm Urdu welcome on app entry & login
+  // Automatic warm Urdu welcome + LearNova features intro after login/entering workspace
   useEffect(() => {
-    if (hiddenRoute) return;
-
-    const currentUid = user?.uid || null;
-    if (!currentUid) {
-      welcomedUserIdRef.current = null;
-      if (hasGuestWelcomedRef.current) return;
-
-      const guestMsg = buildGreeting('ur', '');
-      initialGreetingRef.current = guestMsg;
-      const guestTimer = window.setTimeout(() => {
-        hasGuestWelcomedRef.current = true;
-        setMessages([{ id: 'welcome_guest', role: 'assistant', text: guestMsg }]);
-        setCornerBubbleText(guestMsg);
-        setShowCornerBubble(true);
-        setRobotMood('happy');
-        if (autoSpeak) {
-          void speakText(guestMsg, 'ur', true);
-        }
-      }, 650);
-      return () => window.clearTimeout(guestTimer);
+    if (!canRenderBuddy || !user?.uid) {
+      if (!user?.uid) {
+        welcomedUserIdRef.current = null;
+        visitedRoutesSpokenRef.current.clear();
+        voiceSessionActiveRef.current = false;
+      }
+      return;
     }
 
-    if (welcomedUserIdRef.current === currentUid) return;
+    if (welcomedUserIdRef.current === user.uid) return;
 
+    const currentUid = user.uid;
     const loginTimer = window.setTimeout(() => {
       welcomedUserIdRef.current = currentUid;
+      loginDoneAtRef.current = Date.now();
+      lastInteractionAtRef.current = Date.now();
+      visitedRoutesSpokenRef.current.add(location.pathname);
       hasToldInteractionJokeRef.current = false;
       const loginMsg = buildLoginUrduGreeting(displayName);
       initialGreetingRef.current = loginMsg;
@@ -1030,11 +930,12 @@ export default function MiniStudyBuddy() {
     }, 550);
 
     return () => window.clearTimeout(loginTimer);
-  }, [autoSpeak, displayName, hiddenRoute, speakText, user?.uid]);
+  }, [autoSpeak, canRenderBuddy, displayName, location.pathname, speakText, user?.uid]);
 
   const tellInteractiveJoke = useCallback(
     (preferCornerBubble = false) => {
       unlockAudio();
+      lastInteractionAtRef.current = Date.now();
       hasToldInteractionJokeRef.current = true;
       const pool =
         buddyLang === 'sd'
@@ -1076,19 +977,96 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, speakText, unlockAudio]
   );
 
-  // Flush queued auto-greeting voice on very first tap anywhere
+  // Flush queued auto-greeting voice automatically on any page interaction (click, key, touch)
   useEffect(() => {
     const handleFirstInteraction = () => {
       const pending = pendingAutoSpeakRef.current;
       if (pending && autoSpeak) {
         pendingAutoSpeakRef.current = null;
+        setWaitingAudioGesture(false);
         unlockAudio();
-        void speakText(pending.text, pending.lang, false);
+        void speakText(pending.text, pending.lang, false, pending.onDone);
       }
     };
     window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-    return () => window.removeEventListener('pointerdown', handleFirstInteraction);
+    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+    window.addEventListener('touchstart', handleFirstInteraction, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+      window.removeEventListener('touchstart', handleFirstInteraction);
+    };
   }, [autoSpeak, speakText, unlockAudio]);
+
+  // Proactive automatic route check-in: when student enters a new tool or lab, Lumi greets & helps automatically
+  useEffect(() => {
+    if (!canRenderBuddy || !autoInteract || !welcomedUserIdRef.current) return;
+    if (visitedRoutesSpokenRef.current.has(location.pathname)) return;
+
+    const timer = window.setTimeout(() => {
+      if (Date.now() - loginDoneAtRef.current < 8500) return;
+      if (isBusyRef.current || isSpeaking || listening || isOpen) return;
+
+      const proactiveText = buildRouteProactiveMessage(location.pathname, buddyLang, displayName);
+      if (!proactiveText) return;
+
+      visitedRoutesSpokenRef.current.add(location.pathname);
+      lastInteractionAtRef.current = Date.now();
+      setRobotMood('encouraging');
+      setMessages((prev) => [
+        ...prev.slice(-14),
+        { id: `auto_route_${Date.now()}`, role: 'assistant', text: proactiveText },
+      ]);
+      setCornerBubbleText(proactiveText);
+      setShowCornerBubble(true);
+      if (autoSpeak) {
+        void speakText(proactiveText, buddyLang, true);
+      }
+    }, 2400);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    autoInteract,
+    autoSpeak,
+    buddyLang,
+    canRenderBuddy,
+    displayName,
+    isOpen,
+    isSpeaking,
+    listening,
+    location.pathname,
+    speakText,
+  ]);
+
+  // Proactive periodic companion check-in while studying quietly
+  useEffect(() => {
+    if (!canRenderBuddy || !autoInteract) return;
+    const interval = window.setInterval(() => {
+      if (isBusyRef.current || isSpeaking || listening || inputText.trim().length > 0) return;
+      if (idleCheckCountRef.current >= 4) return;
+      if (Date.now() - lastInteractionAtRef.current < 52000) return;
+
+      const pool = PROACTIVE_IDLE_NOTES[buddyLang] || PROACTIVE_IDLE_NOTES.en;
+      const line = pool[idleCheckCountRef.current % pool.length];
+      idleCheckCountRef.current += 1;
+      lastInteractionAtRef.current = Date.now();
+
+      setRobotMood('happy');
+      setMessages((prev) => [
+        ...prev.slice(-14),
+        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: line },
+      ]);
+      if (!isOpen) {
+        setCornerBubbleText(line);
+        setShowCornerBubble(true);
+      }
+      if (autoSpeak) {
+        void speakText(line, buddyLang, true);
+      }
+    }, 15000);
+
+    return () => window.clearInterval(interval);
+  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, isOpen, isSpeaking, listening, speakText]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;
@@ -1190,10 +1168,30 @@ export default function MiniStudyBuddy() {
           setShowCornerBubble(true);
         }
 
+        const afterReplyVoice = () => {
+          if (
+            voiceSessionActiveRef.current &&
+            handsFreeVoice &&
+            isOpen &&
+            !isBusyRef.current &&
+            startWavVoiceRef.current
+          ) {
+            window.setTimeout(() => {
+              if (voiceSessionActiveRef.current && handsFreeVoice && isOpen && !isBusyRef.current) {
+                void startWavVoiceRef.current?.();
+              }
+            }, 480);
+          }
+        };
+
+        lastInteractionAtRef.current = Date.now();
         if (autoSpeak) {
-          void speakText(res.reply, buddyLang, false);
+          void speakText(res.reply, buddyLang, false, afterReplyVoice);
+        } else {
+          afterReplyVoice();
         }
       } catch (err: any) {
+        voiceSessionActiveRef.current = false;
         setRobotMood('caring');
         const fallbackErr =
           err?.message || 'ابھی رابطے میں تھوڑا سا مسئلہ آیا ہے، ایک لمحے بعد دوبارہ کوشش کریں!';
@@ -1220,6 +1218,7 @@ export default function MiniStudyBuddy() {
       cameraOn,
       captureCameraFrame,
       displayName,
+      handsFreeVoice,
       isOpen,
       location.pathname,
       speakText,
@@ -1228,14 +1227,14 @@ export default function MiniStudyBuddy() {
 
   // Periodic camera expression check-in every 16s when Camera + Auto-Check are active
   useEffect(() => {
-    if (!cameraOn || !autoVision || hiddenRoute) return;
+    if (!cameraOn || !autoVision || !canRenderBuddy) return;
     const timer = setInterval(() => {
       if (!isBusyRef.current && !isSpeaking && !listening) {
         void askLumi('', true);
       }
     }, 16000);
     return () => clearInterval(timer);
-  }, [askLumi, autoVision, cameraOn, hiddenRoute, isSpeaking, listening]);
+  }, [askLumi, autoVision, cameraOn, canRenderBuddy, isSpeaking, listening]);
 
   const toggleCamera = async () => {
     unlockAudio();
@@ -1275,6 +1274,8 @@ export default function MiniStudyBuddy() {
       setStatusError('Camera permission was blocked. Allow camera access so Lumi can see your expression.');
     }
   };
+
+  const startWavVoiceRef = useRef<(() => Promise<void>) | null>(null);
 
   const stopWavAndSend = useCallback(() => {
     const chunks = [...pcmChunksRef.current];
@@ -1324,7 +1325,7 @@ export default function MiniStudyBuddy() {
       setRecordSeconds(0);
       recordTimerRef.current = window.setInterval(() => setRecordSeconds((s) => s + 1), 1000);
 
-      // Voice Activity Detection: auto-stop & send after user speaks & pauses 2.0s
+      // Voice Activity Detection: auto-stop & send after user speaks & pauses 1.8s
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const startedAt = Date.now();
       let hasDetectedSpeech = false;
@@ -1347,10 +1348,11 @@ export default function MiniStudyBuddy() {
           silenceStartAt = null;
         } else if (hasDetectedSpeech) {
           if (!silenceStartAt) silenceStartAt = now;
-          if (now - silenceStartAt > 2000 && now - startedAt > 1200) {
+          if (now - silenceStartAt > 1800 && now - startedAt > 1100) {
             stopWavAndSend();
           }
-        } else if (now - startedAt > 7500) {
+        } else if (now - startedAt > 8000) {
+          voiceSessionActiveRef.current = false;
           stopMicCleanup();
           setStatusError(
             buddyLang === 'ur'
@@ -1360,26 +1362,35 @@ export default function MiniStudyBuddy() {
         }
       }, 120);
     } catch {
+      voiceSessionActiveRef.current = false;
       stopMicCleanup();
       setStatusError('Microphone permission was denied. Enable mic access or type your message below.');
     }
   }, [buddyLang, stopMicCleanup, stopWavAndSend]);
 
+  useEffect(() => {
+    startWavVoiceRef.current = startWavVoiceRecorder;
+  }, [startWavVoiceRecorder]);
+
   const toggleMic = () => {
     unlockAudio();
+    lastInteractionAtRef.current = Date.now();
     setStatusError(null);
 
     if (listening) {
+      voiceSessionActiveRef.current = false;
       stopWavAndSend();
       return;
     }
 
     stopSpeaking();
+    voiceSessionActiveRef.current = true;
     void startWavVoiceRecorder();
   };
 
   const handleLanguageChange = (nextLang: AppLanguage) => {
     unlockAudio();
+    lastInteractionAtRef.current = Date.now();
     setBuddyLang(nextLang);
     try {
       localStorage.setItem(BUDDY_LANG_STORAGE_KEY, nextLang);
@@ -1403,6 +1414,8 @@ export default function MiniStudyBuddy() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     unlockAudio();
+    lastInteractionAtRef.current = Date.now();
+    voiceSessionActiveRef.current = false;
     const val = inputText.trim();
     if (!val || isThinking) return;
     setInputText('');
@@ -1477,7 +1490,7 @@ export default function MiniStudyBuddy() {
     ];
   }, [buddyLang, location.pathname]);
 
-  if (hiddenRoute) return null;
+  if (!canRenderBuddy) return null;
 
   return (
     <div className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[120] flex flex-col items-end gap-3 pointer-events-none">
@@ -1522,37 +1535,41 @@ export default function MiniStudyBuddy() {
               {cornerBubbleText}
             </p>
             <div className="mt-2.5 pt-2 border-t border-border/70 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  unlockAudio();
-                  void speakText(cornerBubbleText, buddyLang, false);
-                }}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
-              >
-                <Volume2 size={12} />
-                <span>{buddyLang === 'ur' ? 'آواز سنیں' : 'Listen'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => tellInteractiveJoke(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap"
-              >
-                <Laugh size={12} />
-                <span>{buddyLang === 'ur' ? 'لطیفہ سنیں' : 'Joke'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  unlockAudio();
-                  setShowCornerBubble(false);
-                  setIsOpen(true);
-                }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground hover:text-primary transition-colors whitespace-nowrap"
-              >
-                <span>{buddyLang === 'ur' ? 'بات کریں' : 'Chat'}</span>
-                <ChevronRight size={12} />
-              </button>
+              <span className="text-[11px] font-medium text-muted-foreground truncate">
+                {isSpeaking
+                  ? buddyLang === 'ur'
+                    ? 'لومی خودکار بول رہا ہے...'
+                    : 'Lumi is speaking...'
+                  : waitingAudioGesture
+                    ? buddyLang === 'ur'
+                      ? 'آواز سننے کے لیے کہیں بھی کلک کریں'
+                      : 'Tap anywhere to enable voice'
+                    : buddyLang === 'ur'
+                      ? 'خودکار گفتگو فعال'
+                      : 'Auto voice active'}
+              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => tellInteractiveJoke(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  <Laugh size={12} />
+                  <span>{buddyLang === 'ur' ? 'لطیفہ' : 'Joke'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                    setShowCornerBubble(false);
+                    setIsOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground hover:text-primary transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <span>{buddyLang === 'ur' ? 'بات کریں' : 'Chat'}</span>
+                  <ChevronRight size={12} />
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
@@ -1567,9 +1584,9 @@ export default function MiniStudyBuddy() {
             exit={{ opacity: 0, y: 12, scale: 0.95 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Lumi Study Companion"
-            className="pointer-events-auto w-[386px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            className="pointer-events-auto w-[392px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
           >
-            {/* Header (Boxless pulsing Lumi owl) */}
+            {/* Header (Boxless pulsing Alpha Mini Lumi) */}
             <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -1577,7 +1594,7 @@ export default function MiniStudyBuddy() {
                   onClick={() => tellInteractiveJoke(false)}
                   title={buddyLang === 'ur' ? 'نیا لطیفہ سننے کے لیے لومی پر کلک کریں' : 'Tap Lumi for a joke'}
                   aria-label="Tap Lumi for a joke"
-                  className="relative w-[70px] h-[70px] bg-transparent border-0 p-0 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
+                  className="relative w-[74px] h-[74px] bg-transparent border-0 p-0 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
                 >
                   <span
                     aria-hidden="true"
@@ -1590,7 +1607,7 @@ export default function MiniStudyBuddy() {
                           : 'lumi-glow-pulse bg-sky-400/45'
                     )}
                   />
-                  <span className="relative drop-shadow-[0_6px_12px_rgba(2,6,23,0.38)]">
+                  <span className="relative">
                     <RobotAvatar
                       mood={robotMood}
                       expression={expression}
@@ -1599,7 +1616,7 @@ export default function MiniStudyBuddy() {
                       isThinking={isThinking}
                       isBlinking={isBlinking}
                       cameraActive={cameraOn}
-                      size={66}
+                      size={72}
                     />
                   </span>
                 </button>
@@ -1612,7 +1629,7 @@ export default function MiniStudyBuddy() {
                       ? `Listening (${recordSeconds}s) — speak clearly...`
                       : isSpeaking
                         ? buddyLang === 'ur'
-                          ? 'بول رہا ہے...'
+                          ? 'خودکار بول رہا ہے...'
                           : 'Speaking aloud...'
                         : isThinking
                           ? buddyLang === 'ur'
@@ -1628,6 +1645,19 @@ export default function MiniStudyBuddy() {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setAutoInteract((v) => !v)}
+                  title={autoInteract ? 'Pause automatic check-ins' : 'Enable automatic check-ins'}
+                  className={cn(
+                    'px-2 py-1.5 rounded-lg text-[10.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer',
+                    autoInteract
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                      : 'text-muted-foreground hover:bg-muted'
+                  )}
+                >
+                  {autoInteract ? 'Auto On' : 'Auto Off'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     unlockAudio();
                     if (isSpeaking) stopSpeaking();
@@ -1636,7 +1666,7 @@ export default function MiniStudyBuddy() {
                   title={autoSpeak ? 'Mute voice replies' : 'Enable voice replies'}
                   aria-label={autoSpeak ? 'Mute voice replies' : 'Enable voice replies'}
                   className={cn(
-                    'p-2 rounded-xl transition-colors',
+                    'p-2 rounded-xl transition-colors cursor-pointer',
                     autoSpeak
                       ? 'text-primary bg-primary/10 hover:bg-primary/20'
                       : 'text-muted-foreground hover:bg-muted'
@@ -1646,10 +1676,13 @@ export default function MiniStudyBuddy() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => {
+                    voiceSessionActiveRef.current = false;
+                    setIsOpen(false);
+                  }}
                   title="Minimize Lumi"
                   aria-label="Minimize Lumi"
-                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                 >
                   <Minimize2 size={16} />
                 </button>
@@ -1665,7 +1698,7 @@ export default function MiniStudyBuddy() {
                     type="button"
                     onClick={() => handleLanguageChange(opt.code)}
                     className={cn(
-                      'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap',
+                      'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer',
                       buddyLang === opt.code
                         ? 'bg-card text-foreground shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
@@ -1675,6 +1708,19 @@ export default function MiniStudyBuddy() {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => setHandsFreeVoice((v) => !v)}
+                title="When active, Lumi listens automatically after finishing a voice reply"
+                className={cn(
+                  'px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                  handsFreeVoice
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {handsFreeVoice ? 'Live Loop' : 'Manual Mic'}
+              </button>
             </div>
 
             {/* Camera Expression Strip */}
@@ -1785,29 +1831,16 @@ export default function MiniStudyBuddy() {
                         {msg.quickTip}
                       </p>
                     )}
-                    {msg.role === 'assistant' && (
-                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                    {msg.role === 'assistant' && msg.suggestedRoute && (
+                      <div className="mt-1.5 flex items-center justify-end">
                         <button
                           type="button"
-                          onClick={() => {
-                            unlockAudio();
-                            void speakText(msg.text, buddyLang, false);
-                          }}
-                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={() => navigate(msg.suggestedRoute!)}
+                          className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-primary hover:underline cursor-pointer"
                         >
-                          <Volume2 size={12} />
-                          <span>{buddyLang === 'ur' ? 'سنیں' : 'Listen'}</span>
+                          <span>Open tool</span>
+                          <ChevronRight size={12} />
                         </button>
-                        {msg.suggestedRoute && (
-                          <button
-                            type="button"
-                            onClick={() => navigate(msg.suggestedRoute!)}
-                            className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-primary hover:underline"
-                          >
-                            <span>Open tool</span>
-                            <ChevronRight size={12} />
-                          </button>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1926,7 +1959,7 @@ export default function MiniStudyBuddy() {
         )}
       </AnimatePresence>
 
-      {/* Floating Eye-Catching Boxless Pearl-Chrome Bionic Owl Robot */}
+      {/* Floating Eye-Catching Boxless Alpha Mini Lumi Robot */}
       <div className="pointer-events-auto relative flex items-center justify-center">
         <div
           aria-hidden="true"
@@ -1946,8 +1979,12 @@ export default function MiniStudyBuddy() {
           type="button"
           onClick={() => {
             unlockAudio();
+            lastInteractionAtRef.current = Date.now();
             setShowCornerBubble(false);
             const willOpen = !isOpen;
+            if (!willOpen) {
+              voiceSessionActiveRef.current = false;
+            }
             setIsOpen(willOpen);
             if (willOpen && !hasToldInteractionJokeRef.current) {
               tellInteractiveJoke(false);
@@ -1957,8 +1994,8 @@ export default function MiniStudyBuddy() {
           whileTap={{ scale: 0.94 }}
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
-          title="Lumi — Friendly Urdu / Sindhi / English Owl Companion"
-          className="relative w-[100px] h-[100px] sm:w-[108px] sm:h-[108px] bg-transparent border-0 p-0 rounded-full flex items-center justify-center cursor-pointer drop-shadow-[0_16px_30px_rgba(2,6,23,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          title="Lumi — Friendly Urdu / Sindhi / English AI Companion"
+          className="relative w-[108px] h-[108px] sm:w-[116px] sm:h-[116px] bg-transparent border-0 p-0 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           <RobotAvatar
             mood={robotMood}
@@ -1968,7 +2005,7 @@ export default function MiniStudyBuddy() {
             isThinking={isThinking}
             isBlinking={isBlinking}
             cameraActive={cameraOn}
-            size={96}
+            size={106}
           />
           {cameraOn && (
             <span

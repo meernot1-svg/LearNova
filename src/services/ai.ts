@@ -76,11 +76,14 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
     throw new AiServiceError(unreachableMsg, 503, 'AI_UNREACHABLE', true);
   }
 
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
   const rawText = await response.text().catch(() => '');
   let data: any = {};
+  let parsedOk = false;
   if (rawText) {
     try {
       data = JSON.parse(rawText);
+      parsedOk = true;
     } catch {
       data = {};
     }
@@ -113,6 +116,15 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
     const title = getToastTitleForStatus(response.status, serverCode);
     notifyAiFailure(title, message, `ai-http:${response.status}:${serverCode || message}`);
     throw new AiServiceError(message, response.status, serverCode || `HTTP_${response.status}`, retryable);
+  }
+
+  if (!parsedOk) {
+    const looksLikeHtml = contentType.includes('text/html') || rawText.trim().startsWith('<');
+    const badMsg = looksLikeHtml
+      ? `API endpoint (${url}) returned an HTML page instead of JSON. Please refresh or ensure the backend server is up.`
+      : 'AI server returned an empty or malformed JSON response. Please try again.';
+    notifyAiFailure('AI Service Error', badMsg, `ai-bad-json:${url}`);
+    throw new AiServiceError(badMsg, 502, 'AI_INVALID_JSON', true);
   }
 
   return data as T;
@@ -372,6 +384,20 @@ export const aiService = {
     return data.questions || [];
   },
 
+  async generateCompeteInterviewQuestions(params: {
+    subject: string;
+    topic: string;
+    notesText?: string;
+    count?: number;
+    language?: string;
+  }): Promise<{
+    topicSummary: string;
+    keyConcepts: string[];
+    interviewQuestions: string[];
+  }> {
+    return await postJson('/api/ai/compete-interview-questions', params);
+  },
+
   async generateMockExam(params: {
     subject: string;
     boardStandard: string;
@@ -410,7 +436,87 @@ export const aiService = {
     mimeType?: string;
     language?: string;
   }): Promise<MindMapResult> {
-    return await postJson('/api/ai/mindmap', params);
+    const raw = await postJson<Partial<MindMapResult>>('/api/ai/mindmap', params);
+    const allowedColors = new Set(['sky', 'emerald', 'violet', 'amber', 'rose', 'cyan']);
+    const branches = Array.isArray(raw?.branches)
+      ? raw.branches
+          .filter((b): b is NonNullable<typeof b> => Boolean(b && typeof b === 'object'))
+          .map((b) => ({
+            label: typeof b.label === 'string' && b.label.trim() ? b.label.trim() : 'Key Concept',
+            summary: typeof b.summary === 'string' ? b.summary : '',
+            colorKey: (allowedColors.has(String(b.colorKey))
+              ? b.colorKey
+              : 'sky') as MindMapResult['branches'][number]['colorKey'],
+            children: Array.isArray(b.children)
+              ? b.children
+                  .filter((c): c is NonNullable<typeof c> => Boolean(c && typeof c === 'object'))
+                  .map((c) => ({
+                    label: typeof c.label === 'string' && c.label.trim() ? c.label.trim() : 'Detail',
+                    detail: typeof c.detail === 'string' ? c.detail : '',
+                  }))
+              : [],
+          }))
+      : [];
+
+    if (!branches.length && !raw?.title && !raw?.centralConcept) {
+      const msg = 'Mind-map engine returned an incomplete response. Please try again.';
+      notifyAiFailure('AI Service Error', msg, 'ai-mindmap-invalid');
+      throw new AiServiceError(msg, 502, 'AI_INVALID_PAYLOAD', true);
+    }
+
+    return {
+      title:
+        typeof raw?.title === 'string' && raw.title.trim()
+          ? raw.title.trim()
+          : params.topic || params.subject || 'Visual Mind-Map',
+      centralConcept:
+        typeof raw?.centralConcept === 'string' && raw.centralConcept.trim()
+          ? raw.centralConcept.trim()
+          : params.topic || params.subject || 'Core Concept',
+      branches,
+      revisionTip: typeof raw?.revisionTip === 'string' ? raw.revisionTip : '',
+    };
+  },
+
+  async generateSimulation(params: {
+    topic?: string;
+    subject: string;
+    notesText?: string;
+    language?: string;
+  }): Promise<SimulationResult> {
+    const raw = await postJson<Partial<SimulationResult> & { html?: string; simHtml?: string }>(
+      '/api/ai/simulation',
+      params
+    );
+    const simulationHtml =
+      (typeof raw?.simulationHtml === 'string' && raw.simulationHtml.trim()) ||
+      (typeof raw?.html === 'string' && raw.html.trim()) ||
+      (typeof raw?.simHtml === 'string' && raw.simHtml.trim()) ||
+      '';
+    if (!simulationHtml) {
+      const msg = 'Simulation engine returned an empty canvas payload. Please try again.';
+      notifyAiFailure('AI Service Error', msg, 'ai-sim-empty-html');
+      throw new AiServiceError(msg, 502, 'AI_EMPTY_RESPONSE', true);
+    }
+    return {
+      title:
+        typeof raw?.title === 'string' && raw.title.trim()
+          ? raw.title.trim()
+          : params.topic || 'Interactive Simulation',
+      subject:
+        typeof raw?.subject === 'string' && raw.subject.trim()
+          ? raw.subject.trim()
+          : params.subject,
+      summary: typeof raw?.summary === 'string' ? raw.summary : '',
+      spokenScript: typeof raw?.spokenScript === 'string' ? raw.spokenScript : '',
+      keyPrinciples: Array.isArray(raw?.keyPrinciples)
+        ? raw.keyPrinciples.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : [],
+      tryExperiments: Array.isArray(raw?.tryExperiments)
+        ? raw.tryExperiments.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : [],
+      simulationHtml,
+    };
   },
 
   async generateAudioPodcast(params: {
@@ -554,6 +660,16 @@ export interface MindMapResult {
     }>;
   }>;
   revisionTip: string;
+}
+
+export interface SimulationResult {
+  title: string;
+  subject: string;
+  summary: string;
+  spokenScript: string;
+  keyPrinciples: string[];
+  tryExperiments: string[];
+  simulationHtml: string;
 }
 
 export interface AudioPodcastResult {

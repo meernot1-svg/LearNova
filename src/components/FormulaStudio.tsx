@@ -543,10 +543,31 @@ const SUBJECT_TABS: Array<{ id: 'all' | FormulaSubject; label: string }> = [
   { id: 'electrical', label: 'Electrical' },
 ];
 
-export default function FormulaStudio() {
-  const [subjectTab, setSubjectTab] = useState<'all' | FormulaSubject>('all');
+export interface FormulaStudioProps {
+  defaultSubject?: 'all' | FormulaSubject;
+  embedded?: boolean;
+}
+
+export default function FormulaStudio({
+  defaultSubject = 'all',
+  embedded = false,
+}: FormulaStudioProps = {}) {
+  const [subjectTab, setSubjectTab] = useState<'all' | FormulaSubject>(defaultSubject);
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState(FORMULAS[0].id);
+  const [selectedId, setSelectedId] = useState(() => {
+    if (defaultSubject !== 'all') {
+      return FORMULAS.find((f) => f.subject === defaultSubject)?.id || FORMULAS[0].id;
+    }
+    return FORMULAS[0].id;
+  });
+
+  useEffect(() => {
+    setSubjectTab(defaultSubject);
+    if (defaultSubject !== 'all') {
+      const match = FORMULAS.find((f) => f.subject === defaultSubject);
+      if (match) setSelectedId(match.id);
+    }
+  }, [defaultSubject]);
 
   const visibleFormulas = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -604,8 +625,8 @@ export default function FormulaStudio() {
   }, [activeFormula, solveForKey, rawInputs, unitIndices]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+    <div className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto space-y-8'}>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
             <WifiOff size={13} />
@@ -613,9 +634,9 @@ export default function FormulaStudio() {
             <span aria-hidden="true">·</span>
             <span className="text-muted-foreground">Instant Unit Conversion + Step-by-Step Math</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-            Interactive Formula Sheet &amp; Solver Studio
-          </h1>
+          <h2 className={embedded ? 'text-2xl font-bold tracking-tight text-foreground' : 'text-3xl md:text-4xl font-bold tracking-tight text-foreground'}>
+            Formula Sheet &amp; Solver Studio
+          </h2>
           <p className="text-sm text-muted-foreground max-w-2xl">
             Pick any board formula, choose which variable to solve for, enter numbers with mixed units (cm, km/h, mA, kPa, °C), and inspect the exact step-by-step SI substitution.
           </p>

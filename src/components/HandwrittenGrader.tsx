@@ -36,7 +36,7 @@ const BOARD_STANDARDS = [
   'University / Engineering Exam',
 ];
 
-const MARK_TOTALS = [5, 10, 15, 20, 25];
+const MARK_TOTALS = [5, 10, 15, 20, 25, 50, 100];
 
 const ISSUE_META: Record<
   HandwrittenGradeResult['mistakeHighlights'][number]['issueType'],
@@ -151,7 +151,11 @@ export default function HandwrittenGrader() {
   const [selectedLang, setSelectedLang] = useState<AppLanguage>(language);
   const [subject, setSubject] = useState('Mathematics');
   const [boardStandard, setBoardStandard] = useState(BOARD_STANDARDS[0]);
+  const [customBoardMode, setCustomBoardMode] = useState(false);
+  const [customBoardName, setCustomBoardName] = useState('');
   const [maxMarks, setMaxMarks] = useState(10);
+  const [customMarksMode, setCustomMarksMode] = useState(false);
+  const [customMarksInput, setCustomMarksInput] = useState('30');
   const [questionText, setQuestionText] = useState('');
   const [photo, setPhoto] = useState<{ base64: string; mimeType: string; name: string; previewUrl: string } | null>(null);
 
@@ -220,13 +224,21 @@ export default function HandwrittenGrader() {
     setGrading(true);
     setError(null);
     try {
+      const effectiveBoard = customBoardMode
+        ? customBoardName.trim() || 'Custom Board / University Exam'
+        : boardStandard;
+      const parsedCustomMarks = Math.round(Number(customMarksInput));
+      const effectiveMarks = customMarksMode
+        ? Math.min(500, Math.max(1, Number.isFinite(parsedCustomMarks) ? parsedCustomMarks : 10))
+        : maxMarks;
+
       const graded = await aiService.gradeHandwriting({
         base64Image: photo.base64,
         mimeType: photo.mimeType,
         questionText: questionText.trim() || undefined,
         subject,
-        maxMarks,
-        boardStandard,
+        maxMarks: effectiveMarks,
+        boardStandard: effectiveBoard,
         language: selectedLang,
       });
       setResult(graded);
@@ -513,27 +525,66 @@ export default function HandwrittenGrader() {
               </label>
               <select
                 id="grader-marks"
-                value={maxMarks}
-                onChange={(e) => setMaxMarks(Number(e.target.value))}
+                value={customMarksMode ? '__custom__' : String(maxMarks)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__custom__') {
+                    setCustomMarksMode(true);
+                    const n = Math.min(500, Math.max(1, Math.round(Number(customMarksInput) || maxMarks)));
+                    setMaxMarks(n);
+                  } else {
+                    setCustomMarksMode(false);
+                    setMaxMarks(Number(val));
+                  }
+                }}
                 className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground tabular-nums"
               >
                 {MARK_TOTALS.map((m) => (
-                  <option key={m} value={m}>
+                  <option key={m} value={String(m)}>
                     Out of {m} Marks
                   </option>
                 ))}
+                <option value="__custom__">Custom Marks...</option>
               </select>
+              {customMarksMode && (
+                <div className="pt-1.5 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={customMarksInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCustomMarksInput(raw);
+                      const num = Math.round(Number(raw));
+                      if (Number.isFinite(num) && num >= 1 && num <= 500) {
+                        setMaxMarks(num);
+                      }
+                    }}
+                    placeholder="Enter total marks (1 - 500)"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground tabular-nums"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label htmlFor="grader-board" className="text-xs font-semibold text-muted-foreground">
-              Marking Standard
+              Marking Standard / Board
             </label>
             <select
               id="grader-board"
-              value={boardStandard}
-              onChange={(e) => setBoardStandard(e.target.value)}
+              value={customBoardMode ? '__other__' : boardStandard}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '__other__') {
+                  setCustomBoardMode(true);
+                } else {
+                  setCustomBoardMode(false);
+                  setBoardStandard(val);
+                }
+              }}
               className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground"
             >
               {BOARD_STANDARDS.map((b) => (
@@ -541,7 +592,17 @@ export default function HandwrittenGrader() {
                   {b}
                 </option>
               ))}
+              <option value="__other__">Other Board / Custom Institution...</option>
             </select>
+            {customBoardMode && (
+              <input
+                type="text"
+                value={customBoardName}
+                onChange={(e) => setCustomBoardName(e.target.value)}
+                placeholder="Type your board or university name (e.g. KPK BISE, Balochistan Board, IB, GCSE)..."
+                className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground placeholder:text-muted-foreground/60"
+              />
+            )}
           </div>
 
           <div className="space-y-1.5">

@@ -116,8 +116,8 @@ export default function Footer() {
           <div className="text-xs font-medium text-muted-foreground text-center sm:text-left">
             © 2026 LEARNOVA CORE SYSTEMS. All rights reserved.
           </div>
-          <div className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/30">
-            Created by <span className="text-primary italic font-extrabold">Safiullah</span>
+          <div className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            Created by <span className="text-primary font-extrabold">HASAS Group</span>
           </div>
         </div>
         <Link

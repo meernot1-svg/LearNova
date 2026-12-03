@@ -35,9 +35,7 @@ import {
   Video,
   X as CloseIcon,
   FileSpreadsheet,
-  Sigma,
   Network,
-  Headphones,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -837,6 +835,15 @@ export default function StudentDashboard() {
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
+            onClick={() => navigate('/quiz-battle')}
+            className="px-4 py-2.5 rounded-xl bg-amber-500/12 border border-amber-500/35 text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+          >
+            <Swords size={16} />
+            <span>Compete</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               document.getElementById('dashboard-study-planner')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
@@ -994,8 +1001,8 @@ export default function StudentDashboard() {
           />
           <StudyToolButton
             icon={<Swords size={16} />}
-            title="1v1 Quiz Battle"
-            subtitle="4-digit room multiplayer sprint"
+            title="Compete Arena"
+            subtitle="Multi-student MCQs · Exam · Interview"
             onClick={() => navigate('/quiz-battle')}
           />
           <StudyToolButton
@@ -1029,22 +1036,10 @@ export default function StudentDashboard() {
             onClick={() => navigate('/mock-exam')}
           />
           <StudyToolButton
-            icon={<Sigma size={16} />}
-            title="Formula Studio"
-            subtitle="Offline unit converter & solver"
-            onClick={() => navigate('/formula-studio')}
-          />
-          <StudyToolButton
             icon={<Network size={16} />}
-            title="LearnLab Mind-Map"
-            subtitle="Visual diagram & poster inside LearnLab"
+            title="Mind-Map & Simulations"
+            subtitle="Interactive simulations & radial maps"
             onClick={() => navigate('/learn-hub?tab=mindmap')}
-          />
-          <StudyToolButton
-            icon={<Headphones size={16} />}
-            title="LearnLab Audio Podcast"
-            subtitle="2-min Host + Tutor audio recap"
-            onClick={() => navigate('/learn-hub?tab=podcast')}
           />
         </div>
       </section>
