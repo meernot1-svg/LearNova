@@ -569,7 +569,11 @@ export default function MiniStudyBuddy() {
   const [waitingAudioGesture, setWaitingAudioGesture] = useState(false);
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
+  const [introPhase, setIntroPhase] = useState<'center' | 'flying' | 'corner'>('corner');
+  const [flyTarget, setFlyTarget] = useState<{ x: number; y: number }>({ x: 420, y: 280 });
   const welcomedUserIdRef = useRef<string | null>(null);
+  const introSafetyTimerRef = useRef<number | null>(null);
+  const flyFinishTimerRef = useRef<number | null>(null);
   const loginDoneAtRef = useRef(0);
   const visitedRoutesSpokenRef = useRef<Set<string>>(new Set());
   const lastInteractionAtRef = useRef(Date.now());
@@ -946,13 +950,47 @@ export default function MiniStudyBuddy() {
     [playCachedAudioUrl, speakBrowserFallback, stopSpeaking]
   );
 
-  // Automatic warm Urdu welcome + LearNova features intro immediately after login/entering workspace
+  const triggerFlyToCorner = useCallback(() => {
+    if (introSafetyTimerRef.current) {
+      window.clearTimeout(introSafetyTimerRef.current);
+      introSafetyTimerRef.current = null;
+    }
+    setIntroPhase((prev) => {
+      if (prev !== 'center') return prev;
+      if (typeof window !== 'undefined') {
+        const rightOffset = window.innerWidth >= 1024 ? 24 : 16;
+        const bottomOffset = window.innerWidth >= 1024 ? 24 : 96;
+        const targetX = Math.max(120, window.innerWidth / 2 - rightOffset - 58);
+        const targetY = Math.max(100, window.innerHeight / 2 - bottomOffset - 58);
+        setFlyTarget({ x: targetX, y: targetY });
+      }
+      if (flyFinishTimerRef.current) {
+        window.clearTimeout(flyFinishTimerRef.current);
+      }
+      flyFinishTimerRef.current = window.setTimeout(() => {
+        setIntroPhase('corner');
+        setCornerBubbleText('میں یہاں کونے میں ہوں یار — کلک کرو یا بات کرو!');
+        setShowCornerBubble(true);
+      }, 980);
+      return 'flying';
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (introSafetyTimerRef.current) window.clearTimeout(introSafetyTimerRef.current);
+      if (flyFinishTimerRef.current) window.clearTimeout(flyFinishTimerRef.current);
+    };
+  }, []);
+
+  // Center-stage Urdu intro ("He! Mein Lumi hun, are idhar yahan!") then fly smoothly to bottom-right corner
   useEffect(() => {
     if (!canRenderBuddy || !user?.uid) {
       if (!user?.uid) {
         welcomedUserIdRef.current = null;
         visitedRoutesSpokenRef.current.clear();
         voiceSessionActiveRef.current = false;
+        setIntroPhase('corner');
       }
       return;
     }
@@ -969,16 +1007,26 @@ export default function MiniStudyBuddy() {
       const loginMsg = buildLoginUrduGreeting();
       initialGreetingRef.current = loginMsg;
       setMessages([{ id: `welcome_${currentUid}`, role: 'assistant', text: loginMsg }]);
-      setCornerBubbleText(loginMsg);
-      setShowCornerBubble(true);
+      setShowCornerBubble(false);
       setRobotMood('happy');
+      setIntroPhase('center');
+
+      if (introSafetyTimerRef.current) window.clearTimeout(introSafetyTimerRef.current);
+      introSafetyTimerRef.current = window.setTimeout(() => {
+        triggerFlyToCorner();
+      }, autoSpeak ? 14500 : 4800);
+
       if (autoSpeak) {
-        void speakText(loginMsg, 'ur', true);
+        void speakText(loginMsg, 'ur', true, () => {
+          window.setTimeout(() => {
+            triggerFlyToCorner();
+          }, 550);
+        });
       }
-    }, 60);
+    }, 80);
 
     return () => window.clearTimeout(loginTimer);
-  }, [autoSpeak, canRenderBuddy, displayName, location.pathname, speakText, user?.uid]);
+  }, [autoSpeak, canRenderBuddy, displayName, location.pathname, speakText, triggerFlyToCorner, user?.uid]);
 
   const tellInteractiveJoke = useCallback(
     (preferCornerBubble = false) => {
@@ -1048,12 +1096,12 @@ export default function MiniStudyBuddy() {
 
   // Proactive automatic route check-in: when student enters a new tool or lab, Lumi greets & helps automatically
   useEffect(() => {
-    if (!canRenderBuddy || !autoInteract || !welcomedUserIdRef.current) return;
+    if (!canRenderBuddy || !autoInteract || !welcomedUserIdRef.current || introPhase !== 'corner') return;
     if (visitedRoutesSpokenRef.current.has(location.pathname)) return;
 
     const timer = window.setTimeout(() => {
       if (Date.now() - loginDoneAtRef.current < 8500) return;
-      if (isBusyRef.current || isSpeaking || listening || isOpen) return;
+      if (isBusyRef.current || isSpeaking || listening || isOpen || introPhase !== 'corner') return;
 
       const proactiveText = buildRouteProactiveMessage(location.pathname, buddyLang, displayName);
       if (!proactiveText) return;
@@ -1079,6 +1127,7 @@ export default function MiniStudyBuddy() {
     buddyLang,
     canRenderBuddy,
     displayName,
+    introPhase,
     isOpen,
     isSpeaking,
     listening,
@@ -1088,9 +1137,9 @@ export default function MiniStudyBuddy() {
 
   // Proactive periodic companion check-in while studying quietly
   useEffect(() => {
-    if (!canRenderBuddy || !autoInteract) return;
+    if (!canRenderBuddy || !autoInteract || introPhase !== 'corner') return;
     const interval = window.setInterval(() => {
-      if (isBusyRef.current || isSpeaking || listening || inputText.trim().length > 0) return;
+      if (isBusyRef.current || isSpeaking || listening || inputText.trim().length > 0 || introPhase !== 'corner') return;
       if (idleCheckCountRef.current >= 4) return;
       if (Date.now() - lastInteractionAtRef.current < 52000) return;
 
@@ -1114,7 +1163,7 @@ export default function MiniStudyBuddy() {
     }, 15000);
 
     return () => window.clearInterval(interval);
-  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, isOpen, isSpeaking, listening, speakText]);
+  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, introPhase, isOpen, isSpeaking, listening, speakText]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;
@@ -2071,74 +2120,223 @@ export default function MiniStudyBuddy() {
         )}
       </AnimatePresence>
 
-      {/* Floating Eye-Catching Boxless Alpha Mini Lumi Robot */}
-      <div className="pointer-events-auto relative flex items-center justify-center">
-        <div
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none absolute -inset-1 rounded-full blur-xl',
-            isSpeaking
-              ? 'lumi-glow-pulse-fast bg-amber-400/60'
-              : listening
-                ? 'lumi-glow-pulse-fast bg-rose-500/55'
-                : cameraOn
-                  ? 'lumi-glow-pulse bg-emerald-400/55'
-                  : 'lumi-glow-pulse bg-sky-400/55'
-          )}
-        />
-
-        <motion.button
-          type="button"
-          onClick={() => {
-            unlockAudio();
-            lastInteractionAtRef.current = Date.now();
-            setShowCornerBubble(false);
-            const willOpen = !isOpen;
-            if (!willOpen) {
-              voiceSessionActiveRef.current = false;
-            }
-            setIsOpen(willOpen);
-            if (willOpen && !hasToldInteractionJokeRef.current) {
-              tellInteractiveJoke(false);
-            }
-          }}
-          whileHover={{ scale: 1.07, y: -3 }}
-          whileTap={{ scale: 0.94 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
-          title="Lumi — Friendly Urdu / Sindhi / English AI Companion"
-          className="relative w-[108px] h-[108px] sm:w-[116px] sm:h-[116px] bg-transparent border-0 p-0 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+      {/* Floating Eye-Catching Boxless Alpha Mini Lumi Robot (Bottom-Right Corner Dock) */}
+      {introPhase === 'corner' && (
+        <motion.div
+          initial={{ scale: 0.85, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-auto relative flex items-center justify-center"
         >
-          <RobotAvatar
-            mood={robotMood}
-            expression={expression}
-            isSpeaking={isSpeaking}
-            isListening={listening}
-            isThinking={isThinking}
-            isBlinking={isBlinking}
-            cameraActive={cameraOn}
-            size={106}
+          <div
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute -inset-1 rounded-full blur-xl',
+              isSpeaking
+                ? 'lumi-glow-pulse-fast bg-amber-400/60'
+                : listening
+                  ? 'lumi-glow-pulse-fast bg-rose-500/55'
+                  : cameraOn
+                    ? 'lumi-glow-pulse bg-emerald-400/55'
+                    : 'lumi-glow-pulse bg-sky-400/55'
+            )}
           />
-          {cameraOn && (
-            <span
-              title={`Expression: ${EXPRESSION_LABELS[expression]}`}
-              className="absolute -bottom-1 right-0 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-md border border-background flex items-center gap-1"
-            >
-              <Camera size={10} />
-              <span>{EXPRESSION_LABELS[expression]}</span>
-            </span>
-          )}
-          {!cameraOn && listening && (
-            <span
-              title="Listening..."
-              className="absolute -bottom-1 right-0 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-md border border-background flex items-center gap-1"
-            >
-              <MicOff size={10} />
-              <span>{recordSeconds}s</span>
-            </span>
-          )}
-        </motion.button>
-      </div>
+
+          <motion.button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              lastInteractionAtRef.current = Date.now();
+              setShowCornerBubble(false);
+              const willOpen = !isOpen;
+              if (!willOpen) {
+                voiceSessionActiveRef.current = false;
+              }
+              setIsOpen(willOpen);
+              if (willOpen && !hasToldInteractionJokeRef.current) {
+                tellInteractiveJoke(false);
+              }
+            }}
+            whileHover={{ scale: 1.07, y: -3 }}
+            whileTap={{ scale: 0.94 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            aria-label={isOpen ? 'Close Lumi Study Buddy' : 'Open Lumi Study Buddy'}
+            title="Lumi — Friendly Urdu / Sindhi / English AI Companion"
+            className="relative w-[108px] h-[108px] sm:w-[116px] sm:h-[116px] bg-transparent border-0 p-0 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <RobotAvatar
+              mood={robotMood}
+              expression={expression}
+              isSpeaking={isSpeaking}
+              isListening={listening}
+              isThinking={isThinking}
+              isBlinking={isBlinking}
+              cameraActive={cameraOn}
+              size={106}
+            />
+            {cameraOn && (
+              <span
+                title={`Expression: ${EXPRESSION_LABELS[expression]}`}
+                className="absolute -bottom-1 right-0 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-md border border-background flex items-center gap-1"
+              >
+                <Camera size={10} />
+                <span>{EXPRESSION_LABELS[expression]}</span>
+              </span>
+            )}
+            {!cameraOn && listening && (
+              <span
+                title="Listening..."
+                className="absolute -bottom-1 right-0 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-md border border-background flex items-center gap-1"
+              >
+                <MicOff size={10} />
+                <span>{recordSeconds}s</span>
+              </span>
+            )}
+          </motion.button>
+        </motion.div>
+      )}
+
+      {/* Center-Stage Hero Intro & Curved Flight Animation to Bottom-Right Corner */}
+      <AnimatePresence>
+        {(introPhase === 'center' || introPhase === 'flying') && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            onClick={() => {
+              unlockAudio();
+              if (pendingAutoSpeakRef.current && autoSpeak) {
+                const pending = pendingAutoSpeakRef.current;
+                pendingAutoSpeakRef.current = null;
+                setWaitingAudioGesture(false);
+                void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
+              }
+            }}
+            className={cn(
+              'fixed inset-0 z-[130] flex flex-col items-center justify-center p-4',
+              introPhase === 'center'
+                ? 'pointer-events-auto bg-slate-950/65 backdrop-blur-md'
+                : 'pointer-events-none bg-transparent'
+            )}
+          >
+            {introPhase === 'center' && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-col items-center text-center max-w-md w-full gap-4"
+              >
+                {/* Attention Banner */}
+                <motion.div
+                  initial={{ y: -10, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ delay: 0.1 }}
+                  className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/45 text-sky-200 text-xs font-bold shadow-lg"
+                >
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                  <span dir="rtl">ہائے! میں لومی ہوں — ارے ادھر یہاں دیکھو!</span>
+                </motion.div>
+
+                {/* Center Robot Showcase */}
+                <div className="relative flex items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'pointer-events-none absolute -inset-4 rounded-full blur-2xl',
+                      isSpeaking ? 'lumi-glow-pulse-fast bg-amber-400/55' : 'lumi-glow-pulse bg-sky-400/55'
+                    )}
+                  />
+                  <RobotAvatar
+                    mood="happy"
+                    expression={expression}
+                    isSpeaking={isSpeaking}
+                    isListening={false}
+                    isThinking={false}
+                    isBlinking={isBlinking}
+                    cameraActive={cameraOn}
+                    size={168}
+                  />
+                </div>
+
+                {/* Sleek Center Intro Dialog Card */}
+                <div className="relative w-full rounded-[28px] bg-gradient-to-br from-slate-900/95 via-slate-950/95 to-sky-950/90 border border-sky-400/40 p-5 shadow-[0_24px_70px_-14px_rgba(14,165,233,0.5)] text-slate-50 space-y-3">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-sky-400 to-transparent"
+                  />
+                  <h3 dir="rtl" className="text-lg sm:text-xl font-extrabold text-amber-300 leading-snug">
+                    ہائے! میں لومی ہوں — ارے ادھر یہاں!
+                  </h3>
+                  <p dir="rtl" className="text-sm text-slate-100 leading-relaxed font-medium">
+                    {LUMI_WELCOME_URDU_TEXT}
+                  </p>
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unlockAudio();
+                        void speakText(LUMI_WELCOME_URDU_TEXT, 'ur', false, () => {
+                          window.setTimeout(() => triggerFlyToCorner(), 550);
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/18 text-xs font-semibold text-sky-200 transition-colors cursor-pointer"
+                    >
+                      <Volume2 size={14} />
+                      <span>{waitingAudioGesture ? 'آواز سننے کے لیے کلک کریں' : 'دوبارہ سنیں'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unlockAudio();
+                        triggerFlyToCorner();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer shadow-md"
+                    >
+                      <span>کونے میں جائیں</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {introPhase === 'flying' && (
+              <motion.div
+                initial={{ x: 0, y: -40, scale: 1.45, rotate: 0, opacity: 1 }}
+                animate={{
+                  x: [0, flyTarget.x * 0.45, flyTarget.x],
+                  y: [-40, flyTarget.y * 0.25 - 85, flyTarget.y],
+                  scale: [1.45, 1.22, 1],
+                  rotate: [0, -18, 8, 0],
+                  opacity: [1, 1, 0.96],
+                }}
+                transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                className="relative flex items-center justify-center"
+              >
+                {/* Glowing cyan flight thruster aura behind Lumi */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-4 rounded-full bg-sky-400/55 blur-xl"
+                />
+                <RobotAvatar
+                  mood="happy"
+                  expression="happy"
+                  isSpeaking={isSpeaking}
+                  isListening={false}
+                  isThinking={false}
+                  isBlinking={isBlinking}
+                  cameraActive={cameraOn}
+                  size={112}
+                />
+              </motion.div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
