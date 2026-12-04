@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { Download, Lock, Presentation } from 'lucide-react';
 import { Logo, BrandWordmark } from './Logo';
 
 export default function Footer() {
@@ -102,6 +102,16 @@ export default function Footer() {
               </Link>
             </li>
             <li>
+              <a
+                href="/LearNova_Presentation.pptx"
+                download="LearNova_Presentation.pptx"
+                className="text-primary hover:underline transition-colors inline-flex items-center gap-1.5"
+              >
+                <Presentation size={12} />
+                <span>Download PPT (26 Slides)</span>
+              </a>
+            </li>
+            <li>
               <Link to="/admin" className="text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5">
                 <Lock size={12} />
                 <span>Admin Panel</span>
@@ -120,13 +130,23 @@ export default function Footer() {
             Created by <span className="text-primary font-extrabold">HASAS Group</span>
           </div>
         </div>
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:border-primary/50 hover:text-primary transition-colors whitespace-nowrap shrink-0"
-        >
-          <Lock size={13} />
-          <span>Admin Panel</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href="/LearNova_Presentation.pptx"
+            download="LearNova_Presentation.pptx"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download size={13} />
+            <span>Download PPT</span>
+          </a>
+          <Link
+            to="/admin"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:border-primary/50 hover:text-primary transition-colors whitespace-nowrap shrink-0"
+          >
+            <Lock size={13} />
+            <span>Admin Panel</span>
+          </Link>
+        </div>
       </div>
     </footer>
   );
