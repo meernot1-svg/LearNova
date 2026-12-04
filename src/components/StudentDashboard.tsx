@@ -843,16 +843,6 @@ export default function StudentDashboard() {
           </button>
 
           <a
-            href="/LearNova_Presentation.pptx"
-            download="LearNova_Presentation.pptx"
-            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
-            title="Download 26-Slide LearNova Project Presentation (.pptx)"
-          >
-            <Download size={16} className="text-amber-500" />
-            <span>Project PPT</span>
-          </a>
-
-          <a
             href="/LearNova_Exhibition_Guide.docx"
             download="LearNova_Exhibition_Guide.docx"
             className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"

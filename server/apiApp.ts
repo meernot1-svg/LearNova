@@ -90,6 +90,7 @@ function getGeminiClient(apiVersion?: 'v1' | 'v1beta' | 'v1alpha'): GoogleGenAI 
     apiKey,
     ...(apiVersion ? { apiVersion } : {}),
     httpOptions: {
+      timeout: 24000,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -1025,6 +1026,7 @@ export function createApiApp(): express.Express {
               model: 'gemini-4-hydrogen',
               contents: { parts },
               config: {
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                 systemInstruction:
                   `You are an educational assessment expert. Always return exactly ${batchCount} unique multiple choice questions with 4 answer options each and a 0-based correctIndex (0 to 3).`,
                 responseMimeType: 'application/json',
@@ -1114,6 +1116,7 @@ export function createApiApp(): express.Express {
             model: 'gemini-4-hydrogen',
             contents: `Generate 10 educational flashcards from the provided content:\n\n${content}`,
             config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.ARRAY,
@@ -1258,6 +1261,9 @@ export function createApiApp(): express.Express {
                 model,
                 contents: { parts },
                 config: {
+                  ...(model === 'gemini-4-hydrogen'
+                    ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                    : {}),
                   systemInstruction: finalInstruction,
                 },
               });

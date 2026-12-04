@@ -19,13 +19,17 @@ import {
   ExternalLink, 
   X as CloseIcon, 
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  Eye,
+  FileText,
+  Upload,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { dbService, isAdminEmail } from '../services/db';
 import {
   extractStoredFileId,
   fetchStoredFileBlob,
+  isFirebaseStorageAvailable,
   LoadedStoredFile,
   uploadStudyFile,
 } from '../services/fileUpload';
@@ -103,6 +107,7 @@ function MentorDashboard() {
   const [badgeInput, setBadgeInput] = useState('');
   const [awardingBadge, setAwardingBadge] = useState(false);
   const [promotingUid, setPromotingUid] = useState<string | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
   const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showStatus = (type: 'success' | 'error', message: string) => {
@@ -529,46 +534,66 @@ function MentorDashboard() {
                   <p className="text-xs font-black italic uppercase text-muted-foreground tracking-[0.5em] opacity-30">Archive empty. Deploy materials to sector.</p>
                 </div>
               ) : (
-                materials.map(m => (
-                  <div key={m.id} className="p-10 bg-muted/10 border-4 border-border rounded-[3.5rem] flex items-center justify-between transition-all hover:bg-muted/20 hover:border-primary group/item shadow-xl relative overflow-hidden">
-                    <div className="flex items-center gap-8 relative z-10">
+                materials.map(m => {
+                  const isLocalUpload = Boolean(extractStoredFileId(m.url));
+                  return (
+                  <div key={m.id} className="p-6 sm:p-8 bg-muted/10 border-4 border-border rounded-[2.5rem] sm:rounded-[3.5rem] flex items-center justify-between gap-4 transition-all hover:bg-muted/20 hover:border-primary group/item shadow-xl relative overflow-hidden">
+                    <div className="flex items-center gap-5 sm:gap-8 relative z-10 min-w-0 flex-1">
                       <div className={cn(
-                        "w-20 h-20 rounded-[2rem] flex items-center justify-center shadow-2xl transition-all",
-                        m.type === 'video' ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
+                        "w-16 h-16 sm:w-20 sm:h-20 rounded-[1.5rem] sm:rounded-[2rem] flex items-center justify-center shadow-2xl transition-all shrink-0",
+                        m.type === 'video' ? 'bg-blue-500 text-white' : m.type === 'pdf' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'
                       )}>
-                        {m.type === 'video' ? <Video size={36} /> : <BookIcon size={36} />}
+                        {m.type === 'video' ? <Video size={32} /> : m.type === 'pdf' ? <FileText size={32} /> : <BookIcon size={32} />}
                       </div>
-                      <div className="min-w-0 pr-8">
-                        <div className="flex items-center gap-3 mb-2">
-                           <p className="text-2xl font-black italic uppercase tracking-tighter truncate">{m.title}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-3 mb-1.5">
+                           <p className="text-lg sm:text-2xl font-black italic uppercase tracking-tighter truncate">{m.title}</p>
                            {m.isPrioritized && (
-                             <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shadow-[0_0_10px_rgba(250,204,21,0.8)]" />
+                             <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shadow-[0_0_10px_rgba(250,204,21,0.8)] shrink-0" />
                            )}
                         </div>
-                        <p className="text-[11px] font-black uppercase text-muted-foreground tracking-[0.3em] opacity-40">{m.subject} Core</p>
+                        <p className="text-[11px] font-black uppercase text-muted-foreground tracking-[0.2em] opacity-60 truncate">
+                          {m.subject} · {m.type} · {isLocalUpload ? 'Local Storage' : 'External URL'}
+                        </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4 relative z-10">
-                      <button 
+                    <div className="flex items-center gap-2 sm:gap-3 relative z-10 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMaterial(m)}
+                        aria-label={`Preview ${m.title}`}
+                        title="Preview Material"
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 sm:border-4 border-border text-muted-foreground hover:text-primary hover:border-primary/40 transition-all flex items-center justify-center bg-background shadow-xl cursor-pointer"
+                      >
+                        <Eye size={20} strokeWidth={2.5} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleTogglePriority(m.id, !!m.isPrioritized)}
+                        aria-label={`Toggle priority for ${m.title}`}
+                        title="Toggle Priority"
                         className={cn(
-                          "w-16 h-16 rounded-full border-4 transition-all flex items-center justify-center bg-background shadow-xl",
-                          m.isPrioritized 
-                            ? "border-yellow-400 text-yellow-500" 
+                          "w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 sm:border-4 transition-all flex items-center justify-center bg-background shadow-xl cursor-pointer",
+                          m.isPrioritized
+                            ? "border-yellow-400 text-yellow-500"
                             : "border-border text-muted-foreground hover:text-yellow-500"
                         )}
                       >
-                        <Star size={24} fill={m.isPrioritized ? "currentColor" : "none"} strokeWidth={3} />
+                        <Star size={20} fill={m.isPrioritized ? "currentColor" : "none"} strokeWidth={2.5} />
                       </button>
-                      <button 
+                      <button
+                        type="button"
                         onClick={() => handleDeleteMaterial(m.id)}
-                        className="w-16 h-16 bg-background border-4 border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 rounded-full flex items-center justify-center transition-all shadow-xl"
+                        aria-label={`Delete ${m.title}`}
+                        title="Delete Material"
+                        className="w-12 h-12 sm:w-14 sm:h-14 bg-background border-2 sm:border-4 border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 rounded-full flex items-center justify-center transition-all shadow-xl cursor-pointer"
                       >
-                        <Trash2 size={24} strokeWidth={3} />
+                        <Trash2 size={20} strokeWidth={2.5} />
                       </button>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
             
@@ -588,10 +613,21 @@ function MentorDashboard() {
 
       {showUpload && (
         <UploadModal
+          existingMaterials={materials}
           onClose={() => setShowUpload(false)}
           onSuccess={(msg) => showStatus('success', msg)}
         />
       )}
+
+      <AnimatePresence>
+        {previewMaterial && (
+          <MaterialViewer
+            material={previewMaterial}
+            onClose={() => setPreviewMaterial(null)}
+            onComplete={() => setPreviewMaterial(null)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {confirmPurge && (
@@ -745,16 +781,25 @@ export function MaterialViewer({
 
   const effectiveUrl = storedFileId ? storedFile?.blobUrl || null : safeUrl;
   const youtubeEmbedUrl = !storedFileId && safeUrl ? getYouTubeEmbedUrl(safeUrl) : null;
+  const isStoredPdf = Boolean(
+    storedFile &&
+      (storedFile.mimeType.includes('pdf') || storedFile.fileName.toLowerCase().endsWith('.pdf'))
+  );
+  const isStoredVideo = Boolean(storedFile && storedFile.mimeType.startsWith('video/'));
+  const isStoredNonEmbeddableDoc = Boolean(storedFile && !isStoredPdf && !isStoredVideo);
+
   const isDirectVideo = Boolean(
     effectiveUrl &&
-      (storedFile?.mimeType.startsWith('video/') ||
-        effectiveUrl.match(/\.(mp4|webm|ogg)(\?|$)/i) ||
-        (material.type === 'video' && !youtubeEmbedUrl))
+      !isStoredPdf &&
+      !isStoredNonEmbeddableDoc &&
+      (isStoredVideo ||
+        (/\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(effectiveUrl) && !/\.pdf(\?|$)/i.test(effectiveUrl)) ||
+        (material.type === 'video' && !youtubeEmbedUrl && !/\.pdf(\?|$)/i.test(effectiveUrl)))
   );
   const isDirectEmbeddable = Boolean(
     effectiveUrl &&
-      (storedFileId ||
-        effectiveUrl.match(/\.pdf(\?|$)/i) ||
+      (isStoredPdf ||
+        /\.pdf(\?|$)/i.test(effectiveUrl) ||
         effectiveUrl.includes('?alt=media'))
   );
 
@@ -864,13 +909,51 @@ export function MaterialViewer({
             />
           ) : isDirectVideo ? (
             <video
+              key={effectiveUrl}
               controls
+              playsInline
               className="w-full h-full max-h-[70vh] rounded-xl shadow-2xl"
               onError={() => setLoadError(true)}
             >
               <source src={effectiveUrl} type={storedFile?.mimeType} />
               Your browser does not support the video tag.
             </video>
+          ) : isStoredNonEmbeddableDoc && storedFile ? (
+            <div className="text-center p-8 max-w-md w-full bg-card border border-border rounded-2xl shadow-xl space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
+                <FileText size={28} />
+              </div>
+              <div className="space-y-1.5">
+                <h4 className="text-lg font-bold text-foreground break-words">
+                  {storedFile.fileName}
+                </h4>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {formatModalFileSize(storedFile.sizeBytes)} · Ready to download or open
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Word documents and EPUB books download directly to your device for offline reading.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <a
+                  href={effectiveUrl}
+                  download={storedFile.fileName}
+                  className="flex-1 py-3 px-4 bg-primary text-primary-foreground rounded-xl font-semibold text-xs text-center flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                >
+                  <Download size={14} />
+                  Download File
+                </a>
+                <a
+                  href={effectiveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-3 px-4 bg-muted border border-border text-foreground rounded-xl font-semibold text-xs text-center flex items-center justify-center gap-2 hover:bg-muted/80 transition-colors"
+                >
+                  <ExternalLink size={14} />
+                  Open in Tab
+                </a>
+              </div>
+            </div>
           ) : (
             <iframe
               src={
@@ -986,7 +1069,39 @@ function StatCard({ title, value, icon }: { title: string; value: string; icon: 
   );
 }
 
-function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: (msg: string) => void }) {
+function formatModalFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function deriveModalTitleFromFilename(name: string): string {
+  return name
+    .replace(/\.[^/.]+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+}
+
+interface MentorStagedCourseUpload {
+  localId: string;
+  title: string;
+  type: 'video' | 'pdf';
+  url: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+function UploadModal({
+  existingMaterials = [],
+  onClose,
+  onSuccess,
+}: {
+  existingMaterials?: Material[];
+  onClose: () => void;
+  onSuccess?: (msg: string) => void;
+}) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState<'video' | 'book' | 'pdf' | 'course'>('video');
@@ -996,18 +1111,78 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const courseFileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [uploadType, setUploadType] = useState<'link' | 'file'>('link');
+  const [uploadType, setUploadType] = useState<'link' | 'file'>('file');
+  const [uploadedFileMeta, setUploadedFileMeta] = useState<{
+    name: string;
+    size: number;
+    backend?: string;
+  } | null>(null);
+  const [maxUploadMb, setMaxUploadMb] = useState(12);
+  const [courseUploads, setCourseUploads] = useState<MentorStagedCourseUpload[]>([]);
+  const [selectedExistingIds, setSelectedExistingIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    isFirebaseStorageAvailable()
+      .then((avail) => {
+        if (active) setMaxUploadMb(avail ? 50 : 12);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const subjectExistingMaterials = existingMaterials.filter((m) => m.subject === subject);
+
+  const handleTypeSwitch = (nextType: 'video' | 'book' | 'pdf' | 'course') => {
+    setType(nextType);
+    setUploadError(null);
+    setUrl('');
+    setUploadedFileMeta(null);
+    setProgress(0);
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || type === 'course') return;
     setUploadError(null);
 
-    if (file.size > 50 * 1024 * 1024) {
-      setUploadError('File size exceeds 50MB limit. Please paste a cloud link instead.');
+    const maxBytes = maxUploadMb * 1024 * 1024;
+    if (file.size <= 0) {
+      setUploadError('The selected file appears empty.');
+      return;
+    }
+    if (file.size > maxBytes) {
+      setUploadError(
+        `File size (${formatModalFileSize(file.size)}) exceeds the ${maxUploadMb} MB local upload limit. Use a smaller file or switch to URL Link.`
+      );
+      return;
+    }
+
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    const isVideo =
+      file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogg)$/i.test(file.name);
+    const isDoc =
+      isPdf ||
+      /\.(doc|docx|epub)$/i.test(file.name) ||
+      file.type.includes('word') ||
+      file.type.includes('epub');
+
+    if (type === 'video' && !isVideo) {
+      setUploadError('Please select a video file (.mp4, .webm, .mov).');
+      return;
+    }
+    if (type === 'pdf' && !isPdf) {
+      setUploadError('Please select a PDF document (.pdf).');
+      return;
+    }
+    if (type === 'book' && !isDoc) {
+      setUploadError('Please select a PDF, EPUB, or Word (.doc/.docx) file.');
       return;
     }
 
@@ -1017,24 +1192,95 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
       type === 'video' ? 'video' : type === 'pdf' ? 'pdf' : 'book';
 
     try {
-      const { url: uploadedUrl } = await uploadStudyFile(file, kind, setProgress);
+      const { url: uploadedUrl, backend } = await uploadStudyFile(file, kind, setProgress);
       setUrl(uploadedUrl);
+      setUploadedFileMeta({ name: file.name, size: file.size, backend });
+      if (!title.trim()) {
+        setTitle(deriveModalTitleFromFilename(file.name));
+      }
       setProgress(100);
     } catch (err: any) {
       console.error('Upload error:', err);
-      setUploadError(err?.message || 'File upload failed. Please paste a direct https:// link instead.');
+      setUploadError(
+        err?.message || 'File upload failed. Please try a smaller file or paste an https:// link.'
+      );
       setProgress(0);
     } finally {
       setUploading(false);
     }
   };
 
+  const handleCourseFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setUploadError(null);
+    setUploading(true);
+    const maxBytes = maxUploadMb * 1024 * 1024;
+
+    try {
+      for (const file of files) {
+        if (file.size <= 0) {
+          throw new Error(`"${file.name}" is empty.`);
+        }
+        if (file.size > maxBytes) {
+          throw new Error(
+            `"${file.name}" (${formatModalFileSize(file.size)}) exceeds the ${maxUploadMb} MB local upload limit.`
+          );
+        }
+        const isVideo =
+          file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogg)$/i.test(file.name);
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        if (!isVideo && !isPdf) {
+          throw new Error(`"${file.name}" is not a supported PDF or video file.`);
+        }
+        const detectedType: 'video' | 'pdf' = isVideo ? 'video' : 'pdf';
+        setProgress(0);
+        const { url: downloadUrl } = await uploadStudyFile(file, detectedType, setProgress);
+        setCourseUploads((prev) => [
+          ...prev,
+          {
+            localId: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: deriveModalTitleFromFilename(file.name) || file.name,
+            type: detectedType,
+            url: downloadUrl,
+            fileName: file.name,
+            sizeBytes: file.size,
+          },
+        ]);
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Unable to upload course file.');
+    } finally {
+      setUploading(false);
+      setProgress(0);
+    }
+  };
+
+  const toggleExistingMaterial = (id: string) => {
+    setSelectedExistingIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploadError(null);
 
+    if (uploading) {
+      setUploadError('Please wait for the active file upload to finish.');
+      return;
+    }
+
     if (!title.trim() || !description.trim() || (!url.trim() && type !== 'course')) {
-      setUploadError('All required fields must be filled in.');
+      setUploadError(
+        !title.trim() || !description.trim()
+          ? 'Please enter both a heading and summary.'
+          : uploadType === 'file'
+            ? 'Please upload a local file from your device first.'
+            : 'Please paste a valid resource URL.'
+      );
       return;
     }
 
@@ -1042,15 +1288,27 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
       setUploadError('Resource URL must start with http:// or https://');
       return;
     }
-    
+
     setLoading(true);
     try {
       if (type === 'course') {
+        const createdMaterialIds: string[] = [];
+        for (const item of courseUploads) {
+          const matId = await dbService.createMaterial({
+            title: item.title.trim() || item.fileName,
+            description: `${title.trim()} · Course ${item.type === 'video' ? 'video lesson' : 'PDF handout'}`.slice(0, 1000),
+            type: item.type,
+            subject,
+            url: item.url,
+          });
+          createdMaterialIds.push(matId);
+        }
+        const combinedIds = Array.from(new Set([...selectedExistingIds, ...createdMaterialIds]));
         await dbService.createCourse({
           title,
           description,
           subject,
-          materialIds: []
+          materialIds: combinedIds,
         });
       } else {
         await dbService.createMaterial({
@@ -1058,7 +1316,7 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
           description,
           type,
           subject,
-          url
+          url,
         });
       }
       onSuccess?.(`${type === 'course' ? 'Course' : 'Material'} "${title.trim()}" published.`);
@@ -1075,9 +1333,16 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
     }
   };
 
+  const acceptAttr =
+    type === 'video'
+      ? 'video/*,.mp4,.webm,.mov,.m4v'
+      : type === 'pdf'
+        ? '.pdf,application/pdf'
+        : '.pdf,.doc,.docx,.epub,application/pdf';
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 sm:p-6">
-       <motion.div 
+       <motion.div
          initial={{ opacity: 0, scale: 0.95 }}
          animate={{ opacity: 1, scale: 1 }}
          className="max-w-2xl w-full bg-card border border-border p-5 sm:p-10 rounded-3xl sm:rounded-[3rem] shadow-2xl space-y-6 sm:space-y-8 max-h-[95vh] sm:max-h-[90vh] overflow-y-auto custom-scrollbar"
@@ -1085,7 +1350,7 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
           <div className="flex items-center justify-between">
              <div>
                <h2 className="text-xl sm:text-3xl font-black italic tracking-tight">Broadcast Resource</h2>
-               <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 font-medium italic">Distribute new data to student nodes</p>
+               <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 font-medium italic">Upload local files directly or link external HTTPS assets</p>
              </div>
              <div className="flex flex-col items-end">
                 <ShieldCheck className="text-primary mb-1 shrink-0" size={20} />
@@ -1106,7 +1371,7 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setType(t)}
+                    onClick={() => handleTypeSwitch(t)}
                     className={cn(
                       "flex-1 py-2 sm:py-3 rounded-xl text-[8px] sm:text-[10px] font-black uppercase tracking-widest transition-all",
                       type === t ? "bg-background shadow-sm text-primary" : "text-muted-foreground hover:bg-muted"
@@ -1121,9 +1386,12 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
                <div className="space-y-3">
                   <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Research Field</label>
                   <div className="relative">
-                    <select 
-                      value={subject} 
-                      onChange={e => setSubject(e.target.value as any)}
+                    <select
+                      value={subject}
+                      onChange={e => {
+                        setSubject(e.target.value as any);
+                        setSelectedExistingIds([]);
+                      }}
                       className="w-full bg-muted/30 border border-border rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-primary/20 appearance-none font-bold text-sm"
                     >
                       <option value="physics">Physics</option>
@@ -1151,12 +1419,12 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
              <div className="space-y-3">
                 <div className="flex justify-between items-end ml-1">
                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Material Heading</label>
-                   <span className={cn("text-[9px] font-bold", title.length > 40 ? "text-red-500" : "text-muted-foreground")}>{title.length}/50</span>
+                   <span className={cn("text-[9px] font-bold", title.length > 90 ? "text-red-500" : "text-muted-foreground")}>{title.length}/100</span>
                 </div>
-                <input 
-                  type="text" 
-                  value={title} 
-                  maxLength={50}
+                <input
+                  type="text"
+                  value={title}
+                  maxLength={100}
                   onChange={e => setTitle(e.target.value)}
                   className="w-full bg-muted/30 border border-border rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-primary/20 font-bold text-sm"
                   placeholder="e.g. Advanced Quantum Mechanics"
@@ -1166,45 +1434,54 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
              <div className="space-y-3">
                 <div className="flex justify-between items-end ml-1">
                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Abstract / Summary</label>
-                   <span className={cn("text-[9px] font-bold", description.length > 450 ? "text-red-500" : "text-muted-foreground")}>{description.length}/500</span>
+                   <span className={cn("text-[9px] font-bold", description.length > 900 ? "text-red-500" : "text-muted-foreground")}>{description.length}/1000</span>
                 </div>
-                <textarea 
-                  value={description} 
-                  maxLength={500}
+                <textarea
+                  value={description}
+                  maxLength={1000}
                   onChange={e => setDescription(e.target.value)}
-                  className="w-full bg-muted/30 border border-border rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-primary/20 h-32 font-medium text-sm leading-relaxed"
+                  className="w-full bg-muted/30 border border-border rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-primary/20 h-28 font-medium text-sm leading-relaxed"
                   placeholder="Provide essential context for this unit..."
                 />
              </div>
 
-             {type !== 'course' && (
+             {type !== 'course' ? (
                <div className="space-y-4">
                   <div className="flex items-center justify-between ml-1">
                     <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Source Protocol</label>
                     <div className="flex gap-4">
-                       <button 
-                         type="button" 
-                         onClick={() => setUploadType('link')}
-                         className={cn("text-[9px] font-black uppercase tracking-widest transition-colors", uploadType === 'link' ? "text-primary" : "text-muted-foreground hover:text-foreground")}
-                       >
-                         URL Link
-                       </button>
-                       <button 
-                         type="button" 
-                         onClick={() => setUploadType('file')}
+                       <button
+                         type="button"
+                         onClick={() => {
+                           setUploadType('file');
+                           setUploadError(null);
+                         }}
                          className={cn("text-[9px] font-black uppercase tracking-widest transition-colors", uploadType === 'file' ? "text-primary" : "text-muted-foreground hover:text-foreground")}
                        >
                          Local File
+                       </button>
+                       <button
+                         type="button"
+                         onClick={() => {
+                           setUploadType('link');
+                           setUploadError(null);
+                         }}
+                         className={cn("text-[9px] font-black uppercase tracking-widest transition-colors", uploadType === 'link' ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+                       >
+                         URL Link
                        </button>
                     </div>
                   </div>
 
                   {uploadType === 'link' ? (
                     <div className="relative">
-                      <input 
-                        type="text" 
-                        value={url} 
-                        onChange={e => setUrl(e.target.value)}
+                      <input
+                        type="url"
+                        value={url}
+                        onChange={e => {
+                          setUrl(e.target.value);
+                          setUploadedFileMeta(null);
+                        }}
                         className="w-full bg-muted/30 border border-border rounded-2xl px-5 py-4 outline-none focus:ring-2 focus:ring-primary/20 font-mono text-xs tracking-tight"
                         placeholder="https://cloud.storage/path/to/asset"
                       />
@@ -1212,59 +1489,83 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {url ? (
-                        <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl flex items-center justify-between">
-                           <div className="flex items-center gap-3">
-                             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                               {type === 'video' ? <Video size={18} /> : <BookIcon size={18} />}
+                      {url && uploadedFileMeta ? (
+                        <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl flex items-center justify-between gap-3">
+                           <div className="flex items-center gap-3 min-w-0">
+                             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                               {type === 'video' ? <Video size={18} /> : type === 'pdf' ? <FileText size={18} /> : <BookIcon size={18} />}
                              </div>
-                             <div>
-                                <p className="text-xs font-bold truncate w-40">Asset Loaded Successfully</p>
-                                <p className="text-[8px] text-emerald-600 font-black uppercase tracking-widest">Storage Linked</p>
+                             <div className="min-w-0">
+                                <p className="text-xs font-bold truncate">{uploadedFileMeta.name}</p>
+                                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tabular-nums mt-0.5">
+                                  Uploaded · {formatModalFileSize(uploadedFileMeta.size)}
+                                </p>
                              </div>
                            </div>
-                           <button 
-                             type="button" 
-                             onClick={() => setUrl('')}
-                             className="text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:text-red-500 transition-colors"
-                           >
-                             Reset
-                           </button>
+                           <div className="flex items-center gap-3 shrink-0">
+                             <button
+                               type="button"
+                               onClick={() => fileInputRef.current?.click()}
+                               className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline"
+                             >
+                               Replace
+                             </button>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setUrl('');
+                                 setUploadedFileMeta(null);
+                                 setProgress(0);
+                               }}
+                               className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-red-500 transition-colors"
+                             >
+                               Reset
+                             </button>
+                           </div>
                         </div>
                       ) : (
-                        <div 
+                        <button
+                          type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="border-2 border-dashed border-border rounded-3xl p-10 flex flex-col items-center justify-center text-center space-y-4 hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer group"
+                          className="w-full border-2 border-dashed border-border rounded-3xl p-8 flex flex-col items-center justify-center text-center space-y-3 hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer group"
                         >
-                           <div className="w-16 h-16 rounded-[2rem] bg-muted flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-all">
-                              <Plus size={32} />
+                           <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-all">
+                              <Upload size={24} />
                            </div>
                            <div>
-                              <p className="text-sm font-bold">Select Archive to Upload</p>
-                              <p className="text-xs text-muted-foreground mt-1">Recommended: MP4, WebM, PDF (Max 50MB)</p>
+                              <p className="text-sm font-bold">
+                                Choose {type === 'video' ? 'Video' : type === 'pdf' ? 'PDF' : 'Document'} from Device
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {type === 'video'
+                                  ? `MP4, WebM, MOV (Max ${maxUploadMb} MB)`
+                                  : type === 'pdf'
+                                    ? `PDF documents (Max ${maxUploadMb} MB)`
+                                    : `PDF, EPUB, DOC/DOCX (Max ${maxUploadMb} MB)`}
+                              </p>
                            </div>
-                        </div>
+                        </button>
                       )}
-                      
-                      <input 
-                        type="file" 
-                        ref={fileInputRef} 
-                        className="hidden" 
+
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        className="hidden"
                         onChange={handleFileChange}
-                        accept={type === 'video' ? "video/*" : ".pdf,.doc,.docx"}
+                        accept={acceptAttr}
                       />
 
                       {uploading && (
-                        <div className="p-6 bg-muted/20 border border-border rounded-3xl space-y-4">
+                        <div className="p-5 bg-muted/20 border border-border rounded-2xl space-y-3">
                           <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
                             <span className="flex items-center gap-2">
-                               <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
-                               Transmitting Data...
+                               <span className="w-2 h-2 rounded-full bg-primary animate-ping inline-block" />
+                               Uploading Local File...
                             </span>
-                            <span className="text-primary">{progress}%</span>
+                            <span className="text-primary tabular-nums">{progress}%</span>
                           </div>
                           <div className="h-2 w-full bg-primary/10 rounded-full overflow-hidden">
-                            <motion.div 
+                            <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${progress}%` }}
                               className="h-full bg-primary"
@@ -1275,20 +1576,137 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess?: 
                     </div>
                   )}
                   <p className="text-[9px] text-muted-foreground ml-1 italic opacity-60">
-                    * Protocol Notice: Using direct URLs to existing assets is often more efficient for large-scale distribution.
+                    * Local files up to {maxUploadMb} MB upload directly to LearNova Storage and work across all student devices.
                   </p>
+               </div>
+             ) : (
+               <div className="space-y-4 pt-2 border-t border-border">
+                 <div className="flex items-center justify-between gap-2">
+                   <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                     Upload Course PDFs &amp; Videos (Optional)
+                   </label>
+                   <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                     {courseUploads.length} attached
+                   </span>
+                 </div>
+
+                 <input
+                   ref={courseFileInputRef}
+                   type="file"
+                   multiple
+                   accept=".pdf,application/pdf,video/*,.mp4,.webm,.mov,.m4v"
+                   onChange={handleCourseFileChange}
+                   className="hidden"
+                 />
+
+                 {uploading ? (
+                   <div className="p-4 rounded-2xl bg-muted/40 border border-border space-y-2">
+                     <div className="flex items-center justify-between text-xs">
+                       <span className="font-semibold">Uploading course file...</span>
+                       <span className="font-bold text-primary tabular-nums">{progress}%</span>
+                     </div>
+                     <div className="h-2 bg-primary/10 rounded-full overflow-hidden">
+                       <div
+                         className="h-full bg-primary transition-all duration-200"
+                         style={{ width: `${progress}%` }}
+                       />
+                     </div>
+                   </div>
+                 ) : (
+                   <button
+                     type="button"
+                     onClick={() => courseFileInputRef.current?.click()}
+                     className="w-full p-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors flex items-center justify-center gap-2 text-xs font-semibold"
+                   >
+                     <Upload size={16} className="text-primary shrink-0" />
+                     <span>Upload PDF or Video files from device (Max {maxUploadMb} MB each)</span>
+                   </button>
+                 )}
+
+                 {courseUploads.length > 0 && (
+                   <div className="divide-y divide-border border border-border rounded-2xl bg-muted/10">
+                     {courseUploads.map((item) => (
+                       <div key={item.localId} className="p-3 flex items-center justify-between gap-3">
+                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                           <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shrink-0">
+                             {item.type === 'video' ? <Video size={14} /> : <FileText size={14} />}
+                           </div>
+                           <div className="min-w-0 flex-1 space-y-1">
+                             <input
+                               type="text"
+                               value={item.title}
+                               maxLength={100}
+                               onChange={(e) =>
+                                 setCourseUploads((prev) =>
+                                   prev.map((row) =>
+                                     row.localId === item.localId ? { ...row, title: e.target.value } : row
+                                   )
+                                 )
+                               }
+                               aria-label="Course module title"
+                               className="w-full px-2.5 py-1 bg-background border border-border rounded-lg text-xs font-medium"
+                             />
+                             <p className="text-[11px] text-muted-foreground truncate tabular-nums">
+                               {item.type.toUpperCase()} · {formatModalFileSize(item.sizeBytes)} · {item.fileName}
+                             </p>
+                           </div>
+                         </div>
+                         <button
+                           type="button"
+                           onClick={() =>
+                             setCourseUploads((prev) => prev.filter((row) => row.localId !== item.localId))
+                           }
+                           aria-label="Remove staged file"
+                           className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-muted shrink-0"
+                         >
+                           <Trash2 size={14} />
+                         </button>
+                       </div>
+                     ))}
+                   </div>
+                 )}
+
+                 {subjectExistingMaterials.length > 0 && (
+                   <div className="space-y-2">
+                     <div className="flex items-center justify-between gap-2">
+                       <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                         Link Existing {subject} Materials (Optional)
+                       </span>
+                       <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                         {selectedExistingIds.length} selected
+                       </span>
+                     </div>
+                     <div className="max-h-36 overflow-y-auto divide-y divide-border border border-border rounded-2xl bg-muted/10">
+                       {subjectExistingMaterials.map((mat) => (
+                         <label
+                           key={mat.id}
+                           className="px-3 py-2 flex items-center gap-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
+                         >
+                           <input
+                             type="checkbox"
+                             checked={selectedExistingIds.includes(mat.id)}
+                             onChange={() => toggleExistingMaterial(mat.id)}
+                             className="rounded border-border"
+                           />
+                           <span className="text-xs font-medium truncate flex-1">{mat.title}</span>
+                           <span className="text-[10px] text-muted-foreground uppercase shrink-0">{mat.type}</span>
+                         </label>
+                       ))}
+                     </div>
+                   </div>
+                 )}
                </div>
              )}
 
              <div className="flex gap-4 pt-4 border-t border-border">
-               <button 
+               <button
                   type="button"
                   onClick={onClose}
                   className="flex-1 py-5 font-black text-[10px] uppercase tracking-widest text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-2xl transition-all"
                >
                  Abort Broadcast
                </button>
-               <button 
+               <button
                   type="submit"
                   disabled={loading || uploading}
                   className="flex-1 py-5 bg-primary text-primary-foreground rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-2xl shadow-primary/30 disabled:opacity-50 hover:scale-[1.02] active:scale-[0.98] transition-all"
