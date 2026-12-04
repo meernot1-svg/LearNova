@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Lock, Presentation } from 'lucide-react';
+import { Download, FileText, Lock, Presentation } from 'lucide-react';
 import { Logo, BrandWordmark } from './Logo';
 
 export default function Footer() {
@@ -112,6 +112,16 @@ export default function Footer() {
               </a>
             </li>
             <li>
+              <a
+                href="/LearNova_Exhibition_Guide.docx"
+                download="LearNova_Exhibition_Guide.docx"
+                className="text-sky-600 dark:text-sky-400 hover:underline transition-colors inline-flex items-center gap-1.5"
+              >
+                <FileText size={12} />
+                <span>Exhibition Guide (.DOCX)</span>
+              </a>
+            </li>
+            <li>
               <Link to="/admin" className="text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1.5">
                 <Lock size={12} />
                 <span>Admin Panel</span>
@@ -138,6 +148,14 @@ export default function Footer() {
           >
             <Download size={13} />
             <span>Download PPT</span>
+          </a>
+          <a
+            href="/LearNova_Exhibition_Guide.docx"
+            download="LearNova_Exhibition_Guide.docx"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 text-xs font-semibold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20 transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileText size={13} />
+            <span>Guide (.DOCX)</span>
           </a>
           <Link
             to="/admin"

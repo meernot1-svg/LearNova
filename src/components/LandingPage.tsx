@@ -10,6 +10,7 @@ import {
   Dna,
   Download,
   FileCheck2,
+  FileText,
   FlaskConical,
   Mic,
   Presentation,
@@ -123,10 +124,19 @@ export default function LandingPage() {
               <a
                 href="/LearNova_Presentation.pptx"
                 download="LearNova_Presentation.pptx"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 font-semibold text-sm text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 font-semibold text-sm text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer"
               >
                 <Presentation size={16} />
                 <span>Project PPT (26 Slides)</span>
+                <Download size={14} />
+              </a>
+              <a
+                href="/LearNova_Exhibition_Guide.docx"
+                download="LearNova_Exhibition_Guide.docx"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 font-semibold text-sm text-sky-600 dark:text-sky-300 hover:bg-sky-500/20 transition-colors cursor-pointer"
+              >
+                <FileText size={16} />
+                <span>Exhibition Guide (.DOCX)</span>
                 <Download size={14} />
               </a>
             </div>

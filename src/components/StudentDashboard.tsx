@@ -852,6 +852,16 @@ export default function StudentDashboard() {
             <span>Project PPT</span>
           </a>
 
+          <a
+            href="/LearNova_Exhibition_Guide.docx"
+            download="LearNova_Exhibition_Guide.docx"
+            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            title="Download Complete School Exhibition Code Guide & 150 Q&As (.docx)"
+          >
+            <FileText size={16} className="text-sky-500" />
+            <span>Guide (.DOCX)</span>
+          </a>
+
           <button
             type="button"
             onClick={() => {
