@@ -86,11 +86,40 @@
 @keyframes settleIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes ambientDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(12px, -10px, 0) scale(1.06);
+    opacity: 0.8;
+  }
+}
+
+@keyframes shimmerSweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-18deg);
   }
 }
 
@@ -110,6 +139,23 @@
     animation: settleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  .animate-float-gentle {
+    animation: floatGentle 4.8s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .animate-ambient-drift {
+    animation: ambientDrift 12s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .hero-grid-bg {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
   .lumi-glow-pulse {
     animation: lumiGlowPulse 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     will-change: transform, opacity;
@@ -121,13 +167,40 @@
   }
 
   .surface-interactive {
-    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 0.2s ease;
   }
   .surface-interactive:hover {
-    transform: translate3d(0, -2px, 0);
+    transform: translate3d(0, -3px, 0);
   }
   .surface-interactive:active {
-    transform: translate3d(0, 0, 0) scale(0.99);
+    transform: translate3d(0, 0, 0) scale(0.985);
+  }
+
+  .btn-press {
+    transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, background-color 0.16s ease;
+  }
+  .btn-press:hover {
+    transform: translate3d(0, -1px, 0);
+  }
+  .btn-press:active {
+    transform: translate3d(0, 0, 0) scale(0.975);
+  }
+
+  .cta-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    transform: translateX(-140%) skewX(-18deg);
+    pointer-events: none;
+  }
+  .cta-shimmer:hover::after {
+    animation: shimmerSweep 0.72s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .scrollbar-hide::-webkit-scrollbar {

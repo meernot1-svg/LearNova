@@ -183,61 +183,72 @@ export default function SubjectView() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-border">
+      <motion.header
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-border"
+      >
         <div>
-          <div className="flex items-center gap-3 mb-4">
-            <div className="p-3 rounded-2xl bg-card border border-border shadow-sm">
-              <subjectMeta.icon className={subjectMeta.color} size={32} />
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight">{subjectMeta.label}</h1>
+          <div className="flex items-center gap-3.5 mb-3">
+            <motion.div
+              whileHover={{ scale: 1.06, rotate: -3 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+              className="p-3 rounded-2xl bg-card border border-border shadow-sm"
+            >
+              <subjectMeta.icon className={subjectMeta.color} size={30} />
+            </motion.div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{subjectMeta.label}</h1>
           </div>
-          <p className="text-muted-foreground max-w-xl">
+          <p className="text-muted-foreground max-w-xl text-sm sm:text-base">
             Explore curated study resources alongside interactive 3D simulations, equations, and hands-on lab modules for{' '}
             {subjectMeta.label}.
           </p>
         </div>
 
-        <div className="flex flex-wrap bg-muted p-1 rounded-2xl overflow-hidden self-start md:self-auto gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('content')}
-            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
-              activeTab === 'content'
-                ? 'bg-background text-primary shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Learning Materials
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('tool')}
-            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all cursor-pointer ${
-              activeTab === 'tool'
-                ? 'bg-background text-primary shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {subjectMeta.toolLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('formula')}
-            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'formula'
-                ? 'bg-background text-primary shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Sigma size={15} />
-            <span>Formula Studio</span>
-          </button>
+        <div className="flex flex-wrap bg-muted/80 border border-border/60 p-1 rounded-2xl self-start md:self-auto gap-1">
+          {(
+            [
+              { id: 'content', label: 'Learning Materials' },
+              { id: 'tool', label: subjectMeta.toolLabel },
+              { id: 'formula', label: 'Formula Studio', icon: Sigma },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            const TabIcon = 'icon' in tab ? tab.icon : null;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'relative px-4 py-2 text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer z-10',
+                  active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="subject-main-tab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-background rounded-xl shadow-sm border border-border/60 -z-10"
+                  />
+                )}
+                {TabIcon && <TabIcon size={15} />}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
-      </header>
+      </motion.header>
 
       {/* Biology-only Cell & Microscopy Launch Bar */}
       {id === 'biology' && (
-        <div className="bg-card border border-border rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="bg-card border border-border rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm surface-interactive"
+        >
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-green-600 dark:text-green-400">
               <Dna size={15} />
@@ -257,7 +268,7 @@ export default function SubjectView() {
                 setBioSubLab('cell');
                 setActiveTab('tool');
               }}
-              className="px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all btn-press cursor-pointer"
             >
               Cell 3D Explorer
             </button>
@@ -267,7 +278,7 @@ export default function SubjectView() {
                 setBioSubLab('build-cell');
                 setActiveTab('tool');
               }}
-              className="px-3.5 py-2 rounded-xl border border-teal-500/40 bg-teal-500/10 text-teal-600 dark:text-teal-300 hover:bg-teal-500 hover:text-white text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl border border-teal-500/40 bg-teal-500/10 text-teal-600 dark:text-teal-300 hover:bg-teal-500 hover:text-white text-xs font-bold transition-all btn-press cursor-pointer"
             >
               Build a Cell
             </button>
@@ -277,12 +288,12 @@ export default function SubjectView() {
                 setBioSubLab('wetlab');
                 setActiveTab('tool');
               }}
-              className="px-3.5 py-2 rounded-xl bg-green-600 text-white hover:bg-green-500 text-xs font-bold transition-all"
+              className="px-3.5 py-2 rounded-xl bg-green-600 text-white hover:bg-green-500 text-xs font-bold transition-all btn-press cursor-pointer"
             >
               Microscope &amp; Lab Bench
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
 
       <AnimatePresence mode="wait">
@@ -624,12 +635,19 @@ function SubLabSwitcher({
             type="button"
             onClick={() => onChange(item.id)}
             className={cn(
-              'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap',
+              'relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer z-10',
               active
-                ? 'bg-primary text-primary-foreground shadow-sm'
+                ? 'text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
             )}
           >
+            {active && (
+              <motion.span
+                layoutId="subject-sublab-tab"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-primary rounded-xl shadow-sm -z-10"
+              />
+            )}
             <Icon size={14} />
             <span>{item.label}</span>
           </button>
@@ -641,13 +659,18 @@ function SubLabSwitcher({
 
 function MaterialCard({ material, onOpen }: { material: Material; onOpen: () => void }) {
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -3 }}
+      whileTap={{ scale: 0.99 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       onClick={onOpen}
-      className="group bg-card border border-border rounded-2xl p-6 hover:border-primary hover:shadow-xl transition-all cursor-pointer"
+      className="group bg-card border border-border rounded-2xl p-6 hover:border-primary/60 hover:shadow-xl transition-all cursor-pointer"
     >
       <div className="flex items-start justify-between mb-6">
         <div
-          className={`p-3 rounded-xl ${
+          className={`p-3 rounded-xl transition-transform duration-300 group-hover:scale-105 ${
             material.type === 'video'
               ? 'bg-blue-500/10 text-blue-500'
               : material.type === 'pdf'
@@ -657,7 +680,7 @@ function MaterialCard({ material, onOpen }: { material: Material; onOpen: () => 
         >
           {material.type === 'video' ? <Video size={24} /> : <BookIcon size={24} />}
         </div>
-        <div className="p-2 rounded-lg hover:bg-muted transition-colors">
+        <div className="p-2 rounded-lg text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
           {material.type === 'video' ? <PlayCircle size={20} /> : <Download size={20} />}
         </div>
       </div>
@@ -667,8 +690,8 @@ function MaterialCard({ material, onOpen }: { material: Material; onOpen: () => 
       <p className="text-sm text-muted-foreground line-clamp-2 mb-6 leading-relaxed">
         {material.description}
       </p>
-      <div className="flex items-center justify-between pt-6 border-t border-border">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+      <div className="flex items-center justify-between pt-5 border-t border-border">
+        <span className="text-[11px] font-medium text-muted-foreground">
           Shared on{' '}
           {material.createdAt
             ? new Date(
@@ -678,10 +701,10 @@ function MaterialCard({ material, onOpen }: { material: Material; onOpen: () => 
         </span>
         <ChevronRight
           size={16}
-          className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+          className="text-primary opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all"
         />
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -697,20 +720,28 @@ function StaticTopicCard({
   onExplore: () => void;
 }) {
   return (
-    <div className="p-8 bg-card border border-border rounded-3xl group hover:border-primary/50 transition-all shadow-sm">
-      <div className="mb-6 w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-        {icon}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className="p-8 bg-card border border-border rounded-3xl group hover:border-primary/50 hover:shadow-lg transition-all shadow-sm flex flex-col justify-between"
+    >
+      <div>
+        <div className="mb-6 w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+          <div className="transition-transform group-hover:scale-110">{icon}</div>
+        </div>
+        <h3 className="text-xl font-bold mb-3">{title}</h3>
+        <p className="text-muted-foreground leading-relaxed text-sm mb-6">{description}</p>
       </div>
-      <h3 className="text-xl font-bold mb-3">{title}</h3>
-      <p className="text-muted-foreground leading-relaxed text-sm mb-6">{description}</p>
       <button
         type="button"
         onClick={onExplore}
-        className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary hover:gap-3 transition-all"
+        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary hover:gap-3 transition-all cursor-pointer self-start"
       >
         <span>Explore Module</span>
         <ChevronRight size={14} />
       </button>
-    </div>
+    </motion.div>
   );
 }

@@ -27,8 +27,13 @@ export default function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border transition-colors">
-      <div className="px-6 md:px-12 h-20 flex items-center justify-between">
+    <motion.header
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+      className="sticky top-0 z-50 bg-background/85 backdrop-blur-lg border-b border-border transition-colors"
+    >
+      <div className="px-6 md:px-12 h-20 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
            <Link to="/" className="flex items-center gap-3 font-black text-2xl tracking-tight group whitespace-nowrap shrink-0">
               <Logo className="w-10 h-10 group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300 shadow-lg shadow-primary/20 text-primary" />
@@ -36,14 +41,14 @@ export default function Header() {
            </Link>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-4 md:gap-6">
+        <div className="flex items-center gap-2 sm:gap-4 md:gap-5">
           <PWAInstallButton />
 
           <select
             aria-label="Language"
             value={language}
             onChange={(e) => setLanguage(e.target.value as AppLanguage)}
-            className="hidden sm:block bg-muted/60 border border-border rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-foreground cursor-pointer"
+            className="hidden sm:block bg-muted/60 border border-border rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-foreground cursor-pointer hover:border-primary/40 transition-colors"
             title="Select Study & AI Language"
           >
             {LANGUAGE_OPTIONS.map((opt) => (
@@ -68,7 +73,7 @@ export default function Header() {
                   }}
                   aria-label={`${opt.id.charAt(0).toUpperCase() + opt.id.slice(1)} Mode`}
                   aria-pressed={active}
-                  className={`relative p-2 rounded-full transition-colors ${
+                  className={`relative p-2 rounded-full transition-colors cursor-pointer ${
                     active
                       ? 'text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
@@ -95,17 +100,19 @@ export default function Header() {
           </div>
 
           {!user ? (
-            <div className="flex items-center gap-1 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
+                type="button"
                 onClick={() => navigate('/login')}
-                className="flex items-center gap-1 px-2.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium hover:text-primary transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer btn-press"
               >
                 <LogIn size={16} />
                 <span className="hidden xs:inline">Sign In</span>
               </button>
               <button
+                type="button"
                 onClick={() => navigate('/login')}
-                className="flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/10"
+                className="flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold bg-primary text-primary-foreground rounded-xl hover:opacity-95 shadow-md shadow-primary/15 whitespace-nowrap shrink-0 cursor-pointer btn-press cta-shimmer"
               >
                 <UserPlus size={16} />
                 <span>Join</span>
@@ -113,18 +120,21 @@ export default function Header() {
             </div>
           ) : (
             <div className="flex items-center gap-2 sm:gap-4">
-              <Link to="/dashboard" className="text-sm font-bold hover:text-primary transition-colors flex items-center gap-2 max-w-[120px] sm:max-w-[200px]">
-                <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 border border-primary/20">
+              <Link to="/dashboard" className="text-sm font-bold hover:text-primary transition-colors flex items-center gap-2.5 max-w-[140px] sm:max-w-[220px] group">
+                <div className="w-8 h-8 rounded-full bg-primary/12 text-primary flex items-center justify-center font-bold text-xs shrink-0 border border-primary/25 group-hover:scale-105 transition-transform">
                   {profile?.displayName ? profile.displayName[0].toUpperCase() : 'U'}
                 </div>
-                <span className="truncate hidden xs:inline max-w-[80px] sm:max-w-none">{profile?.displayName || user.email?.split('@')[0]}</span>
-                <span className="text-[9px] opacity-60 bg-muted px-1.5 py-0.5 rounded-full capitalize shrink-0 hidden md:inline">
-                  {profile?.role}
-                </span>
+                <span className="truncate hidden xs:inline max-w-[90px] sm:max-w-none">{profile?.displayName || user.email?.split('@')[0]}</span>
+                {profile?.role && (
+                  <span className="text-[11px] font-medium text-muted-foreground capitalize shrink-0 hidden md:inline">
+                    · {profile.role}
+                  </span>
+                )}
               </Link>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="p-2 rounded-full hover:bg-red-500/10 text-red-500 transition-colors"
+                className="p-2 rounded-xl hover:bg-red-500/10 text-red-500 transition-colors cursor-pointer btn-press"
                 title="Logout"
               >
                 <LogOut size={18} />
@@ -133,6 +143,6 @@ export default function Header() {
           )}
         </div>
       </div>
-    </header>
+    </motion.header>
   );
 }

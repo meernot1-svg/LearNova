@@ -816,7 +816,12 @@ export default function StudentDashboard() {
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-12">
       {/* Workspace Header */}
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-border">
+      <motion.header
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-border"
+      >
         <div className="space-y-1.5 min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-balance">
             Welcome back, {profile?.displayName || 'Student'}
@@ -836,7 +841,7 @@ export default function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/quiz-battle')}
-            className="px-4 py-2.5 rounded-xl bg-amber-500/12 border border-amber-500/35 text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-amber-500/12 border border-amber-500/35 text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-all btn-press flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
           >
             <Swords size={16} />
             <span>Compete</span>
@@ -847,7 +852,7 @@ export default function StudentDashboard() {
             onClick={() => {
               document.getElementById('dashboard-study-planner')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
-            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-all btn-press flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <CalendarDays size={16} className="text-primary" />
             <span>Study Planner ↓</span>
@@ -856,7 +861,7 @@ export default function StudentDashboard() {
           <button
             type="button"
             onClick={() => setShowReminders(true)}
-            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="px-4 py-2.5 rounded-xl bg-card border border-border text-sm font-medium text-foreground hover:bg-muted transition-all btn-press flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <Bell size={16} className="text-muted-foreground" />
             <span>Reminders</span>
@@ -870,13 +875,13 @@ export default function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/ai-chat')}
-            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:shadow-lg hover:shadow-primary/25 transition-all btn-press cta-shimmer flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             <MessageSquare size={16} />
             <span>Chatbot Lumi</span>
           </button>
         </div>
-      </header>
+      </motion.header>
 
       {/* 4-Column Summary KPI Strip */}
       <section aria-label="Study summary" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -935,7 +940,7 @@ export default function StudentDashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {SUBJECT_ORDER.map((subj) => {
+          {SUBJECT_ORDER.map((subj, idx) => {
             const meta = SUBJECT_META[subj];
             const Icon = meta.icon;
             const subjMaterials = effectiveMaterials.filter((m) => m.subject === subj);
@@ -944,16 +949,21 @@ export default function StudentDashboard() {
               subjMaterials.length > 0 ? Math.round((subjCompleted / subjMaterials.length) * 100) : 0;
 
             return (
-              <button
+              <motion.button
                 key={subj}
                 type="button"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -3 }}
+                whileTap={{ scale: 0.99 }}
                 onClick={() => navigate(`/subject/${subj}`)}
-                className="text-left bg-card border border-border rounded-2xl p-5 hover:border-foreground/30 hover:shadow-md surface-interactive flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
+                className="text-left bg-card border border-border rounded-2xl p-5 hover:border-foreground/30 hover:shadow-md transition-all flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <Icon size={18} className={meta.accentText} />
+                      <Icon size={18} className={cn(meta.accentText, 'transition-transform group-hover:scale-110')} />
                       <h3 className="font-semibold text-sm text-foreground truncate">
                         {meta.label}
                       </h3>
@@ -962,7 +972,7 @@ export default function StudentDashboard() {
                   </div>
                   <ChevronRight
                     size={16}
-                    className="text-muted-foreground group-hover:translate-x-0.5 transition-transform shrink-0 mt-0.5"
+                    className="text-muted-foreground group-hover:translate-x-1 transition-transform shrink-0 mt-0.5"
                   />
                 </div>
 
@@ -974,13 +984,15 @@ export default function StudentDashboard() {
                     <span>{subjPct}%</span>
                   </div>
                   <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div
-                      className={cn('h-full rounded-full transition-all duration-300', meta.barColor)}
-                      style={{ width: `${subjPct}%` }}
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${subjPct}%` }}
+                      transition={{ duration: 0.65, delay: 0.1 + idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                      className={cn('h-full rounded-full', meta.barColor)}
                     />
                   </div>
                 </div>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -2208,7 +2220,13 @@ function SummaryCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between gap-3 surface-interactive animate-settle hover:shadow-md">
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -2 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      className="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between gap-3 hover:shadow-md hover:border-foreground/20 transition-all"
+    >
       <div className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="text-xs font-medium">{label}</span>
         <span className="text-primary">{icon}</span>
@@ -2217,7 +2235,7 @@ function SummaryCard({
         <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
         <p className="text-xs text-muted-foreground truncate">{detail}</p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -2233,10 +2251,13 @@ function StudyToolButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <motion.button
       type="button"
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       onClick={onClick}
-      className="text-left bg-card border border-border rounded-xl px-4 py-3 hover:border-foreground/30 hover:shadow-md surface-interactive flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
+      className="text-left bg-card border border-border rounded-xl px-4 py-3 hover:border-foreground/30 hover:shadow-md transition-all flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group cursor-pointer"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-8 h-8 rounded-lg bg-muted group-hover:bg-primary/15 group-hover:text-primary transition-colors flex items-center justify-center text-foreground shrink-0">
@@ -2251,7 +2272,7 @@ function StudyToolButton({
         size={15}
         className="text-muted-foreground group-hover:translate-x-1 transition-transform shrink-0"
       />
-    </button>
+    </motion.button>
   );
 }
 
@@ -2272,13 +2293,13 @@ function MaterialRow({
     material.type === 'video' ? 'Video' : material.type === 'pdf' ? 'PDF' : 'Book';
 
   return (
-    <div className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="py-4 px-3 -mx-3 first:pt-2 last:pb-2 rounded-xl hover:bg-muted/35 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <button
         type="button"
         onClick={onOpen}
-        className="flex items-start gap-3.5 text-left min-w-0 flex-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+        className="flex items-start gap-3.5 text-left min-w-0 flex-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg cursor-pointer"
       >
-        <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-foreground shrink-0 mt-0.5">
+        <div className="w-10 h-10 rounded-xl bg-muted group-hover:bg-primary/12 group-hover:text-primary transition-colors flex items-center justify-center text-foreground shrink-0 mt-0.5">
           {material.type === 'video' ? (
             <Video size={18} />
           ) : material.type === 'pdf' ? (
@@ -2322,7 +2343,7 @@ function MaterialRow({
             href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors btn-press"
             title="Open resource in new tab"
             aria-label={`Open ${material.title} in new tab`}
           >
@@ -2332,7 +2353,7 @@ function MaterialRow({
           <button
             type="button"
             onClick={onOpen}
-            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors btn-press cursor-pointer"
             title="Open or download file"
             aria-label={`Open ${material.title}`}
           >
@@ -2343,7 +2364,7 @@ function MaterialRow({
           type="button"
           onClick={onOpen}
           className={cn(
-            'px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0',
+            'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all btn-press flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
             isCompleted
               ? 'bg-muted text-foreground hover:bg-muted/80'
               : 'bg-primary text-primary-foreground hover:opacity-90'
@@ -2378,9 +2399,12 @@ function ProgressBarRow({
         </span>
       </div>
       <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-        <div
-          className={cn('h-full rounded-full transition-all duration-300', barClass)}
-          style={{ width: `${pct}%` }}
+        <motion.div
+          initial={{ width: 0 }}
+          whileInView={{ width: `${pct}%` }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+          className={cn('h-full rounded-full', barClass)}
         />
       </div>
     </div>

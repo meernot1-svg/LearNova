@@ -4,8 +4,9 @@
  */
 
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { Logo } from './components/Logo';
 import { ThemeProvider } from './hooks/useTheme';
 import { LanguageProvider } from './hooks/useLanguage';
 import LandingPage from './components/LandingPage';
@@ -51,7 +52,22 @@ import BlogDetail from './components/seo-pages/BlogDetail';
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, profile, loading } = useAuth();
 
-  if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen bg-background gap-4">
+        <motion.div
+          animate={{ scale: [0.95, 1.04, 0.95], opacity: [0.8, 1, 0.8] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+          className="w-14 h-14 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center shadow-lg"
+        >
+          <Logo className="w-9 h-9 text-primary" />
+        </motion.div>
+        <p className="text-xs font-semibold text-muted-foreground tracking-wide">
+          Preparing your workspace...
+        </p>
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" />;
   if (!profile) return <Navigate to="/registration" />;
 
@@ -199,10 +215,10 @@ function AppRoutes() {
 function PageWrapper({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, y: 10, filter: 'blur(3px)' }}
+      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       className="h-full w-full"
     >
       {children}
@@ -217,17 +233,19 @@ import MiniStudyBuddy from './components/MiniStudyBuddy';
 export default function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider>
-        <LanguageProvider>
-          <AuthProvider>
-            <Router>
-              <AppRoutes />
-              <MiniStudyBuddy />
-              <ToastContainer />
-            </Router>
-          </AuthProvider>
-        </LanguageProvider>
-      </ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <Router>
+                <AppRoutes />
+                <MiniStudyBuddy />
+                <ToastContainer />
+              </Router>
+            </AuthProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

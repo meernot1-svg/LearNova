@@ -85,7 +85,7 @@ export default function MobileNavigation() {
   return (
     <>
       {/* Floating Bottom Navigation Bar for Mobile */}
-      <nav id="mobile-bottom-bar" className="lg:hidden fixed bottom-4 left-4 right-4 z-40 bg-card/90 backdrop-blur-xl border border-border shadow-2xl rounded-3xl h-20 px-4 flex items-center justify-around transition-all">
+      <nav id="mobile-bottom-bar" className="lg:hidden fixed bottom-4 left-4 right-4 z-40 bg-card/92 backdrop-blur-xl border border-border shadow-2xl rounded-3xl h-20 px-4 flex items-center justify-around transition-all">
         {navItems.map(item => {
           const isActive = location.pathname === item.to;
           return (
@@ -95,16 +95,23 @@ export default function MobileNavigation() {
               className="flex flex-col items-center justify-center flex-1 py-1 h-full relative group transition-colors hover:text-primary"
             >
               <div className={cn(
-                "relative p-2.5 rounded-2xl transition-all duration-300",
+                "relative p-2.5 rounded-2xl transition-colors duration-200 z-10",
                 isActive 
-                  ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 scale-110" 
+                  ? "text-primary-foreground" 
                   : "text-muted-foreground group-hover:bg-muted"
               )}>
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-bottom-active-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-primary rounded-2xl shadow-lg shadow-primary/25 -z-10"
+                  />
+                )}
                 <item.icon size={20} className="transition-transform group-hover:scale-105" />
               </div>
               <span className={cn(
-                "text-[10px] font-bold mt-1 tracking-tight transition-all",
-                isActive ? "text-primary font-black scale-105" : "text-muted-foreground"
+                "text-[10px] font-bold mt-1 tracking-tight transition-colors",
+                isActive ? "text-primary font-extrabold" : "text-muted-foreground"
               )}>
                 {item.label}
               </span>
@@ -121,12 +128,12 @@ export default function MobileNavigation() {
           )}
         >
           <div className={cn(
-            "p-2.5 rounded-2xl transition-all duration-300",
-            isDrawerOpen ? "bg-primary/20 text-primary scale-110" : "group-hover:bg-muted"
+            "p-2.5 rounded-2xl transition-all duration-200",
+            isDrawerOpen ? "bg-primary/15 text-primary" : "group-hover:bg-muted"
           )}>
-            <MenuIcon size={20} className="transition-transform" />
+            <MenuIcon size={20} className="transition-transform group-hover:scale-105" />
           </div>
-          <span className={cn("text-[10px] font-bold mt-1 tracking-tight", isDrawerOpen && "text-primary font-black")}>
+          <span className={cn("text-[10px] font-bold mt-1 tracking-tight", isDrawerOpen && "text-primary font-extrabold")}>
             Menu
           </span>
         </button>
@@ -150,7 +157,7 @@ export default function MobileNavigation() {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
               className="fixed right-0 top-0 bottom-0 w-full max-w-sm bg-card border-l border-border z-60 shadow-2xl flex flex-col h-screen overflow-hidden"
             >
               {/* Drawer Header */}
@@ -161,7 +168,8 @@ export default function MobileNavigation() {
                 </div>
                 <button
                   onClick={() => setIsDrawerOpen(false)}
-                  className="p-2 rounded-xl bg-muted hover:bg-border text-muted-foreground hover:text-foreground transition-all"
+                  className="p-2 rounded-xl bg-muted hover:bg-border text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                  aria-label="Close navigation menu"
                 >
                   <CloseIcon size={18} />
                 </button>
@@ -171,17 +179,14 @@ export default function MobileNavigation() {
               <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide">
                 {/* Profile Widget */}
                 {profile && (
-                  <div className="bg-muted/40 border border-border p-5 rounded-[2rem] space-y-4">
+                  <div className="bg-muted/40 border border-border p-5 rounded-3xl space-y-4">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-xl shadow-lg">
                         {profile.displayName ? profile.displayName[0] : 'U'}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-base font-black truncate">{profile.displayName}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <div className="w-2 h-2 rounded-full bg-green-500" />
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{profile.role}</p>
-                        </div>
+                        <p className="text-base font-bold truncate">{profile.displayName}</p>
+                        <p className="text-xs font-semibold text-primary capitalize mt-0.5">{profile.role} account</p>
                       </div>
                     </div>
                   </div>
@@ -290,10 +295,10 @@ export default function MobileNavigation() {
               <div className="p-6 border-t border-border bg-muted/10">
                 <button
                   onClick={handleLogout}
-                  className="flex items-center justify-center gap-2 w-full py-4 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white font-bold text-sm rounded-2xl transition-all active:scale-[0.98] mb-3"
+                  className="flex items-center justify-center gap-2 w-full py-4 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white font-semibold text-sm rounded-2xl transition-all btn-press mb-3 cursor-pointer"
                 >
                   <LogOut size={16} />
-                  <span>Logout Protocol</span>
+                  <span>Sign Out</span>
                 </button>
                 <div className="text-center">
                   <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground font-sans">
