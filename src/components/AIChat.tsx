@@ -211,8 +211,8 @@ export default function AIChat() {
     } else {
       utter.lang = isUrduOrSindhi ? 'ur-PK' : 'en-US';
     }
-    utter.rate = 0.98;
-    utter.pitch = 1.04;
+    utter.rate = 1.03;
+    utter.pitch = 1.12;
     utter.onend = () => {
       utterRef.current = null;
       setSpeakingIdx(null);

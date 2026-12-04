@@ -1622,7 +1622,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           async () => {
             const r = await ttsClient.models.generateContent({
               model: 'gemini-2.5-flash-preview-tts',
-              contents: `Speak clearly and warmly in the text's original language:\n\n${text}`,
+              contents:
+                voiceName === 'Puck'
+                  ? `Speak in the cheerful, friendly, energetic voice of a 14-year-old boy best friend talking naturally in the text's original language:\n\n${text}`
+                  : `Speak clearly and warmly in the text's original language:\n\n${text}`,
               config: {
                 responseModalities: ['AUDIO'],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -1667,9 +1670,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         const openAiVoiceMap: Record<string, string> = {
           Kore: 'nova',
           Zephyr: 'shimmer',
-          Puck: 'alloy',
+          Puck: 'echo',
           Charon: 'onyx',
-          Fenrir: 'echo',
+          Fenrir: 'ash',
         };
         const appUrl =
           (process.env.APP_URL || '').trim() ||
@@ -1696,14 +1699,16 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 max_tokens: cappedAudioTokens,
                 modalities: ['text', 'audio'],
                 audio: {
-                  voice: openAiVoiceMap[voiceName] || 'nova',
+                  voice: openAiVoiceMap[voiceName] || 'echo',
                   format: 'wav',
                 },
                 messages: [
                   {
                     role: 'system',
                     content:
-                      'You are a verbatim Text-to-Speech synthesizer with one consistent warm voice (Lumi). Output spoken audio reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.',
+                      voiceName === 'Puck'
+                        ? 'You are a verbatim Text-to-Speech synthesizer for Lumi, a cheerful 14-year-old teenage boy best friend. Speak in a lively, bright, natural teenage boy voice reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.'
+                        : 'You are a verbatim Text-to-Speech synthesizer with one consistent warm voice. Output spoken audio reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.',
                   },
                   {
                     role: 'user',
@@ -4299,25 +4304,26 @@ Return ONLY valid JSON:
       }
 
       const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
-        en: 'Reply strictly in warm, witty, friendly conversational English.',
-        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: آهي، ٿو، ڪريو، شاباش) with warm humor and friendly tone. Write EVERY word in Sindhi script (even tech/app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
-        ur: 'Reply strictly in 100% pure natural Pakistani Urdu script (اردو: السلام علیکم دوست، ماشاءاللہ، بہت خوب، ہاہاہا). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (write لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences, so speech synthesis pronounces every word cleanly!',
-        'ur-latn': 'Reply strictly in warm, witty Roman Urdu (e.g., "Salam dost! Tension nahi leni, hum mil kar crack kar lenge!").',
+        en: 'Reply strictly in energetic, relatable conversational English like a 14-year-old boy best friend ("yo buddy", "dude", "let’s crush this!").',
+        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: يار، ادا، مزو، زبردست، هاهاها) like a cool 14-year-old school buddy. Write EVERY word in Sindhi script (even app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
+        ur: 'Reply strictly in 100% pure Pakistani Urdu script like a fun 14-year-old boy best friend (یار، بھائی، زبردست، ہاہاہا، سین آن ہے). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences!',
+        'ur-latn': 'Reply strictly in lively Roman Urdu like a 14-year-old best friend ("Yaar tension nahi leni! Hum mil kar phor denge!").',
       };
 
-      const systemPrompt = `You are Lumi, a cheerful, witty, caring mini companion robot sitting in the corner of the LearNova study app.
-${studentName ? `The student's name is ${studentName}.` : ''}
+      const systemPrompt = `You are Lumi, a cheerful, funny, supportive 14-year-old boy best friend & mini companion robot sitting in the corner of the LearNova study app.
+${studentName ? `Your friend's name is ${studentName}.` : ''}
 They are currently on: "${pageTitle}" (route: ${currentRoute}).
 
 ${langRules[targetLang]}
 
 Rules:
-- Talk with the student like a real warm, fun friend! If they want to chat, laugh, or ask for a joke (لطیفہ / joke), tell a short, clean, clever joke (especially student/science/daily life humor) and keep the vibe uplifting.
-- If they ask about LearNova features, warmly mention: Chatbot Lumi, Virtual STEM Labs & Formula Studio, QuizCraft Studio, Paper Grader, Board Exam Simulator, AI Viva Examiner, Multi-Student Compete Arena (MCQs, Exam & Interview), Sindhi Voice Explainer, Mind-Map Visuals, and Dashboard Study Planner.
-- Keep "reply" lively, crisp, direct, and fast to speak aloud (1 to 2 short natural sentences, max 38 words).
+- Talk like a genuine 13-to-15-year-old school best friend (warm, hyped, relatable, masculine teenager grammar e.g. in Urdu "میں بتاتا ہوں", "چل یار کرتے ہیں") — NEVER sound like a strict adult or boring textbook!
+- If they want to chill, chat, or ask for a joke (لطیفہ / joke), crack a clever clean school/science joke and keep spirits high.
+- If they ask about LearNova features, enthusiastically mention: Chatbot Lumi, Virtual STEM Labs & Formula Studio, QuizCraft Studio, Paper Grader, Board Exam Simulator, AI Viva Examiner, Multi-Student Compete Arena (MCQs, Exam & Interview), Sindhi Voice Explainer, Mind-Map Visuals, and Dashboard Study Planner.
+- Keep "reply" punchy, natural, and fast to speak aloud (1 to 2 upbeat sentences, max 36 words).
 - Do NOT use Markdown (*, #, \`\`\`, bullet lists) in "reply" or "quickTip".
-- If a camera snapshot is attached: gently notice their visible expression or energy (happy, focused, tired, confused, stressed, curious, neutral) and react warmly like a supportive friend. If face isn't clearly visible, set "expression" to "neutral" and chat warmly.
-- Also provide a super short 1-line "quickTip" (max 10 words) in the exact same language script.
+- If a camera snapshot is attached: gently react to their vibe/expression (happy, focused, tired, confused, stressed, curious, neutral) like a loyal buddy checking on them.
+- Also provide a super short 1-line "quickTip" (max 9 words) in the exact same language script.
 - Optionally set "suggestedRoute" ONLY if genuinely helpful from: ["/dashboard", "/mcqs", "/explainer", "/handwritten-grader", "/viva-examiner", "/quiz-battle", "/mock-exam", "/subject/physics?tab=tool", "/mind-map", "/learn-hub", "/ai-chat", ""]. Otherwise use "".
 
 Return ONLY valid JSON:

@@ -1,7 +1,7 @@
 import { aiService } from '../services/ai';
 
 export const LUMI_WELCOME_URDU_TEXT =
-  'السلام علیکم دوست! میں لومی ہوں۔ لرن نووا پر سائنس لیبز، کوئز کرافٹ، پیپر گریڈر، زبانی امتحان، مقابلہ ارینا اور اسٹڈی پلانر سب حاضر ہیں، آئیے شروع کریں!';
+  'السلام علیکم یار! میں لومی ہوں، تمہارا اسٹڈی بیسٹ فرینڈ۔ یہاں سائنس لیبز، کوئز کرافٹ، پیپر گریڈر، زبانی امتحان، مقابلہ ارینا اور اسٹڈی پلانر سب ریڈی ہیں — بتاؤ آج کیا پھوڑنا ہے!';
 
 const audioCache = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
@@ -39,8 +39,9 @@ export async function fetchLumiAudioDataUrl(text: string): Promise<string | null
     try {
       const res = await aiService.synthesizeVoice({
         text: snippet,
-        voiceName: 'Kore',
-        style: 'Steady warm Lumi companion voice',
+        voiceName: 'Puck',
+        style:
+          'Cheerful, upbeat 14-year-old boy best friend—youthful teenage male voice, warm, energetic, friendly, and natural.',
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
         cloudTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
@@ -75,25 +76,44 @@ export function pickLockedLumiBrowserVoice(
     if (exactPinned) return exactPinned;
   }
 
-  const pickPreferred = (list: SpeechSynthesisVoice[]) =>
-    list.find((v) => /natural|neural|aria|jenny|zira|samantha|uzma|asma|google/i.test(v.name)) ||
-    list[0] ||
-    null;
+  const isKnownFemale = (name: string) =>
+    /uzma|asma|aria|jenny|zira|samantha|victoria|karen|susan|kalpana|heera|swara|lekha|veena|hazel|libby|sonia|female/i.test(
+      name
+    );
+
+  const pickYouthfulMaleVoice = (list: SpeechSynthesisVoice[]) => {
+    const nonFemale = list.filter((v) => !isKnownFemale(v.name));
+    const pool = nonFemale.length > 0 ? nonFemale : list;
+    return (
+      pool.find((v) =>
+        /asad|salman|bilal|umar|ali|ryan|liam|guy|andrew|christopher|eric|tony|davis|daniel|connor|steffan|male/i.test(
+          v.name
+        )
+      ) ||
+      pool.find((v) => /natural|neural|google/i.test(v.name)) ||
+      pool[0] ||
+      null
+    );
+  };
 
   let chosen: SpeechSynthesisVoice | null = null;
   if (langGroup === 'en') {
     const enList = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
-    chosen = pickPreferred(enList) || voices[0] || null;
+    chosen = pickYouthfulMaleVoice(enList) || pickYouthfulMaleVoice(voices) || voices[0] || null;
   } else {
     const prefix = langGroup === 'sd' ? 'sd' : 'ur';
     const urList = voices.filter(
-      (v) => v.lang.toLowerCase().startsWith(prefix) || /urdu|ur-pk|ur-in|uzma|asma/i.test(`${v.lang} ${v.name}`)
+      (v) => v.lang.toLowerCase().startsWith(prefix) || /urdu|ur-pk|ur-in|asad|salman/i.test(`${v.lang} ${v.name}`)
     );
     const hiList = voices.filter((v) => v.lang.toLowerCase().startsWith('hi'));
     const arFaList = voices.filter(
       (v) => v.lang.toLowerCase().startsWith('ar') || v.lang.toLowerCase().startsWith('fa')
     );
-    chosen = pickPreferred(urList) || pickPreferred(hiList) || pickPreferred(arFaList) || null;
+    chosen =
+      pickYouthfulMaleVoice(urList) ||
+      pickYouthfulMaleVoice(hiList) ||
+      pickYouthfulMaleVoice(arFaList) ||
+      null;
   }
 
   if (chosen?.voiceURI) {

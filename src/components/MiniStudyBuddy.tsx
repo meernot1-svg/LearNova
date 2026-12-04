@@ -67,27 +67,27 @@ const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: s
 ];
 
 const URDU_WELCOME_JOKES = [
-  'السلام علیکم دوست! میں لومی ہوں، آپ کا اسمارٹ اسٹڈی دوست۔ یہاں ورچوئل سائنس لیبز، پیپر گریڈر، کوئز کرافٹ، وائس انٹرویو اور مقابلہ ارینا سب موجود ہیں! بتائیں آج کیا پڑھیں یا مزے دار لطیفہ سنیں؟',
-  'خوش آمدید دوست! میں لومی ہوں۔ ایک لطیفہ سنیں: استاد نے پوچھا نیوٹن کے سر پر سیب گرا تو اس نے کشش ثقل دریافت کی، اگر تمہارے سر پر گرتا تو؟ شاگرد بولا سر ہم تو دھو کر کھا جاتے! چلیں ہنستے مسکراتے پڑھائی شروع کریں۔',
+  'السلام علیکم یار! میں لومی ہوں، تمہارا پکا اسٹڈی دوست۔ یہاں سائنس لیبز، پیپر گریڈر، کوئز کرافٹ، زبانی امتحان اور مقابلہ ارینا سب ریڈی ہیں — بتاؤ آج کیا پھوڑنا ہے یا مست لطیفہ سنیں؟',
+  'خوش آمدید یار! میں لومی ہوں۔ ایک مست لطیفہ سنو: سر نے پوچھا نیوٹن کے سر پر سیب گرا تو اس نے کشش ثقل نکالی، تمہارے سر پر گرتا تو؟ میں بولا سر ہم تو دھو کر کھا جاتے! چلو اب ہنستے ہوئے پڑھائی شروع کرتے ہیں۔',
 ];
 
 const URDU_INTERACTIVE_JOKES = [
-  'ایک طالب علم امتحان میں پیپر دیکھ کر مسکرایا اور بولا: سوال تو سارے آتے ہیں، بس جواب بھول گیا ہوں! ہاہاہا! کوئی بات نہیں، آئیں مل کر دہرائی کرتے ہیں۔',
-  'سائنس کے استاد نے پوچھا: بتاؤ آکسیجن کی دریافت سے پہلے لوگ کیسے سانس لیتے تھے؟ شاگرد بولا: سر بس اللہ کے بھروسے، بغیر نام جانے! ہاہاہا!',
-  'ریاضی کے سوال نے بچے سے کہا: مجھے حل کرو! بچہ بولا: بھائی پہلے اپنے مسائل خود حل کر لو، ہر وقت ایکس کو ڈھونڈتے رہتے ہو! ہاہاہا!',
-  'استاد نے پوچھا: بتاؤ بجلی چمکنے کی آواز بعد میں کیوں آتی ہے؟ شاگرد بولا: سر شاید بادل کی فوٹو پہلے کھنچتی ہے اور تالی بعد میں بجتی ہے! ہاہاہا!',
-  'امی بولیں: بیٹا موبائل چھوڑو اور کتاب کھولو! بیٹا بولا: امی میں ای بک پڑھ رہا ہوں، آنکھوں کو دھوکا ہو رہا ہے بس! چلیں اب اصلی پڑھائی کرتے ہیں۔',
+  'یار ایک لڑکا امتحان میں پیپر دیکھ کر ہنسنے لگا اور بولا: سوال تو سارے آتے ہیں، بس ان کے جواب یاد نہیں آ رہے! ہاہاہا! چل یار کوئی نہیں، ہم مل کر ریوائز کرتے ہیں۔',
+  'سائنس والے سر نے پوچھا: بتاؤ آکسیجن کی دریافت سے پہلے لوگ سانس کیسے لیتے تھے؟ لڑکا بولا: سر بس اپنے حساب سے، بغیر نام جانے! ہاہاہا!',
+  'ریاضی کے سوال نے کہا: مجھے حل کر! میں بولا: بھائی پہلے اپنے مسئلے خود سیٹ کر لو، ہر سوال میں ایکس کو ڈھونڈتے رہتے ہو! ہاہاہا!',
+  'سر بولے: بجلی چمکنے کی آواز بعد میں کیوں آتی ہے؟ دوست بولا: سر پہلے فلیش لگتا ہے اور بادل کی تصویر کھنچتی ہے، تالی بعد میں بجتی ہے! ہاہاہا!',
+  'امی بولیں: بیٹا موبائل رکھو اور کتاب کھولو! میں بولا: امی لرن نووا پر سائنس لیب چلا رہا ہوں، یہ اصلی پڑھائی ہے! چلو یار ٹاپ کرتے ہیں۔',
 ];
 
 const ENGLISH_INTERACTIVE_JOKES = [
-  'Why did the student eat their homework? Because the teacher told them it was a piece of cake!',
-  'Why do atoms never tell the truth? Because they make up everything!',
-  'Why was the math book looking stressed? Because it had way too many problems!',
+  'Yo buddy! Why did the kid eat his homework? Because the teacher told him it was a piece of cake!',
+  'Hey bro, why do atoms never tell the truth? Because they literally make up everything!',
+  'Dude, why was the math book looking so stressed out? Because it had way too many problems!',
 ];
 
 const SINDHI_INTERACTIVE_JOKES = [
-  'استاد شاگرد کان پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر آسان هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
-  'رياضيءَ جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد چيو: سائين موڊ سٺو هجي ته چار، ٽينشن هجي ته پنج! هاهاها!',
+  'يار هڪ شاگرد کان سر پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر آسان هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
+  'مئٿس جي سر پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ يار وراڻيو: سائين موڊ سٺو هجي ته چار، ٽينشن هجي ته پنج! هاهاها!',
 ];
 
 function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
@@ -129,27 +129,27 @@ function buildGreeting(langCode: AppLanguage, name?: string): string {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
   if (langCode === 'ur') {
     const base = URDU_WELCOME_JOKES[Math.floor(Math.random() * URDU_WELCOME_JOKES.length)];
-    return firstName ? `${firstName} دوست، ${base}` : base;
+    return firstName ? `${firstName} یار، ${base}` : base;
   }
   if (langCode === 'sd') {
     return firstName
-      ? `سلام ${firstName}! مان لومي آهيان، توهان جو کلندڙ پڙهائي دوست. اچو ته گڏجي ڳالهيون ڪيون، کلون ۽ سولائي سان سکون!`
-      : 'سلام دوست! مان لومي آهيان، توهان جو کلندڙ پڙهائي دوست. اچو ته گڏجي ڳالهيون ڪيون، لطيفا ٻڌون ۽ سولائي سان سکون!';
+      ? `سلام ${firstName} يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست. اچ ته گڏجي ڳالهيون ڪيون، کلون ۽ سولائي سان ٽاپ ڪريون!`
+      : 'سلام يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست. اچ ته گڏجي مزو ڪيون، لطيفا ٻڌون ۽ پڙهائي پوري ڪريون!';
   }
   if (langCode === 'ur-latn') {
     return firstName
-      ? `Salam ${firstName}! Main Lumi hoon, aapka friendly dost. Tension bilkul nahi leni — mic dabayein aur baat karein ya joke sunein!`
-      : 'Salam dost! Main Lumi hoon, aapka friendly robot buddy. Mic dabayein, gap-shap karein, ya maze daar joke sunein!';
+      ? `Salam ${firstName} yaar! Main Lumi hoon, tera buddy. Tension zero — mic daba aur baat kar ya mast joke sun!`
+      : 'Salam yaar! Main Lumi hoon, tera best friend buddy. Mic daba, chill chat kar ya mast joke sun!';
   }
   return firstName
-    ? `Hey ${firstName}! I am Lumi, your friendly study robot. Tap the mic to talk, ask about LearNova tools, or tap me for a joke!`
-    : 'Hey there! I am Lumi, your friendly study robot. Tap the mic to talk, ask about LearNova tools, or tap me for a joke!';
+    ? `Hey ${firstName}! I am Lumi, your study bestie. Tap the mic to talk, ask anything, or tap me for a funny joke!`
+    : 'Hey buddy! I am Lumi, your study bestie. Tap the mic to talk, explore cool labs, or tap me for a funny joke!';
 }
 
 function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, name?: string): string | null {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
-  const friendUr = firstName ? `${firstName} دوست` : 'دوست';
-  const friendEn = firstName || 'friend';
+  const friendUr = firstName ? `${firstName} یار` : 'یار';
+  const friendEn = firstName || 'buddy';
 
   const routeMap: Array<{
     match: (p: string) => boolean;
@@ -160,66 +160,66 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
   }> = [
     {
       match: (p) => p.startsWith('/subject/biology'),
-      ur: `${friendUr}، بائیولوجی لیب میں خوش آمدید! انسانی جسم اور خلیوں کا تھری ڈی ماڈل دیکھیں، کوئی بھی سوال ہو تو مجھ سے پوچھیں۔`,
-      en: `Welcome to Biolab, ${friendEn}! Explore the interactive anatomy and cell models — ask me anytime if something seems tricky.`,
-      sd: `بايولوجي ليبارٽري ۾ ڀليڪار! انساني جسم جا ماڊل ڏسو ۽ جيڪڏهن ڪو سوال هجي ته مون کان پڇو.`,
-      roman: `${friendEn}, Biology Lab mein khush aamdeed! Human body models dekhein aur koi bhi sawal ho to mujhse poochein.`,
+      ur: `${friendUr}، زبردست! ہم بائیولوجی لیب میں آ گئے، انسانی جسم اور خلیے تھری ڈی میں گھما کر دیکھ — کوئی سوال ہو تو مجھ سے پوچھ!`,
+      en: `Awesome ${friendEn}! We are in Biolab — spin those 3D cells and organs around, and ask me if anything looks tricky!`,
+      sd: `زبردست ${friendEn}! بايولوجي ليبارٽري ۾ اچي ويا آهيون، ٿري ڊي سيل ۽ ماڊل ڏس، ڪو سوال هجي ته مون کان پڇ!`,
+      roman: `Zabardast ${friendEn}! Biology Lab mein aa gaye — 3D cells ghooma kar dekh aur koi sawal ho to mujhse pooch!`,
     },
     {
       match: (p) => p.startsWith('/subject/'),
-      ur: `${friendUr}، زبردست! آپ ورچوئل لیب میں آ گئے ہیں۔ سلائیڈرز چلائیں اور تجربے کر کے دیکھیں، میں ساتھ ہی ہوں!`,
-      en: `Awesome, ${friendEn}! Experiment freely with the live controls here — I am watching along ready to help.`,
-      sd: `تمام سٺو! هاڻي توهان ورچوئل ليبارٽري ۾ آهيو، سلائيڊر هلائي تجربا ڪريو، مان گڏ آهيان!`,
-      roman: `Zabardast ${friendEn}! Sliders chalayein aur live experiment try karein, main yahin hoon help ke liye.`,
+      ur: `${friendUr}، سین آن ہے! ورچوئل لیب کے سلائیڈرز چلا کر تجربے کر کے دیکھ، میں ساتھ ہی کھڑا ہوں!`,
+      en: `Nice ${friendEn}! Mess around with those live lab sliders and run experiments — I am right here with you!`,
+      sd: `زبردست يار! هاڻي ورچوئل ليبارٽري جا سلائيڊر هلائي تجربا ڪري ڏس، مان ساڻ ئي آهيان!`,
+      roman: `Scene on hai ${friendEn}! Lab ke sliders chala kar live experiment try kar, main yahin hoon!`,
     },
     {
       match: (p) => p.startsWith('/handwritten-grader'),
-      ur: `${friendUr}، اپنے ہاتھ سے لکھے پیپر کی تصویر اپ لوڈ کریں، بورڈ کے مطابق نمبر اور اصلاح فوراً مل جائے گی!`,
-      en: `Upload a photo of your handwritten work, ${friendEn}, and get instant board-style marks and step corrections!`,
-      sd: `پنهنجي هٿ سان لکيل پيپر جو فوٽو اپلوڊ ڪريو، فوري طور مارڪون ۽ سڌارا ملي ويندا!`,
-      roman: `${friendEn}, apne handwritten paper ki photo upload karein, foran board marks aur corrections mil jayenge!`,
+      ur: `${friendUr}، اپنے ہاتھ سے لکھے پیپر کی تصویر ڈال، ابھی کے ابھی بورڈ کے حساب سے نمبر اور غلطیاں نکال دیتا ہوں!`,
+      en: `Drop a photo of your handwritten sheet, ${friendEn}, and let us get instant board-style marks and fixes!`,
+      sd: `يار پنهنجي هٿ سان لکيل پيپر جو فوٽو لڳاءِ، فوري طور مارڪون ۽ سڌارا ملي ويندا!`,
+      roman: `${friendEn}, apne handwritten paper ki photo daal, abhi board ke hisab se marks aur fixes mil jayenge!`,
     },
     {
       match: (p) => p.startsWith('/mcqs'),
-      ur: `${friendUr}، کوئز کرافٹ اسٹوڈیو میں تیز پریکٹس شروع کریں! غلطی ہو تو گھبرانا نہیں، میں سمجھا دوں گا۔`,
-      en: `Ready for QuizCraft Sprint, ${friendEn}? Pick your topic and let us test your speed cleanly.`,
-      sd: `ڪوئز ڪرافٽ اسٽوڊيو ۾ تيز مشق لاءِ تيار؟ موضوع چونڊيو ۽ شروع ڪريو!`,
-      roman: `QuizCraft Studio mein practice ke liye tayyar ${friendEn}? Ghabrana nahi, main sath hoon!`,
+      ur: `${friendUr}، چلو کوئز کرافٹ میں تیز اسپرینٹ مارتے ہیں! کوئی غلطی ہوئی بھی تو گھبرانا نہیں، میں سمجھا دوں گا۔`,
+      en: `Ready for a fast QuizCraft Sprint, ${friendEn}? Pick your topic and let us smash that high score!`,
+      sd: `يار ڪوئز ڪرافٽ اسٽوڊيو ۾ تيز مشق شروع ڪريون؟ موضوع چونڊ ۽ چالو ٿي وڃ!`,
+      roman: `Chal ${friendEn}, QuizCraft mein fast sprint maarte hain! Ghabrana nahi, main sath hoon!`,
     },
     {
       match: (p) => p.startsWith('/mock-exam'),
-      ur: `${friendUr}، بورڈ امتحان سمیلیٹر کے لیے نیک تمنائیں! پر سکون ہو کر حل کریں، آپ اچھا کریں گے۔`,
-      en: `Best of luck in the Board Exam Simulator, ${friendEn}! Stay calm and pace yourself step by step.`,
-      sd: `بورڊ امتحان سميليٽر لاءِ نيڪ تمنائون! آرام سان حل ڪريو، توهان سٺو ڪندؤ.`,
-      roman: `Board Exam Simulator ke liye best of luck ${friendEn}! Relax ho kar solve karein.`,
+      ur: `${friendUr}، بورڈ امتحان سمیلیٹر کے لیے بیسٹ آف لک! کول رہ کر حل کر، تو آرام سے پھوڑ دے گا!`,
+      en: `You have got this in the Board Exam Simulator, ${friendEn}! Stay chill and knock it out step by step.`,
+      sd: `بورڊ امتحان سميليٽر لاءِ بيسٽ آف لڪ يار! آرام سان حل ڪر، تون زبردست ڪندين.`,
+      roman: `Best of luck Board Exam mein ${friendEn}! Chill ho kar solve kar, tu aaram se phor dega!`,
     },
     {
       match: (p) => p.startsWith('/mind-map'),
-      ur: `${friendUr}، کوئی بھی سوال پوچھیں جیسے ہوائی جہاز کیسے اڑتا ہے اور لائیو سمولیشن چلتے ہوئے دیکھیں!`,
-      en: `Ask how anything works—like how an airplane flies—and watch it animate live with sliders!`,
-      sd: `ڪو به سوال پڇو جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو ۽ لائيو سموليشن هلندي ڏسو!`,
-      roman: `${friendEn}, kuch bhi poochein jaise airplane kaise urta hai aur live simulation dekhein!`,
+      ur: `${friendUr}، کوئی بھی چیز پوچھ جیسے ہوائی جہاز کیسے اڑتا ہے اور سامنے لائیو سمولیشن چلتے ہوئے دیکھ!`,
+      en: `Ask how literally anything works—like how an airplane flies—and watch the live simulation run right here!`,
+      sd: `يار ڪو به سوال پڇ جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو ۽ لائيو سموليشن هلندي ڏس!`,
+      roman: `${friendEn}, kuch bhi pooch jaise airplane kaise urta hai aur saamne live simulation chalte hue dekh!`,
     },
     {
       match: (p) => p.startsWith('/viva-examiner'),
-      ur: `${friendUr}، زبانی وائس امتحان شروع کریں! بس اعتماد سے بولیں، پروفیسر روبوٹ سن کر نمبر دے گا۔`,
-      en: `Step into the AI Viva Studio, ${friendEn}! Speak confidently and clearly for instant oral scoring.`,
-      sd: `زباني وائس امتحان شروع ڪريو، بس اعتماد سان ڳالهايو ۽ فوري نمبر حاصل ڪريو!`,
-      roman: `AI Viva Test shuru karein ${friendEn}, confidence se bolein aur score hasil karein!`,
+      ur: `${friendUr}، زبانی وائس امتحان کا ٹائم ہے! بس فل کانفیڈنس سے بول، پروفیسر روبوٹ سن کر نمبر دے گا۔`,
+      en: `Viva time, ${friendEn}! Speak with full confidence and nail those spoken answers!`,
+      sd: `زباني وائس امتحان جو وقت آهي يار! بس پوري اعتماد سان ڳالهاءِ ۽ فوري نمبر حاصل ڪر!`,
+      roman: `Viva ka time hai ${friendEn}! Full confidence se bol aur top score le!`,
     },
     {
       match: (p) => p.startsWith('/quiz-battle'),
-      ur: `${friendUr}، مقابلہ ارینا میں دوستوں کو چیلنج کریں — ایم سی کیوز، امتحان یا انٹرویو موڈ میں!`,
-      en: `Time to challenge friends in the Compete Arena — pick MCQs, Exam, or Interview mode!`,
-      sd: `مقابلي ارينا ۾ دوستن کي چيلينج ڪريو — ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾!`,
-      roman: `Compete Arena mein doston ko challenge karein — MCQs, Exam ya Interview mode mein!`,
+      ur: `${friendUr}، مقابلہ ارینا میں دوستوں کو چیلنج مار — ایم سی کیوز، امتحان یا انٹرویو موڈ میں!`,
+      en: `Let us challenge friends in the Compete Arena, ${friendEn} — MCQs, Exam, or Interview mode!`,
+      sd: `مقابلي ارينا ۾ دوستن کي چيلينج ڪر يار — ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾!`,
+      roman: `Compete Arena mein doston ko challenge maar ${friendEn} — MCQs, Exam ya Interview mode mein!`,
     },
     {
       match: (p) => p.startsWith('/explainer'),
-      ur: `${friendUr}، کسی بھی مشکل سوال کا عکس یا ٹیکسٹ دیں، میں قدم بہ قدم آسان حل نکال دوں گا۔`,
-      en: `Drop any tough homework step or photo here, ${friendEn}, and get a clean visual breakdown.`,
-      sd: `ڪنهن به ڏکئي سوال جو فوٽو يا لکت ڏيو، اسان سولو حل ڪڍنداسين.`,
-      roman: `Koi bhi mushkil sawal yahan dein ${friendEn}, step-by-step aasan hal mil jayega.`,
+      ur: `${friendUr}، کوئی بھی مشکل سوال ادھر دے، میں آسان دیسی طریقے سے قدم بہ قدم حل کر دیتا ہوں!`,
+      en: `Drop any tough homework question here, ${friendEn}, and let us break it down super easily!`,
+      sd: `ڪو به ڏکيو سوال هتي ڏي يار، اسان سولي طريقي سان قدم به قدم حل ڪنداسين.`,
+      roman: `Koi bhi mushkil sawal yahan de ${friendEn}, step-by-step aasan hal nikaal dete hain!`,
     },
   ];
 
@@ -233,21 +233,21 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
 
 const PROACTIVE_IDLE_NOTES: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
   ur: [
-    'کیسی چل رہی ہے پڑھائی؟ اگر تھکان ہو تو مجھ پر کلک کر کے ایک مزے دار لطیفہ سن لیں!',
-    'شاباش! لگاتار محنت کامیابی کی کنجی ہے۔ کوئی سوال مشکل لگے تو بس مائیک دبا کر اردو میں پوچھ لیں۔',
-    'تھوڑا مسکرائیں دوست! ایک لمحے کا گہرا سانس لیں اور اگلے ٹاپک پر پوری توجہ سے آگے بڑھیں۔',
+    'اور سناؤ یار، پڑھائی کیسی چل رہی ہے؟ اگر بور ہو رہے ہو تو مجھ پر کلک کر کے ایک مست لطیفہ سنو!',
+    'شاباش بھائی! لگے رہو، کوئی سوال تنگ کرے تو بس مائیک دبا کر پوچھ لینا۔',
+    'تھوڑا مسکرا لو دوست! ایک لمحے کا سانس لو اور اگلے ٹاپک پر فل فوکس سے چلیں۔',
   ],
   sd: [
-    'پڙهائي ڪيئن پئي هلي دوست؟ جيڪڏهن ٿڪجي پيا آهيو ته هڪ مزيدار سنڌي لطيفو ٻڌو!',
-    'شاباش! محنت جاري رکو، ڪو به ڏکيو سوال هجي ته مون کان پڇو.',
+    'ٻڌاءِ يار، پڙهائي ڪيئن پئي هلي؟ جيڪڏهن ٿڪجي پيا آهيو ته هڪ مزيدار سنڌي لطيفو ٻڌو!',
+    'شاباش يار! محنت جاري رک، ڪو به ڏکيو سوال هجي ته مون کان پڇ.',
   ],
   en: [
-    'How is your focus going? Tap me anytime for a quick science joke or ask a question with your voice!',
-    'Great momentum! Take a slow breath—you are making real progress right now.',
+    'How is the grind going, buddy? Tap me anytime for a funny joke or ask a question with your mic!',
+    'Awesome momentum, bro! Take a quick breather—you are crushing it right now.',
   ],
   'ur-latn': [
-    'Padhai kaisi chal rahi hai dost? Thakan lage to mujh par click kar ke ek joke sun lein!',
-    'Shabash! Koi bhi mushkil concept ho to mic daba kar pooch lein, main madad ke liye hazir hoon.',
+    'Aur sunao yaar, padhai kaisi chal rahi hai? Bore ho rahe ho to mujh par click kar ke joke sun lo!',
+    'Shabash bhai! Koi bhi tough topic ho to mic daba kar pooch lein, main yahin hoon.',
   ],
 };
 
@@ -801,8 +801,8 @@ export default function MiniStudyBuddy() {
           } else {
             utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
           }
-          utter.rate = 0.98;
-          utter.pitch = 1.04;
+          utter.rate = 1.03;
+          utter.pitch = 1.12;
 
           utter.onend = () => {
             activeUtterRef.current = null;
@@ -1553,27 +1553,50 @@ export default function MiniStudyBuddy() {
         />
       )}
 
-      {/* Friendly Corner Speech Bubble */}
+      {/* Redesigned Sleek Corner Speech Bubble */}
       <AnimatePresence>
         {!isOpen && showCornerBubble && cornerBubbleText && (
           <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.94 }}
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.94 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto w-[300px] max-w-[calc(100vw-2rem)] bg-card/95 backdrop-blur-xl border border-border rounded-2xl p-3.5 shadow-2xl text-xs text-foreground relative"
+            exit={{ opacity: 0, y: 8, scale: 0.92 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto relative w-[320px] max-w-[calc(100vw-2rem)] rounded-[24px] bg-gradient-to-br from-slate-900/95 via-slate-950/95 to-sky-950/90 text-slate-50 backdrop-blur-xl border border-sky-400/35 p-4 shadow-[0_22px_55px_-12px_rgba(14,165,233,0.4)]"
           >
-            <button
-              type="button"
-              onClick={() => setShowCornerBubble(false)}
-              aria-label="Dismiss Lumi message"
-              className="absolute top-2 right-2 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            >
-              <X size={13} />
-            </button>
+            {/* Subtle glowing top rim */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-6 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-sky-400/80 to-transparent"
+            />
+
+            {/* Header strip */}
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25">
+                <span
+                  className={cn(
+                    'w-2 h-2 rounded-full',
+                    isSpeaking
+                      ? 'bg-amber-400 animate-ping'
+                      : 'bg-sky-400 animate-pulse'
+                  )}
+                />
+                <span className="text-[10.5px] font-bold tracking-wide text-sky-200">
+                  {buddyLang === 'ur' ? 'لومی · تمہارا بیسٹ فرینڈ' : 'Lumi · Teen Study Buddy'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCornerBubble(false)}
+                aria-label="Dismiss Lumi message"
+                className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            </div>
+
             <p
               dir={isRtl ? 'rtl' : 'ltr'}
-              className="pr-5 leading-relaxed cursor-pointer text-[12.5px]"
+              className="leading-relaxed cursor-pointer text-[13px] text-slate-100 font-medium"
               onClick={() => {
                 unlockAudio();
                 setShowCornerBubble(false);
@@ -1582,27 +1605,28 @@ export default function MiniStudyBuddy() {
             >
               {cornerBubbleText}
             </p>
-            <div className="mt-2.5 pt-2 border-t border-border/70 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-muted-foreground truncate">
+
+            <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-medium text-sky-200/80 truncate">
                 {isSpeaking
                   ? buddyLang === 'ur'
-                    ? 'لومی خودکار بول رہا ہے...'
-                    : 'Lumi is speaking...'
+                    ? 'لومی بول رہا ہے...'
+                    : 'Speaking...'
                   : waitingAudioGesture
                     ? buddyLang === 'ur'
-                      ? 'آواز سننے کے لیے کہیں بھی کلک کریں'
-                      : 'Tap anywhere to enable voice'
+                      ? 'آواز کے لیے کلک کریں'
+                      : 'Tap anywhere for voice'
                     : buddyLang === 'ur'
-                      ? 'خودکار گفتگو فعال'
-                      : 'Auto voice active'}
+                      ? 'لائیو دوستی موڈ آن'
+                      : 'Buddy voice ready'}
               </span>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => tellInteractiveJoke(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/18 border border-amber-400/35 text-[11px] font-bold text-amber-300 hover:bg-amber-500/28 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Laugh size={12} />
+                  <Laugh size={11.5} />
                   <span>{buddyLang === 'ur' ? 'لطیفہ' : 'Joke'}</span>
                 </button>
                 <button
@@ -1612,37 +1636,43 @@ export default function MiniStudyBuddy() {
                     setShowCornerBubble(false);
                     setIsOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground hover:text-primary transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer shadow-sm"
                 >
                   <span>{buddyLang === 'ur' ? 'بات کریں' : 'Chat'}</span>
                   <ChevronRight size={12} />
                 </button>
               </div>
             </div>
+
+            {/* Speech pointer notch toward Alpha Mini robot */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-2 right-11 w-4 h-4 rotate-45 bg-slate-950 border-r border-b border-sky-400/35"
+            />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Expanded Lumi Companion Panel */}
+      {/* Redesigned Futuristic Companion HUD Dialog */}
       <AnimatePresence>
         {isOpen && (
           <motion.section
-            initial={{ opacity: 0, y: 16, scale: 0.95 }}
+            initial={{ opacity: 0, y: 18, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.95 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Lumi Study Companion"
-            className="pointer-events-auto w-[392px] max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            className="pointer-events-auto w-[406px] max-w-[calc(100vw-1.25rem)] bg-card/98 backdrop-blur-2xl border border-sky-500/30 rounded-[28px] shadow-[0_28px_75px_-16px_rgba(14,165,233,0.4)] overflow-hidden flex flex-col"
           >
-            {/* Header (Boxless pulsing Alpha Mini Lumi) */}
-            <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
+            {/* Hero Gradient Buddy Header */}
+            <div className="relative px-4 py-3.5 bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950/90 text-slate-50 border-b border-sky-400/20 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => tellInteractiveJoke(false)}
                   title={buddyLang === 'ur' ? 'نیا لطیفہ سننے کے لیے لومی پر کلک کریں' : 'Tap Lumi for a joke'}
                   aria-label="Tap Lumi for a joke"
-                  className="relative w-[74px] h-[74px] bg-transparent border-0 p-0 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
+                  className="relative w-[72px] h-[72px] bg-transparent border-0 p-0 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
                 >
                   <span
                     aria-hidden="true"
@@ -1664,45 +1694,66 @@ export default function MiniStudyBuddy() {
                       isThinking={isThinking}
                       isBlinking={isBlinking}
                       cameraActive={cameraOn}
-                      size={72}
+                      size={70}
                     />
                   </span>
                 </button>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-foreground truncate">
-                    Lumi · {buddyLang === 'ur' ? 'آپ کا دوست' : 'Friendly Buddy'}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                    {listening
-                      ? `Listening (${recordSeconds}s) — speak clearly...`
-                      : isSpeaking
-                        ? buddyLang === 'ur'
-                          ? 'خودکار بول رہا ہے...'
-                          : 'Speaking aloud...'
-                        : isThinking
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[14.5px] font-extrabold tracking-tight text-white truncate">
+                      Lumi · {buddyLang === 'ur' ? 'آپ کا یار' : 'Study Buddy'}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-sky-400/18 border border-sky-400/30 text-[10px] font-bold text-sky-300 shrink-0">
+                      14y
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200/80 truncate">
+                    <span
+                      className={cn(
+                        'w-1.5 h-1.5 rounded-full shrink-0',
+                        listening
+                          ? 'bg-rose-400 animate-ping'
+                          : isSpeaking
+                            ? 'bg-amber-400 animate-pulse'
+                            : isThinking
+                              ? 'bg-sky-400 animate-bounce'
+                              : 'bg-emerald-400'
+                      )}
+                    />
+                    <span className="truncate">
+                      {listening
+                        ? `Listening (${recordSeconds}s)...`
+                        : isSpeaking
                           ? buddyLang === 'ur'
-                            ? 'سوچ رہا ہے...'
-                            : 'Thinking...'
-                          : cameraOn
-                            ? `${EXPRESSION_LABELS[expression]} · ${EXPRESSION_URDU_LABELS[expression]}`
-                            : getPageTitle(location.pathname)}
-                  </p>
+                            ? 'بول رہا ہے...'
+                            : 'Speaking aloud...'
+                          : isThinking
+                            ? buddyLang === 'ur'
+                              ? 'سوچ رہا ہے...'
+                              : 'Thinking...'
+                            : cameraOn
+                              ? `${EXPRESSION_LABELS[expression]} · ${EXPRESSION_URDU_LABELS[expression]}`
+                              : getPageTitle(location.pathname)}
+                    </span>
+                  </div>
                 </div>
               </div>
 
+              {/* Clean Compact Control Pill Strip */}
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setAutoInteract((v) => !v)}
-                  title={autoInteract ? 'Pause automatic check-ins' : 'Enable automatic check-ins'}
+                  onClick={toggleCamera}
+                  title={cameraOn ? 'Turn off expression camera' : 'Check my expression via camera'}
+                  aria-label="Toggle expression camera"
                   className={cn(
-                    'px-2 py-1.5 rounded-lg text-[10.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer',
-                    autoInteract
-                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
-                      : 'text-muted-foreground hover:bg-muted'
+                    'p-2 rounded-xl transition-colors cursor-pointer',
+                    cameraOn
+                      ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
                   )}
                 >
-                  {autoInteract ? 'Auto On' : 'Auto Off'}
+                  {cameraOn ? <Camera size={15} /> : <CameraOff size={15} />}
                 </button>
                 <button
                   type="button"
@@ -1716,11 +1767,11 @@ export default function MiniStudyBuddy() {
                   className={cn(
                     'p-2 rounded-xl transition-colors cursor-pointer',
                     autoSpeak
-                      ? 'text-primary bg-primary/10 hover:bg-primary/20'
-                      : 'text-muted-foreground hover:bg-muted'
+                      ? 'text-sky-300 bg-sky-500/20 hover:bg-sky-500/30'
+                      : 'text-slate-400 hover:text-white hover:bg-white/10'
                   )}
                 >
-                  {autoSpeak ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                  {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
                 </button>
                 <button
                   type="button"
@@ -1730,25 +1781,25 @@ export default function MiniStudyBuddy() {
                   }}
                   title="Minimize Lumi"
                   aria-label="Minimize Lumi"
-                  className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
-                  <Minimize2 size={16} />
+                  <Minimize2 size={15} />
                 </button>
               </div>
             </div>
 
-            {/* Language Selector Row */}
-            <div className="px-3.5 py-2 border-b border-border flex items-center justify-between gap-2 bg-background">
-              <div className="flex items-center gap-1 p-0.5 bg-muted rounded-xl flex-1">
+            {/* Unified Language + Auto/Loop Toolbar */}
+            <div className="px-3.5 py-2 border-b border-border/70 flex items-center justify-between gap-2 bg-muted/25">
+              <div className="flex items-center gap-0.5 p-0.5 bg-background/80 border border-border/70 rounded-xl flex-1">
                 {LANG_BUTTONS.map((opt) => (
                   <button
                     key={opt.code}
                     type="button"
                     onClick={() => handleLanguageChange(opt.code)}
                     className={cn(
-                      'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer',
+                      'flex-1 py-1 px-2 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer',
                       buddyLang === opt.code
-                        ? 'bg-card text-foreground shadow-sm'
+                        ? 'bg-sky-500 text-slate-950 shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
@@ -1758,146 +1809,159 @@ export default function MiniStudyBuddy() {
               </div>
               <button
                 type="button"
-                onClick={() => setHandsFreeVoice((v) => !v)}
-                title="When active, Lumi listens automatically after finishing a voice reply"
+                onClick={() => setAutoInteract((v) => !v)}
+                title={autoInteract ? 'Pause automatic buddy check-ins' : 'Enable automatic buddy check-ins'}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                  handsFreeVoice
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  'px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                  autoInteract
+                    ? 'border-sky-500/35 bg-sky-500/12 text-sky-600 dark:text-sky-300'
                     : 'border-border text-muted-foreground hover:text-foreground'
                 )}
               >
-                {handsFreeVoice ? 'Live Loop' : 'Manual Mic'}
+                {autoInteract ? 'Auto On' : 'Auto Off'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setHandsFreeVoice((v) => !v)}
+                title="When active, Lumi listens automatically after finishing a voice reply"
+                className={cn(
+                  'px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                  handsFreeVoice
+                    ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {handsFreeVoice ? 'Live Loop' : 'Manual'}
               </button>
             </div>
 
-            {/* Camera Expression Strip */}
-            <div className="px-3.5 py-2.5 border-b border-border bg-muted/20 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={toggleCamera}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap',
-                    cameraOn
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                      : 'bg-card border border-border text-foreground hover:bg-muted'
-                  )}
-                >
-                  {cameraOn ? <Camera size={14} /> : <CameraOff size={14} />}
-                  <span>
-                    {cameraOn
-                      ? buddyLang === 'ur'
-                        ? 'کیمرہ آن ہے'
-                        : 'Camera On'
-                      : buddyLang === 'ur'
-                        ? 'چہرہ دیکھیں'
-                        : 'See My Expression'}
-                  </span>
-                </button>
-
+            {/* Collapsible Camera Expression Drawer (only expands when camera is active or error exists) */}
+            {(cameraOn || statusError) && (
+              <div className="px-3.5 py-2.5 border-b border-border/70 bg-emerald-500/5 space-y-2">
                 {cameraOn && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isThinking}
-                      onClick={() => {
-                        unlockAudio();
-                        void askLumi('', true);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                    >
-                      <Eye size={13} />
-                      <span>Check Mood</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAutoVision((v) => !v)}
-                      title="Toggle automatic expression check-ins every 16s"
-                      className={cn(
-                        'px-2 py-1.5 rounded-xl text-[11px] font-medium border transition-colors whitespace-nowrap',
-                        autoVision
-                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'border-border text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      {autoVision ? 'Auto 16s' : 'Manual'}
-                    </button>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <video
+                        ref={previewVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className="w-16 h-12 rounded-xl object-cover bg-slate-950 border border-emerald-500/40 -scale-x-100 shrink-0"
+                      />
+                      <div className="min-w-0 text-[11px] space-y-0.5">
+                        <p className="font-bold text-foreground truncate">
+                          {EXPRESSION_LABELS[expression]} · {EXPRESSION_URDU_LABELS[expression]}
+                        </p>
+                        <p className="text-muted-foreground truncate">
+                          Private live mood check
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isThinking}
+                        onClick={() => {
+                          unlockAudio();
+                          void askLumi('', true);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[10.5px] font-bold hover:bg-emerald-500 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      >
+                        <Eye size={12} />
+                        <span>Check</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAutoVision((v) => !v)}
+                        title="Toggle automatic expression check-ins every 16s"
+                        className={cn(
+                          'px-2 py-1.5 rounded-xl text-[10.5px] font-semibold border transition-colors whitespace-nowrap cursor-pointer',
+                          autoVision
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                            : 'border-border text-muted-foreground hover:text-foreground'
+                        )}
+                      >
+                        {autoVision ? '16s' : 'Off'}
+                      </button>
+                    </div>
                   </div>
                 )}
+
+                {statusError && (
+                  <p dir={isRtl ? 'rtl' : 'ltr'} className="text-[11px] text-rose-500 dark:text-rose-400 leading-snug font-medium">
+                    {statusError}
+                  </p>
+                )}
               </div>
+            )}
 
-              {cameraOn && (
-                <div className="flex items-center gap-3 pt-1">
-                  <video
-                    ref={previewVideoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className="w-20 h-14 rounded-xl object-cover bg-slate-950 border border-border -scale-x-100 shrink-0"
-                  />
-                  <div className="min-w-0 text-[11px] text-muted-foreground space-y-0.5">
-                    <p className="font-semibold text-foreground">
-                      {EXPRESSION_LABELS[expression]} · {EXPRESSION_URDU_LABELS[expression]}
-                    </p>
-                    <p className="leading-snug">
-                      Live private check — frames are never stored.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {statusError && (
-                <p dir={isRtl ? 'rtl' : 'ltr'} className="text-[11px] text-red-600 dark:text-red-400 leading-snug">
-                  {statusError}
-                </p>
-              )}
-            </div>
-
-            {/* Conversation Feed */}
-            <div className="px-3.5 py-3 space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar bg-background">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    'flex flex-col gap-1',
-                    msg.role === 'user' ? 'items-end' : 'items-start'
-                  )}
-                >
-                  <div
-                    dir={isRtl ? 'rtl' : 'ltr'}
-                    className={cn(
-                      'max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed',
-                      msg.role === 'user'
-                        ? 'bg-primary text-primary-foreground font-medium'
-                        : 'bg-muted text-foreground'
-                    )}
+            {/* Redesigned Conversation Dialog Bubbles */}
+            <div className="px-3.5 py-3.5 space-y-3 h-[265px] overflow-y-auto custom-scrollbar bg-background/60">
+              {messages.map((msg) => {
+                const isUser = msg.role === 'user';
+                return (
+                  <motion.div
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className={cn('flex flex-col gap-1', isUser ? 'items-end' : 'items-start')}
                   >
-                    <p>{msg.text}</p>
-                    {msg.quickTip && (
-                      <p className="mt-1.5 pt-1.5 border-t border-border/60 text-[11px] text-muted-foreground">
-                        {msg.quickTip}
-                      </p>
-                    )}
-                    {msg.role === 'assistant' && msg.suggestedRoute && (
-                      <div className="mt-1.5 flex items-center justify-end">
+                    <div className={cn('flex items-center gap-1.5 px-1', isUser ? 'flex-row-reverse' : 'flex-row')}>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        {isUser ? (buddyLang === 'ur' ? 'آپ' : 'You') : buddyLang === 'ur' ? 'لومی' : 'Lumi'}
+                      </span>
+                      {!isUser && (
                         <button
                           type="button"
-                          onClick={() => navigate(msg.suggestedRoute!)}
-                          className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-primary hover:underline cursor-pointer"
+                          onClick={() => {
+                            unlockAudio();
+                            void speakText(msg.text, buddyLang, false);
+                          }}
+                          title="Replay Lumi voice"
+                          aria-label="Replay Lumi voice"
+                          className="p-0.5 rounded-md text-muted-foreground hover:text-sky-500 transition-colors cursor-pointer"
                         >
-                          <span>Open tool</span>
-                          <ChevronRight size={12} />
+                          <Volume2 size={11} />
                         </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                      )}
+                    </div>
+
+                    <div
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                      className={cn(
+                        'max-w-[88%] px-3.5 py-2.5 text-[12.8px] leading-relaxed shadow-xs',
+                        isUser
+                          ? 'bg-gradient-to-br from-sky-500 to-blue-600 text-white font-medium rounded-2xl rounded-tr-sm'
+                          : 'bg-sky-500/8 dark:bg-slate-800/85 border border-sky-500/20 text-foreground rounded-2xl rounded-tl-sm'
+                      )}
+                    >
+                      <p>{msg.text}</p>
+                      {msg.quickTip && (
+                        <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                          {msg.quickTip}
+                        </div>
+                      )}
+                      {!isUser && msg.suggestedRoute && (
+                        <div className="mt-2 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() => navigate(msg.suggestedRoute!)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 text-[10.5px] font-bold text-sky-600 dark:text-sky-300 transition-colors cursor-pointer"
+                          >
+                            <span>{buddyLang === 'ur' ? 'ٹول کھولیں' : 'Open Tool'}</span>
+                            <ChevronRight size={12} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
 
               {isThinking && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
-                  <Sparkles size={13} className="text-primary animate-spin" />
+                <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-sky-500/8 border border-sky-500/20 w-fit text-xs font-medium text-sky-600 dark:text-sky-300">
+                  <Sparkles size={13} className="animate-spin" />
                   <span>{buddyLang === 'ur' ? 'لومی سوچ رہا ہے...' : 'Lumi is thinking...'}</span>
                 </div>
               )}
@@ -1906,29 +1970,29 @@ export default function MiniStudyBuddy() {
 
             {/* Live Mic Level Bar when Recording */}
             {listening && (
-              <div className="px-3.5 py-2 border-t border-border bg-rose-500/10 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+              <div className="px-3.5 py-2 border-t border-rose-500/25 bg-rose-500/12 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-rose-600 dark:text-rose-300">
                   <Mic size={13} className="animate-pulse" />
                   <span>Recording ({recordSeconds}s)</span>
                 </div>
-                <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                <div className="flex-1 h-2 bg-background/80 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-rose-500 transition-all duration-100 rounded-full"
-                    style={{ width: `${Math.max(8, micLevel)}%` }}
+                    className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-100 rounded-full"
+                    style={{ width: `${Math.max(10, micLevel)}%` }}
                   />
                 </div>
                 <button
                   type="button"
                   onClick={stopWavAndSend}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10.5px] font-bold"
+                  className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10.5px] font-bold cursor-pointer"
                 >
-                  Send Voice
+                  Send
                 </button>
               </div>
             )}
 
-            {/* Quick Joke / Chat / Guide Prompts */}
-            <div className="px-3.5 py-2 border-t border-border flex items-center gap-1.5 overflow-x-auto scrollbar-hide bg-muted/20">
+            {/* Sleek Quick Friend Chips */}
+            <div className="px-3.5 py-2 border-t border-border/60 flex items-center gap-1.5 overflow-x-auto scrollbar-hide bg-muted/20">
               {quickPrompts.map((qp) => (
                 <button
                   key={qp.id}
@@ -1942,18 +2006,18 @@ export default function MiniStudyBuddy() {
                       void askLumi(qp.prompt, cameraOn, undefined, qp.label);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border bg-card hover:border-sky-500/40 hover:bg-sky-500/10 text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  <qp.icon size={12} className="text-primary shrink-0" />
+                  <qp.icon size={12} className="text-sky-500 shrink-0" />
                   <span>{qp.label}</span>
                 </button>
               ))}
             </div>
 
-            {/* Voice & Text Input */}
+            {/* Modern Rounded Composer */}
             <form
               onSubmit={handleSubmit}
-              className="p-2.5 border-t border-border bg-card flex items-center gap-2"
+              className="p-2.5 border-t border-border/70 bg-card flex items-center gap-2"
             >
               <button
                 type="button"
@@ -1965,10 +2029,10 @@ export default function MiniStudyBuddy() {
                     : 'Speak in Urdu, Sindhi, or English'
                 }
                 className={cn(
-                  'p-2.5 rounded-xl transition-colors shrink-0 inline-flex items-center gap-1',
+                  'p-2.5 rounded-full transition-all shrink-0 inline-flex items-center gap-1 cursor-pointer',
                   listening
-                    ? 'bg-rose-600 text-white animate-pulse'
-                    : 'bg-muted text-foreground hover:bg-muted/80'
+                    ? 'bg-rose-600 text-white shadow-md shadow-rose-500/30 animate-pulse'
+                    : 'bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25'
                 )}
               >
                 {listening ? <Square size={15} /> : <Mic size={16} />}
@@ -1986,19 +2050,19 @@ export default function MiniStudyBuddy() {
                   listening
                     ? 'Speak clearly — auto-sends when you pause...'
                     : buddyLang === 'ur'
-                      ? 'لومی سے بات کریں یا لطیفہ مانگیں...'
+                      ? 'لومی یار سے بات کریں یا لطیفہ سنیں...'
                       : buddyLang === 'sd'
-                        ? 'لومي سان ڳالهايو يا لطيفو پڇو...'
+                        ? 'لومي يار سان ڳالهاءِ يا لطيفو ٻڌ...'
                         : 'Talk to Lumi or ask for a joke...'
                 }
-                className="flex-1 min-w-0 px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+                className="flex-1 min-w-0 px-3.5 py-2 bg-muted/50 border border-border rounded-full text-xs text-foreground outline-none focus:ring-2 focus:ring-sky-500/40"
               />
 
               <button
                 type="submit"
                 disabled={!inputText.trim() || isThinking}
                 aria-label="Send message to Lumi"
-                className="p-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
+                className="p-2.5 rounded-full bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
               >
                 <Send size={15} />
               </button>
