@@ -594,12 +594,18 @@ export default function MiniStudyBuddy() {
   const [cornerBubbleText, setCornerBubbleText] = useState('');
   const [introPhase, setIntroPhase] = useState<'center' | 'flying' | 'corner'>('corner');
   const [flyTarget, setFlyTarget] = useState<{ x: number; y: number }>({ x: 420, y: 280 });
+  const [isIdleNudging, setIsIdleNudging] = useState(false);
   const welcomedUserIdRef = useRef<string | null>(null);
   const introSafetyTimerRef = useRef<number | null>(null);
+  const welcomeSpeechDoneTimerRef = useRef<number | null>(null);
   const flyFinishTimerRef = useRef<number | null>(null);
-  const loginDoneAtRef = useRef(0);
+  const cornerBubbleTimerRef = useRef<number | null>(null);
+  const inactivityTimerRef = useRef<number | null>(null);
+  const idleWiggleTimerRef = useRef<number | null>(null);
+  const cornerArrivedAtRef = useRef(0);
   const visitedRoutesSpokenRef = useRef<Set<string>>(new Set());
   const lastInteractionAtRef = useRef(Date.now());
+  const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const idleCheckCountRef = useRef(0);
   const jokeIndexRef = useRef(0);
   const hasToldInteractionJokeRef = useRef(false);
@@ -640,6 +646,31 @@ export default function MiniStudyBuddy() {
   } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const isBusyRef = useRef(false);
+
+  // Live state mirrors so timers never reset or tear down on unrelated UI renders
+  const canRenderBuddyRef = useRef(canRenderBuddy);
+  const introPhaseRef = useRef(introPhase);
+  const isOpenRef = useRef(isOpen);
+  const isSpeakingRef = useRef(isSpeaking);
+  const listeningRef = useRef(listening);
+  const inputTextRef = useRef(inputText);
+  const buddyLangRef = useRef(buddyLang);
+  const autoSpeakRef = useRef(autoSpeak);
+  const autoInteractRef = useRef(autoInteract);
+  const displayNameRef = useRef(displayName);
+  const pathnameRef = useRef(location.pathname);
+
+  canRenderBuddyRef.current = canRenderBuddy;
+  introPhaseRef.current = introPhase;
+  isOpenRef.current = isOpen;
+  isSpeakingRef.current = isSpeaking;
+  listeningRef.current = listening;
+  inputTextRef.current = inputText;
+  buddyLangRef.current = buddyLang;
+  autoSpeakRef.current = autoSpeak;
+  autoInteractRef.current = autoInteract;
+  displayNameRef.current = displayName;
+  pathnameRef.current = location.pathname;
 
   const isRtl = buddyLang === 'ur' || buddyLang === 'sd';
 
@@ -973,36 +1004,164 @@ export default function MiniStudyBuddy() {
     [playCachedAudioUrl, speakBrowserFallback, stopSpeaking]
   );
 
+  const speakTextRef = useRef(speakText);
+  speakTextRef.current = speakText;
+
+  const hideCornerBubble = useCallback(() => {
+    if (cornerBubbleTimerRef.current) {
+      window.clearTimeout(cornerBubbleTimerRef.current);
+      cornerBubbleTimerRef.current = null;
+    }
+    setShowCornerBubble(false);
+  }, []);
+
+  const showTimedCornerBubble = useCallback((text: string, autoHideMs = 7500) => {
+    if (cornerBubbleTimerRef.current) {
+      window.clearTimeout(cornerBubbleTimerRef.current);
+      cornerBubbleTimerRef.current = null;
+    }
+    setCornerBubbleText(text);
+    setShowCornerBubble(true);
+    cornerBubbleTimerRef.current = window.setTimeout(() => {
+      cornerBubbleTimerRef.current = null;
+      setShowCornerBubble(false);
+    }, autoHideMs);
+  }, []);
+
+  const scheduleInactivityCheck = useCallback(() => {
+    if (inactivityTimerRef.current) {
+      window.clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+    if (
+      !canRenderBuddyRef.current ||
+      !autoInteractRef.current ||
+      introPhaseRef.current !== 'corner' ||
+      idleCheckCountRef.current >= 3 ||
+      (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+    ) {
+      return;
+    }
+
+    const elapsed = Date.now() - lastInteractionAtRef.current;
+    const delayMs = Math.max(250, INACTIVITY_TIMEOUT_MS - elapsed);
+
+    inactivityTimerRef.current = window.setTimeout(() => {
+      inactivityTimerRef.current = null;
+      if (
+        !canRenderBuddyRef.current ||
+        !autoInteractRef.current ||
+        introPhaseRef.current !== 'corner' ||
+        idleCheckCountRef.current >= 3 ||
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      ) {
+        return;
+      }
+
+      if (
+        isBusyRef.current ||
+        isSpeakingRef.current ||
+        listeningRef.current ||
+        inputTextRef.current.trim().length > 0
+      ) {
+        inactivityTimerRef.current = window.setTimeout(() => {
+          scheduleInactivityCheck();
+        }, 1500);
+        return;
+      }
+
+      const actualElapsed = Date.now() - lastInteractionAtRef.current;
+      if (actualElapsed < INACTIVITY_TIMEOUT_MS - 150) {
+        scheduleInactivityCheck();
+        return;
+      }
+
+      const langNow = buddyLangRef.current;
+      const displayPool = IDLE_STUDY_NUDGE_DISPLAY[langNow] || IDLE_STUDY_NUDGE_DISPLAY.en;
+      const speechPool = IDLE_STUDY_NUDGE_SPEECH[langNow] || IDLE_STUDY_NUDGE_SPEECH.ur;
+      const idx = idleCheckCountRef.current;
+      const displayLine = displayPool[idx % displayPool.length];
+      const speechLine = speechPool[idx % speechPool.length];
+
+      idleCheckCountRef.current += 1;
+      lastInteractionAtRef.current = Date.now();
+
+      setRobotMood('encouraging');
+      setIsIdleNudging(true);
+      if (idleWiggleTimerRef.current) {
+        window.clearTimeout(idleWiggleTimerRef.current);
+      }
+      idleWiggleTimerRef.current = window.setTimeout(() => {
+        idleWiggleTimerRef.current = null;
+        setIsIdleNudging(false);
+      }, 3200);
+
+      setMessages((prev) => [
+        ...prev.slice(-14),
+        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: displayLine },
+      ]);
+      showTimedCornerBubble(displayLine, 9500);
+
+      if (autoSpeakRef.current) {
+        const speechLang: AppLanguage = langNow === 'sd' ? 'sd' : 'ur';
+        void speakTextRef.current(speechLine, speechLang, true, () => {
+          scheduleInactivityCheck();
+        });
+      } else {
+        scheduleInactivityCheck();
+      }
+    }, delayMs);
+  }, [showTimedCornerBubble]);
+
   const triggerFlyToCorner = useCallback(() => {
     if (introSafetyTimerRef.current) {
       window.clearTimeout(introSafetyTimerRef.current);
       introSafetyTimerRef.current = null;
     }
+    if (welcomeSpeechDoneTimerRef.current) {
+      window.clearTimeout(welcomeSpeechDoneTimerRef.current);
+      welcomeSpeechDoneTimerRef.current = null;
+    }
+    if (pendingAutoSpeakRef.current?.text === LUMI_WELCOME_URDU_TEXT) {
+      pendingAutoSpeakRef.current = null;
+      setWaitingAudioGesture(false);
+    }
+
     setIntroPhase((prev) => {
       if (prev !== 'center') return prev;
       if (typeof window !== 'undefined') {
-        const rightOffset = window.innerWidth >= 1024 ? 24 : 16;
-        const bottomOffset = window.innerWidth >= 1024 ? 24 : 96;
-        const targetX = Math.max(120, window.innerWidth / 2 - rightOffset - 58);
-        const targetY = Math.max(100, window.innerHeight / 2 - bottomOffset - 58);
+        const isLarge = window.innerWidth >= 1024;
+        const rightOffset = isLarge ? 24 : 16;
+        const bottomOffset = isLarge ? 24 : 96;
+        const halfBtn = isLarge ? 58 : 54;
+        const targetX = Math.max(110, window.innerWidth / 2 - rightOffset - halfBtn);
+        const targetY = Math.max(90, window.innerHeight / 2 - bottomOffset - halfBtn);
         setFlyTarget({ x: targetX, y: targetY });
       }
       if (flyFinishTimerRef.current) {
         window.clearTimeout(flyFinishTimerRef.current);
       }
       flyFinishTimerRef.current = window.setTimeout(() => {
+        flyFinishTimerRef.current = null;
         setIntroPhase('corner');
-        setCornerBubbleText('میں یہاں کونے میں ہوں یار — کلک کرو یا بات کرو!');
-        setShowCornerBubble(true);
-      }, 980);
+        cornerArrivedAtRef.current = Date.now();
+        lastInteractionAtRef.current = Date.now();
+        idleCheckCountRef.current = 0;
+        showTimedCornerBubble('میں یہاں کونے میں ہوں یار — کلک کرو یا بات کرو!', 6500);
+        scheduleInactivityCheck();
+      }, 810);
       return 'flying';
     });
-  }, []);
+  }, [scheduleInactivityCheck, showTimedCornerBubble]);
 
   useEffect(() => {
     return () => {
       if (introSafetyTimerRef.current) window.clearTimeout(introSafetyTimerRef.current);
+      if (welcomeSpeechDoneTimerRef.current) window.clearTimeout(welcomeSpeechDoneTimerRef.current);
       if (flyFinishTimerRef.current) window.clearTimeout(flyFinishTimerRef.current);
+      if (cornerBubbleTimerRef.current) window.clearTimeout(cornerBubbleTimerRef.current);
+      if (inactivityTimerRef.current) window.clearTimeout(inactivityTimerRef.current);
+      if (idleWiggleTimerRef.current) window.clearTimeout(idleWiggleTimerRef.current);
     };
   }, []);
 
@@ -1011,9 +1170,11 @@ export default function MiniStudyBuddy() {
     if (!canRenderBuddy || !user?.uid) {
       if (!user?.uid) {
         welcomedUserIdRef.current = null;
+        cornerArrivedAtRef.current = 0;
         visitedRoutesSpokenRef.current.clear();
         voiceSessionActiveRef.current = false;
         setIntroPhase('corner');
+        hideCornerBubble();
       }
       return;
     }
@@ -1023,38 +1184,56 @@ export default function MiniStudyBuddy() {
     const currentUid = user.uid;
     const loginTimer = window.setTimeout(() => {
       welcomedUserIdRef.current = currentUid;
-      loginDoneAtRef.current = Date.now();
       lastInteractionAtRef.current = Date.now();
-      visitedRoutesSpokenRef.current.add(location.pathname);
+      idleCheckCountRef.current = 0;
+      visitedRoutesSpokenRef.current.add(pathnameRef.current);
       hasToldInteractionJokeRef.current = false;
+
       const loginMsg = buildLoginUrduGreeting();
       initialGreetingRef.current = loginMsg;
       setMessages([{ id: `welcome_${currentUid}`, role: 'assistant', text: loginMsg }]);
-      setShowCornerBubble(false);
+      hideCornerBubble();
       setRobotMood('happy');
       setIntroPhase('center');
 
+      const speakWelcome = autoSpeakRef.current;
       if (introSafetyTimerRef.current) window.clearTimeout(introSafetyTimerRef.current);
       introSafetyTimerRef.current = window.setTimeout(() => {
         triggerFlyToCorner();
-      }, autoSpeak ? 14500 : 4800);
+      }, speakWelcome ? 11500 : 4500);
 
-      if (autoSpeak) {
-        void speakText(loginMsg, 'ur', true, () => {
-          window.setTimeout(() => {
+      if (speakWelcome) {
+        void speakTextRef.current(loginMsg, 'ur', true, () => {
+          if (welcomeSpeechDoneTimerRef.current) {
+            window.clearTimeout(welcomeSpeechDoneTimerRef.current);
+          }
+          welcomeSpeechDoneTimerRef.current = window.setTimeout(() => {
+            welcomeSpeechDoneTimerRef.current = null;
             triggerFlyToCorner();
-          }, 550);
+          }, 350);
         });
       }
-    }, 80);
+    }, 120);
 
     return () => window.clearTimeout(loginTimer);
-  }, [autoSpeak, canRenderBuddy, displayName, location.pathname, speakText, triggerFlyToCorner, user?.uid]);
+  }, [canRenderBuddy, hideCornerBubble, triggerFlyToCorner, user?.uid]);
+
+  // If autoplay is blocked while centered, do not keep the user behind the intro backdrop for 11.5s
+  useEffect(() => {
+    if (introPhase !== 'center' || !waitingAudioGesture) return;
+    if (introSafetyTimerRef.current) {
+      window.clearTimeout(introSafetyTimerRef.current);
+    }
+    introSafetyTimerRef.current = window.setTimeout(() => {
+      triggerFlyToCorner();
+    }, 4500);
+  }, [introPhase, triggerFlyToCorner, waitingAudioGesture]);
 
   const tellInteractiveJoke = useCallback(
     (preferCornerBubble = false) => {
       unlockAudio();
       lastInteractionAtRef.current = Date.now();
+      idleCheckCountRef.current = 0;
       hasToldInteractionJokeRef.current = true;
       const pool =
         buddyLang === 'sd'
@@ -1085,18 +1264,18 @@ export default function MiniStudyBuddy() {
       ]);
 
       if (preferCornerBubble && !isOpen) {
-        setCornerBubbleText(jokeText);
-        setShowCornerBubble(true);
+        showTimedCornerBubble(jokeText, 9000);
       }
 
       if (autoSpeak) {
         void speakText(jokeText, buddyLang === 'ur-latn' ? 'ur' : buddyLang);
       }
+      scheduleInactivityCheck();
     },
-    [autoSpeak, buddyLang, isOpen, speakText, unlockAudio]
+    [autoSpeak, buddyLang, isOpen, scheduleInactivityCheck, showTimedCornerBubble, speakText, unlockAudio]
   );
 
-  // Track real screen interaction (clicks, keys, scrolls, pointer movement) & pre-warm 60s nudge audio
+  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement) & pre-warm 60s nudge audio
   useEffect(() => {
     if (!canRenderBuddy) return;
     void fetchLumiAudioDataUrl(LUMI_IDLE_NUDGE_URDU_TEXT);
@@ -1105,27 +1284,48 @@ export default function MiniStudyBuddy() {
     const markUserActive = () => {
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
+      scheduleInactivityCheck();
     };
-    const handlePointerMove = () => {
+    const handlePointerMove = (e: PointerEvent) => {
       const now = Date.now();
-      if (now - lastMoveTrack < 500) return;
+      if (now - lastMoveTrack < 400) return;
+      const prev = lastPointerPosRef.current;
+      if (prev) {
+        const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
+        if (dist < 16) return;
+      }
+      lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
       lastMoveTrack = now;
       markUserActive();
     };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         lastInteractionAtRef.current = Date.now();
+        idleCheckCountRef.current = 0;
+        scheduleInactivityCheck();
+      } else if (inactivityTimerRef.current) {
+        window.clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
       }
     };
 
-    const handleFirstInteraction = () => {
+    const handleFirstInteraction = (e: Event) => {
       markUserActive();
+      const targetEl = e.target instanceof Element ? e.target : null;
+      if (targetEl?.closest('[data-lumi-skip-intro]')) {
+        return;
+      }
       const pending = pendingAutoSpeakRef.current;
-      if (pending && autoSpeak) {
+      if (pending && autoSpeakRef.current) {
+        if (pending.text === LUMI_WELCOME_URDU_TEXT && introPhaseRef.current !== 'center') {
+          pendingAutoSpeakRef.current = null;
+          setWaitingAudioGesture(false);
+          return;
+        }
         pendingAutoSpeakRef.current = null;
         setWaitingAudioGesture(false);
         unlockAudio();
-        void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
+        void speakTextRef.current(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
       }
     };
 
@@ -1146,83 +1346,60 @@ export default function MiniStudyBuddy() {
       window.removeEventListener('pointermove', handlePointerMove, { capture: true });
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [autoSpeak, canRenderBuddy, speakText, unlockAudio]);
+  }, [canRenderBuddy, scheduleInactivityCheck, unlockAudio]);
 
   // Proactive automatic route check-in: when student enters a new tool or lab, Lumi greets & helps automatically
   useEffect(() => {
-    if (!canRenderBuddy || !autoInteract || !welcomedUserIdRef.current || introPhase !== 'corner') return;
+    if (!canRenderBuddy || introPhase !== 'corner' || !welcomedUserIdRef.current) return;
     if (visitedRoutesSpokenRef.current.has(location.pathname)) return;
 
-    const timer = window.setTimeout(() => {
-      if (Date.now() - loginDoneAtRef.current < 8500) return;
-      if (isBusyRef.current || isSpeaking || listening || isOpen || introPhase !== 'corner') return;
+    const sinceDocked = cornerArrivedAtRef.current > 0 ? Date.now() - cornerArrivedAtRef.current : 3000;
+    const waitMs = sinceDocked < 3000 ? 3000 - sinceDocked + 600 : 1800;
 
-      const proactiveText = buildRouteProactiveMessage(location.pathname, buddyLang, displayName);
+    const timer = window.setTimeout(() => {
+      if (
+        !autoInteractRef.current ||
+        isBusyRef.current ||
+        isSpeakingRef.current ||
+        listeningRef.current ||
+        isOpenRef.current ||
+        introPhaseRef.current !== 'corner'
+      ) {
+        return;
+      }
+
+      const proactiveText = buildRouteProactiveMessage(
+        location.pathname,
+        buddyLangRef.current,
+        displayNameRef.current
+      );
       if (!proactiveText) return;
 
       visitedRoutesSpokenRef.current.add(location.pathname);
       lastInteractionAtRef.current = Date.now();
+      idleCheckCountRef.current = 0;
       setRobotMood('encouraging');
       setMessages((prev) => [
         ...prev.slice(-14),
         { id: `auto_route_${Date.now()}`, role: 'assistant', text: proactiveText },
       ]);
-      setCornerBubbleText(proactiveText);
-      setShowCornerBubble(true);
-      if (autoSpeak) {
-        void speakText(proactiveText, buddyLang, true);
+      showTimedCornerBubble(proactiveText, 8500);
+      if (autoSpeakRef.current) {
+        void speakTextRef.current(proactiveText, buddyLangRef.current, true, () => {
+          scheduleInactivityCheck();
+        });
+      } else {
+        scheduleInactivityCheck();
       }
-    }, 2400);
+    }, waitMs);
 
     return () => window.clearTimeout(timer);
-  }, [
-    autoInteract,
-    autoSpeak,
-    buddyLang,
-    canRenderBuddy,
-    displayName,
-    introPhase,
-    isOpen,
-    isSpeaking,
-    listening,
-    location.pathname,
-    speakText,
-  ]);
+  }, [canRenderBuddy, introPhase, location.pathname, scheduleInactivityCheck, showTimedCornerBubble]);
 
-  // 60-second inactivity check: if user doesn't use screen or click for 60s, Lumi says "Wo padhai karu jaldi!"
+  // Keep exact 60-second inactivity timer armed whenever Lumi is docked & idle in corner
   useEffect(() => {
-    if (!canRenderBuddy || !autoInteract || introPhase !== 'corner') return;
-    const interval = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (isBusyRef.current || isSpeaking || listening || inputText.trim().length > 0 || introPhase !== 'corner') return;
-      if (idleCheckCountRef.current >= 3) return;
-      if (Date.now() - lastInteractionAtRef.current < INACTIVITY_TIMEOUT_MS) return;
-
-      const displayPool = IDLE_STUDY_NUDGE_DISPLAY[buddyLang] || IDLE_STUDY_NUDGE_DISPLAY.en;
-      const speechPool = IDLE_STUDY_NUDGE_SPEECH[buddyLang] || IDLE_STUDY_NUDGE_SPEECH.ur;
-      const idx = idleCheckCountRef.current;
-      const displayLine = displayPool[idx % displayPool.length];
-      const speechLine = speechPool[idx % speechPool.length];
-
-      idleCheckCountRef.current += 1;
-      lastInteractionAtRef.current = Date.now();
-
-      setRobotMood('encouraging');
-      setMessages((prev) => [
-        ...prev.slice(-14),
-        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: displayLine },
-      ]);
-      setCornerBubbleText(displayLine);
-      setShowCornerBubble(true);
-
-      if (autoSpeak) {
-        const speechLang: AppLanguage = buddyLang === 'sd' ? 'sd' : 'ur';
-        void speakText(speechLine, speechLang, true);
-      }
-    }, 2000);
-
-    return () => window.clearInterval(interval);
-  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, introPhase, isSpeaking, listening, speakText]);
+    scheduleInactivityCheck();
+  }, [autoInteract, canRenderBuddy, introPhase, isSpeaking, listening, scheduleInactivityCheck]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;
@@ -1694,7 +1871,7 @@ export default function MiniStudyBuddy() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowCornerBubble(false)}
+                onClick={hideCornerBubble}
                 aria-label="Dismiss Lumi message"
                 className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
@@ -1707,7 +1884,7 @@ export default function MiniStudyBuddy() {
               className="leading-relaxed cursor-pointer text-[13px] text-slate-100 font-medium"
               onClick={() => {
                 unlockAudio();
-                setShowCornerBubble(false);
+                hideCornerBubble();
                 setIsOpen(true);
               }}
             >
@@ -1741,7 +1918,7 @@ export default function MiniStudyBuddy() {
                   type="button"
                   onClick={() => {
                     unlockAudio();
-                    setShowCornerBubble(false);
+                    hideCornerBubble();
                     setIsOpen(true);
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer shadow-sm"
@@ -2183,8 +2360,16 @@ export default function MiniStudyBuddy() {
       {introPhase === 'corner' && (
         <motion.div
           initial={{ scale: 0.85, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          animate={
+            isIdleNudging
+              ? { scale: [1, 1.09, 0.98, 1.05, 1], y: [0, -8, 0, -5, 0], opacity: 1 }
+              : { scale: 1, y: 0, opacity: 1 }
+          }
+          transition={
+            isIdleNudging
+              ? { duration: 0.75, repeat: 2, ease: 'easeInOut' }
+              : { duration: 0.25, ease: [0.16, 1, 0.3, 1] }
+          }
           className="pointer-events-auto relative flex items-center justify-center"
         >
           <div
@@ -2206,7 +2391,8 @@ export default function MiniStudyBuddy() {
             onClick={() => {
               unlockAudio();
               lastInteractionAtRef.current = Date.now();
-              setShowCornerBubble(false);
+              idleCheckCountRef.current = 0;
+              hideCornerBubble();
               const willOpen = !isOpen;
               if (!willOpen) {
                 voiceSessionActiveRef.current = false;
@@ -2348,6 +2534,7 @@ export default function MiniStudyBuddy() {
                     </button>
                     <button
                       type="button"
+                      data-lumi-skip-intro="true"
                       onClick={(e) => {
                         e.stopPropagation();
                         unlockAudio();
@@ -2373,7 +2560,7 @@ export default function MiniStudyBuddy() {
                   rotate: [0, -18, 8, 0],
                   opacity: [1, 1, 0.96],
                 }}
-                transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                 className="relative flex items-center justify-center"
               >
                 {/* Glowing cyan flight thruster aura behind Lumi */}
