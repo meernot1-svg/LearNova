@@ -22,6 +22,7 @@ import { useAuth } from '../hooks/useAuth';
 import { type AppLanguage } from '../hooks/useLanguage';
 import { aiService, type BuddyCoachResult } from '../services/ai';
 import {
+  LUMI_IDLE_NUDGE_URDU_TEXT,
   LUMI_WELCOME_URDU_TEXT,
   fetchLumiAudioDataUrl,
   getCachedLumiAudio,
@@ -231,23 +232,45 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
   return found.en;
 }
 
-const PROACTIVE_IDLE_NOTES: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+const INACTIVITY_TIMEOUT_MS = 60_000;
+
+const IDLE_STUDY_NUDGE_DISPLAY: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
   ur: [
-    'اور سناؤ یار، پڑھائی کیسی چل رہی ہے؟ اگر بور ہو رہے ہو تو مجھ پر کلک کر کے ایک مست لطیفہ سنو!',
-    'شاباش بھائی! لگے رہو، کوئی سوال تنگ کرے تو بس مائیک دبا کر پوچھ لینا۔',
-    'تھوڑا مسکرا لو دوست! ایک لمحے کا سانس لو اور اگلے ٹاپک پر فل فوکس سے چلیں۔',
+    'اوئے! وہ پڑھائی کرو جلدی! سکرین چھوڑ کر کہاں چلے گئے یار؟',
+    'ارے دوست! 60 سیکنڈ ہو گئے کلک نہیں کیا — وہ پڑھائی کرو جلدی!',
+    'ہیلو یار! کتاب اور لیب انتظار کر رہے ہیں، وہ پڑھائی کرو جلدی!',
   ],
   sd: [
-    'ٻڌاءِ يار، پڙهائي ڪيئن پئي هلي؟ جيڪڏهن ٿڪجي پيا آهيو ته هڪ مزيدار سنڌي لطيفو ٻڌو!',
-    'شاباش يار! محنت جاري رک، ڪو به ڏکيو سوال هجي ته مون کان پڇ.',
+    'اڙي يار! او پڙهائي ڪريو جلدي! اسڪرين ڇڏي ڪيڏانهن هليا ويا؟',
+    'او يار! 60 سيڪنڊ گذري ويا — او پڙهائي ڪريو جلدي!',
   ],
   en: [
-    'How is the grind going, buddy? Tap me anytime for a funny joke or ask a question with your mic!',
-    'Awesome momentum, bro! Take a quick breather—you are crushing it right now.',
+    'Oye! Wo padhai karu jaldi! You have been away from the screen for 60s — let us get back to studying!',
+    'Hey buddy! No clicks for 60 seconds — wo padhai karu jaldi, let us crush the next topic!',
   ],
   'ur-latn': [
-    'Aur sunao yaar, padhai kaisi chal rahi hai? Bore ho rahe ho to mujh par click kar ke joke sun lo!',
-    'Shabash bhai! Koi bhi tough topic ho to mic daba kar pooch lein, main yahin hoon.',
+    'Oye yaar! Wo padhai karu jaldi! Screen par 60 seconds se koi click nahi hua!',
+    'Arre dost! Kahan ghaib ho? Wo padhai karu jaldi — chalo agla topic dekhein!',
+  ],
+};
+
+const IDLE_STUDY_NUDGE_SPEECH: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+  ur: [
+    LUMI_IDLE_NUDGE_URDU_TEXT,
+    'ارے دوست! وہ پڑھائی کرو جلدی!',
+    'اوئے یار! کہاں غائب ہو؟ وہ پڑھائی کرو جلدی!',
+  ],
+  sd: [
+    'اڙي يار! او پڙهائي ڪريو جلدی!',
+    'او يار! او پڙهائي ڪريو جلدي!',
+  ],
+  en: [
+    'اوئے! وہ پڑھائی کرو جلدی!',
+    'Oye buddy! Wo padhai karu jaldi!',
+  ],
+  'ur-latn': [
+    LUMI_IDLE_NUDGE_URDU_TEXT,
+    'اوئے یار! وہ پڑھائی کرو جلدی!',
   ],
 };
 
@@ -1073,9 +1096,30 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, speakText, unlockAudio]
   );
 
-  // Flush queued auto-greeting voice instantaneously on any page interaction (zero re-fetch!)
+  // Track real screen interaction (clicks, keys, scrolls, pointer movement) & pre-warm 60s nudge audio
   useEffect(() => {
+    if (!canRenderBuddy) return;
+    void fetchLumiAudioDataUrl(LUMI_IDLE_NUDGE_URDU_TEXT);
+
+    let lastMoveTrack = 0;
+    const markUserActive = () => {
+      lastInteractionAtRef.current = Date.now();
+      idleCheckCountRef.current = 0;
+    };
+    const handlePointerMove = () => {
+      const now = Date.now();
+      if (now - lastMoveTrack < 500) return;
+      lastMoveTrack = now;
+      markUserActive();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        lastInteractionAtRef.current = Date.now();
+      }
+    };
+
     const handleFirstInteraction = () => {
+      markUserActive();
       const pending = pendingAutoSpeakRef.current;
       if (pending && autoSpeak) {
         pendingAutoSpeakRef.current = null;
@@ -1084,15 +1128,25 @@ export default function MiniStudyBuddy() {
         void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
       }
     };
-    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
-    window.addEventListener('touchstart', handleFirstInteraction, { passive: true });
+
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true, capture: true });
+    window.addEventListener('keydown', handleFirstInteraction, { passive: true, capture: true });
+    window.addEventListener('touchstart', handleFirstInteraction, { passive: true, capture: true });
+    window.addEventListener('wheel', markUserActive, { passive: true, capture: true });
+    window.addEventListener('scroll', markUserActive, { passive: true, capture: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
-      window.removeEventListener('touchstart', handleFirstInteraction);
+      window.removeEventListener('pointerdown', handleFirstInteraction, { capture: true });
+      window.removeEventListener('keydown', handleFirstInteraction, { capture: true });
+      window.removeEventListener('touchstart', handleFirstInteraction, { capture: true });
+      window.removeEventListener('wheel', markUserActive, { capture: true });
+      window.removeEventListener('scroll', markUserActive, { capture: true });
+      window.removeEventListener('pointermove', handlePointerMove, { capture: true });
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [autoSpeak, speakText, unlockAudio]);
+  }, [autoSpeak, canRenderBuddy, speakText, unlockAudio]);
 
   // Proactive automatic route check-in: when student enters a new tool or lab, Lumi greets & helps automatically
   useEffect(() => {
@@ -1135,35 +1189,40 @@ export default function MiniStudyBuddy() {
     speakText,
   ]);
 
-  // Proactive periodic companion check-in while studying quietly
+  // 60-second inactivity check: if user doesn't use screen or click for 60s, Lumi says "Wo padhai karu jaldi!"
   useEffect(() => {
     if (!canRenderBuddy || !autoInteract || introPhase !== 'corner') return;
     const interval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (isBusyRef.current || isSpeaking || listening || inputText.trim().length > 0 || introPhase !== 'corner') return;
-      if (idleCheckCountRef.current >= 4) return;
-      if (Date.now() - lastInteractionAtRef.current < 52000) return;
+      if (idleCheckCountRef.current >= 3) return;
+      if (Date.now() - lastInteractionAtRef.current < INACTIVITY_TIMEOUT_MS) return;
 
-      const pool = PROACTIVE_IDLE_NOTES[buddyLang] || PROACTIVE_IDLE_NOTES.en;
-      const line = pool[idleCheckCountRef.current % pool.length];
+      const displayPool = IDLE_STUDY_NUDGE_DISPLAY[buddyLang] || IDLE_STUDY_NUDGE_DISPLAY.en;
+      const speechPool = IDLE_STUDY_NUDGE_SPEECH[buddyLang] || IDLE_STUDY_NUDGE_SPEECH.ur;
+      const idx = idleCheckCountRef.current;
+      const displayLine = displayPool[idx % displayPool.length];
+      const speechLine = speechPool[idx % speechPool.length];
+
       idleCheckCountRef.current += 1;
       lastInteractionAtRef.current = Date.now();
 
-      setRobotMood('happy');
+      setRobotMood('encouraging');
       setMessages((prev) => [
         ...prev.slice(-14),
-        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: line },
+        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: displayLine },
       ]);
-      if (!isOpen) {
-        setCornerBubbleText(line);
-        setShowCornerBubble(true);
-      }
+      setCornerBubbleText(displayLine);
+      setShowCornerBubble(true);
+
       if (autoSpeak) {
-        void speakText(line, buddyLang, true);
+        const speechLang: AppLanguage = buddyLang === 'sd' ? 'sd' : 'ur';
+        void speakText(speechLine, speechLang, true);
       }
-    }, 15000);
+    }, 2000);
 
     return () => window.clearInterval(interval);
-  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, introPhase, isOpen, isSpeaking, listening, speakText]);
+  }, [autoInteract, autoSpeak, buddyLang, canRenderBuddy, inputText, introPhase, isSpeaking, listening, speakText]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;

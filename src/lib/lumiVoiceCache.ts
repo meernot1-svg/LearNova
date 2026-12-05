@@ -3,6 +3,8 @@ import { aiService } from '../services/ai';
 export const LUMI_WELCOME_URDU_TEXT =
   'ہائے! میں لومی ہوں، ارے ادھر یہاں! میں تمہارا اسٹڈی بیسٹ فرینڈ ہوں۔ لرن نووا پر سائنس لیبز، کوئز کرافٹ، پیپر گریڈر، زبانی امتحان، مقابلہ ارینا اور اسٹڈی پلانر سب ریڈی ہیں — اب میں نیچے کونے میں جا رہا ہوں، جب چاہو آواز دے دینا!';
 
+export const LUMI_IDLE_NUDGE_URDU_TEXT = 'اوئے! وہ پڑھائی کرو جلدی!';
+
 const audioCache = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
@@ -63,6 +65,7 @@ export async function fetchLumiAudioDataUrl(text: string): Promise<string | null
 
 export function preloadLumiWelcomeVoice(): void {
   void fetchLumiAudioDataUrl(LUMI_WELCOME_URDU_TEXT);
+  void fetchLumiAudioDataUrl(LUMI_IDLE_NUDGE_URDU_TEXT);
 }
 
 export function pickLockedLumiBrowserVoice(
