@@ -9,6 +9,46 @@ const audioCache = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v2';
+
+function makeAudioStorageUrl(snippet: string): string {
+  // Deterministic synthetic cache key URL for browser CacheStorage
+  let hash = 2166136261;
+  for (let i = 0; i < snippet.length; i++) {
+    hash ^= snippet.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hex = (hash >>> 0).toString(16).padStart(8, '0');
+  return `https://lumi-cache.local/${hex}-${snippet.length}`;
+}
+
+async function readPersistentAudioCache(snippet: string): Promise<string | null> {
+  if (typeof window === 'undefined' || !('caches' in window)) return null;
+  try {
+    const cache = await window.caches.open(LUMI_CACHE_NAME);
+    const hit = await cache.match(makeAudioStorageUrl(snippet));
+    if (!hit) return null;
+    const text = await hit.text();
+    return text.startsWith('data:audio/') ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writePersistentAudioCache(snippet: string, dataUrl: string): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const cache = await window.caches.open(LUMI_CACHE_NAME);
+    await cache.put(
+      makeAudioStorageUrl(snippet),
+      new Response(dataUrl, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+    );
+  } catch {
+    // Ignore quota or private mode CacheStorage restrictions
+  }
+}
 
 export function sanitizeLumiSpeechText(text: string, langCode: string): string {
   const cleaned = text.replace(/[*_`#]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -67,34 +107,47 @@ export function getCachedLumiAudio(key: string): string | undefined {
 
 export function setCachedLumiAudio(key: string, dataUrl: string): void {
   if (!key || !dataUrl) return;
-  if (audioCache.size >= 48) {
+  if (audioCache.size >= 96) {
     const oldest = audioCache.keys().next().value;
     if (oldest) audioCache.delete(oldest);
   }
   audioCache.set(key, dataUrl);
 }
 
-export async function fetchLumiAudioDataUrl(text: string): Promise<string | null> {
+export async function fetchLumiAudioDataUrl(
+  text: string,
+  langCode?: string
+): Promise<string | null> {
   const snippet = text.trim().slice(0, 650);
   if (!snippet) return null;
 
   const cached = audioCache.get(snippet);
   if (cached) return cached;
 
-  if (Date.now() < cloudTtsCooldownUntil) {
-    return null;
-  }
-
   const existing = inFlightRequests.get(snippet);
   if (existing) return existing;
 
   const pending = (async () => {
     try {
+      const diskHit = await readPersistentAudioCache(snippet);
+      if (diskHit) {
+        setCachedLumiAudio(snippet, diskHit);
+        return diskHit;
+      }
+
+      if (Date.now() < cloudTtsCooldownUntil) {
+        return null;
+      }
+
+      const styleHint =
+        langCode === 'ur-latn'
+          ? 'Roman Urdu cheerful, upbeat 14-year-old Pakistani friend—clear Pakistani Urdu pronunciation, warm, energetic, and zero robotic pauses.'
+          : 'Cheerful, upbeat 14-year-old Pakistani friend—clear natural pronunciation, warm, energetic, and zero robotic pauses.';
+
       const res = await aiService.synthesizeVoice({
         text: snippet,
         voiceName: 'Puck',
-        style:
-          'Cheerful, upbeat 14-year-old Pakistani friend—clear natural pronunciation, warm, energetic, and zero robotic pauses.',
+        style: styleHint,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
         cloudTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
@@ -102,6 +155,7 @@ export async function fetchLumiAudioDataUrl(text: string): Promise<string | null
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
       setCachedLumiAudio(snippet, dataUrl);
+      void writePersistentAudioCache(snippet, dataUrl);
       return dataUrl;
     } catch {
       return null;
@@ -114,9 +168,38 @@ export async function fetchLumiAudioDataUrl(text: string): Promise<string | null
   return pending;
 }
 
-export function preloadLumiWelcomeVoice(): void {
-  void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur'));
-  void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'));
+export function preloadLumiWelcomeVoice(): Promise<string | null> {
+  const welcomePromise = fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur'), 'ur');
+  void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'), 'ur');
+  return welcomePromise;
+}
+
+let activeQueueToken = 0;
+export async function prewarmLumiPhraseQueue(
+  phrases: Array<{ text: string; lang?: string }>,
+  concurrency = 2
+): Promise<void> {
+  const myToken = ++activeQueueToken;
+  const unique: Array<{ text: string; lang?: string }> = [];
+  const seen = new Set<string>();
+  for (const item of phrases) {
+    const key = item.text.trim().slice(0, 650);
+    if (!key || seen.has(key) || audioCache.has(key)) continue;
+    seen.add(key);
+    unique.push({ text: key, lang: item.lang });
+  }
+  if (unique.length === 0) return;
+
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < unique.length && myToken === activeQueueToken) {
+      if (Date.now() < cloudTtsCooldownUntil) return;
+      const next = unique[cursor++];
+      if (!next) return;
+      await fetchLumiAudioDataUrl(next.text, next.lang);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, unique.length) }, () => worker()));
 }
 
 export function pickLockedLumiBrowserVoice(

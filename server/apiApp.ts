@@ -26,7 +26,9 @@ const TEXT_ONLY_MODELS = new Set([
 let openRouterPaidCooldownUntil = 0;
 let openRouterAudioCooldownUntil = 0;
 let geminiAuthCooldownUntil = 0;
-const ttsResponseCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string }>();
+const geminiTtsModelCooldownUntil = new Map<string, number>();
+let cachedGeminiTtsClient: { key: string; client: GoogleGenAI } | null = null;
+const ttsResponseCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string; provider?: string }>();
 
 function isGeminiAuthFailure(err: unknown): boolean {
   const errAny = err as { status?: number; code?: number; message?: string };
@@ -96,6 +98,29 @@ function getGeminiClient(apiVersion?: 'v1' | 'v1beta' | 'v1alpha'): GoogleGenAI 
       },
     },
   });
+}
+
+function getSharedGeminiTtsClient(): GoogleGenAI {
+  const apiKey = getGeminiKey();
+  if (!apiKey) {
+    throw new Error('AI API key is not configured. Add OPENROUTER_API_KEY or GEMINI_API_KEY in Settings > Secrets.');
+  }
+  if (!cachedGeminiTtsClient || cachedGeminiTtsClient.key !== apiKey) {
+    cachedGeminiTtsClient = {
+      key: apiKey,
+      client: new GoogleGenAI({
+        apiKey,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          timeout: 12000,
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+    };
+  }
+  return cachedGeminiTtsClient.client;
 }
 
 async function executeWithAiFallback<T>(
@@ -1574,9 +1599,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return res.json(cached);
       }
 
-      const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string }) => {
+      const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string; provider?: string }) => {
         if (!ttsCacheKey) return;
-        if (ttsResponseCache.size >= 150) {
+        if (ttsResponseCache.size >= 250) {
           const oldestKey = ttsResponseCache.keys().next().value;
           if (oldestKey) ttsResponseCache.delete(oldestKey);
         }
@@ -1612,9 +1637,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       };
 
-      // 1. Try ultra-fast Gemini 3.8 TTS models first, falling back cleanly to 2.5
+      // 1. Try ultra-fast Gemini 3.8 TTS models first using shared client, skipping any cooled-down failing model
       if (geminiKey && (!openRouterKey || Date.now() >= geminiAuthCooldownUntil)) {
-        const ttsClient = getGeminiClient('v1beta');
+        const ttsClient = getSharedGeminiTtsClient();
         const geminiTtsModels: Array<{ label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> }> = [
           {
             label: 'gemini-3.8-flash-lite-tts',
@@ -1633,7 +1658,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                   },
                 }),
-                6000,
+                4500,
                 'gemini-3.8-flash-lite-tts'
               );
               const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1680,7 +1705,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                   },
                 }),
-                7000,
+                6500,
                 'gemini-2.5-flash-preview-tts'
               );
               const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1691,7 +1716,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           },
         ];
 
+        const nowMs = Date.now();
         for (const attempt of geminiTtsModels) {
+          const skipUntil = geminiTtsModelCooldownUntil.get(attempt.label) || 0;
+          if (nowMs < skipUntil) continue;
           try {
             const result = await attempt.run();
             if (result?.audioBase64) {
@@ -1710,7 +1738,11 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               errors.push(e instanceof Error ? e.message : String(e));
               break;
             }
-            errors.push(e instanceof Error ? e.message : String(e));
+            const errMsg = e instanceof Error ? e.message : String(e);
+            if (/NOT_FOUND|INVALID_ARGUMENT|404|400|timed out/i.test(errMsg)) {
+              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 5 * 60 * 1000);
+            }
+            errors.push(errMsg);
           }
         }
       }

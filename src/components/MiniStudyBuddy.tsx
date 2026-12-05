@@ -28,6 +28,7 @@ import {
   getCachedLumiAudio,
   pickLockedLumiBrowserVoice,
   preloadLumiWelcomeVoice,
+  prewarmLumiPhraseQueue,
   sanitizeLumiSpeechText,
 } from '../lib/lumiVoiceCache';
 import { cn } from '../lib/utils';
@@ -60,6 +61,26 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/sindhi-voice-explainer', title: 'Sindhi Voice Explainer' },
   { prefix: '/subject/biology', title: 'Biolab Atlas & Wet Lab' },
   { prefix: '/subject/', title: 'Subject Interactive Lab & Formula Studio' },
+];
+
+const PREWARM_FEATURE_PATHS = [
+  '/mcqs',
+  '/learn-hub',
+  '/ai-chat',
+  '/explainer',
+  '/handwritten-grader',
+  '/viva-examiner',
+  '/quiz-battle',
+  '/mock-exam',
+  '/mind-map',
+  '/sindhi-voice-explainer',
+  '/subject/biology',
+  '/subject/physics',
+  '/subject/chemistry',
+  '/subject/math',
+  '/subject/computer',
+  '/subject/electrical',
+  '/dashboard',
 ];
 
 const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: string }> = [
@@ -857,8 +878,22 @@ export default function MiniStudyBuddy() {
   }, [cameraOn, isOpen]);
 
   const speakBrowserFallback = useCallback(
-    (text: string, langCode: AppLanguage, queueIfBlocked = false, onDone?: () => void) => {
+    (
+      text: string,
+      langCode: AppLanguage,
+      queueIfBlocked = false,
+      onDone?: () => void,
+      onAudioStart?: () => void
+    ) => {
+      let startNotified = false;
+      const notifyAudioStart = () => {
+        if (startNotified) return;
+        startNotified = true;
+        onAudioStart?.();
+      };
+
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        notifyAudioStart();
         setIsSpeaking(false);
         onDone?.();
         return;
@@ -872,6 +907,7 @@ export default function MiniStudyBuddy() {
         pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
         setWaitingAudioGesture(true);
         setIsSpeaking(false);
+        notifyAudioStart();
         return;
       }
 
@@ -900,28 +936,42 @@ export default function MiniStudyBuddy() {
           utter.rate = 1.03;
           utter.pitch = 1.12;
 
+          const startFallbackTimer = window.setTimeout(() => {
+            notifyAudioStart();
+          }, 180);
+
+          utter.onstart = () => {
+            window.clearTimeout(startFallbackTimer);
+            setIsSpeaking(true);
+            setWaitingAudioGesture(false);
+            notifyAudioStart();
+          };
           utter.onend = () => {
+            window.clearTimeout(startFallbackTimer);
+            notifyAudioStart();
             activeUtterRef.current = null;
             setIsSpeaking(false);
             setWaitingAudioGesture(false);
             onDone?.();
           };
           utter.onerror = (ev: any) => {
+            window.clearTimeout(startFallbackTimer);
             activeUtterRef.current = null;
             if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
               pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
               setWaitingAudioGesture(true);
               setIsSpeaking(false);
+              notifyAudioStart();
               return;
             }
+            notifyAudioStart();
             setIsSpeaking(false);
             onDone?.();
           };
 
-          setIsSpeaking(true);
-          setWaitingAudioGesture(false);
           window.speechSynthesis.speak(utter);
         } catch {
+          notifyAudioStart();
           setIsSpeaking(false);
           onDone?.();
         }
@@ -954,7 +1004,8 @@ export default function MiniStudyBuddy() {
       langCode: AppLanguage,
       queueIfBlocked: boolean,
       requestSeq: number,
-      onDone?: () => void
+      onDone?: () => void,
+      onAudioStart?: () => void
     ) => {
       if (requestSeq !== ttsRequestSeqRef.current) return;
       const audio = audioElRef.current || new Audio();
@@ -968,17 +1019,18 @@ export default function MiniStudyBuddy() {
       };
       audio.onerror = () => {
         if (requestSeq !== ttsRequestSeqRef.current) return;
-        speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone);
+        speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone, onAudioStart);
       };
       try {
-        setIsSpeaking(true);
         await audio.play();
         if (requestSeq !== ttsRequestSeqRef.current) {
           audio.pause();
           return;
         }
+        setIsSpeaking(true);
         pendingAutoSpeakRef.current = null;
         setWaitingAudioGesture(false);
+        onAudioStart?.();
       } catch {
         if (requestSeq !== ttsRequestSeqRef.current) return;
         if (queueIfBlocked) {
@@ -990,8 +1042,9 @@ export default function MiniStudyBuddy() {
             onDone,
           };
           setWaitingAudioGesture(true);
+          onAudioStart?.();
         } else {
-          speakBrowserFallback(preparedText, langCode, false, onDone);
+          speakBrowserFallback(preparedText, langCode, false, onDone, onAudioStart);
         }
       }
     },
@@ -1004,10 +1057,12 @@ export default function MiniStudyBuddy() {
       langCode: AppLanguage,
       queueIfBlocked = false,
       onDone?: () => void,
-      preloadedAudioUrl?: string
+      preloadedAudioUrl?: string,
+      onAudioStart?: () => void
     ) => {
       const prepared = sanitizeForSpeech(text.trim(), langCode);
       if (!prepared) {
+        onAudioStart?.();
         onDone?.();
         return;
       }
@@ -1017,26 +1072,40 @@ export default function MiniStudyBuddy() {
       const cachedUrl = preloadedAudioUrl || getCachedLumiAudio(cacheKey);
 
       if (cachedUrl) {
-        await playCachedAudioUrl(cachedUrl, prepared, langCode, queueIfBlocked, mySeq, onDone);
+        await playCachedAudioUrl(
+          cachedUrl,
+          prepared,
+          langCode,
+          queueIfBlocked,
+          mySeq,
+          onDone,
+          onAudioStart
+        );
         return;
       }
 
-      setIsSpeaking(true);
-
       try {
-        const audioDataUrl = await fetchLumiAudioDataUrl(prepared.slice(0, 650));
+        const audioDataUrl = await fetchLumiAudioDataUrl(prepared.slice(0, 650), langCode);
 
         if (mySeq !== ttsRequestSeqRef.current) return;
 
         if (!audioDataUrl) {
-          speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
+          speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone, onAudioStart);
           return;
         }
 
-        await playCachedAudioUrl(audioDataUrl, prepared, langCode, queueIfBlocked, mySeq, onDone);
+        await playCachedAudioUrl(
+          audioDataUrl,
+          prepared,
+          langCode,
+          queueIfBlocked,
+          mySeq,
+          onDone,
+          onAudioStart
+        );
       } catch {
         if (mySeq !== ttsRequestSeqRef.current) return;
-        speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone);
+        speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone, onAudioStart);
       }
     },
     [playCachedAudioUrl, speakBrowserFallback, stopSpeaking]
@@ -1132,28 +1201,39 @@ export default function MiniStudyBuddy() {
       idleCheckCountRef.current += 1;
       lastInteractionAtRef.current = Date.now();
 
-      setRobotMood('encouraging');
-      setIsIdleNudging(true);
-      if (idleWiggleTimerRef.current) {
-        window.clearTimeout(idleWiggleTimerRef.current);
-      }
-      idleWiggleTimerRef.current = window.setTimeout(() => {
-        idleWiggleTimerRef.current = null;
-        setIsIdleNudging(false);
-      }, 3200);
+      const revealIdleNudge = () => {
+        if (!canRenderBuddyRef.current || introPhaseRef.current !== 'corner') return;
+        setRobotMood('encouraging');
+        setIsIdleNudging(true);
+        if (idleWiggleTimerRef.current) {
+          window.clearTimeout(idleWiggleTimerRef.current);
+        }
+        idleWiggleTimerRef.current = window.setTimeout(() => {
+          idleWiggleTimerRef.current = null;
+          setIsIdleNudging(false);
+        }, 3200);
 
-      setMessages((prev) => [
-        ...prev.slice(-14),
-        { id: `auto_idle_${Date.now()}`, role: 'assistant', text: displayLine },
-      ]);
-      showTimedCornerBubble(displayLine, 9500);
+        setMessages((prev) => [
+          ...prev.slice(-14),
+          { id: `auto_idle_${Date.now()}`, role: 'assistant', text: displayLine },
+        ]);
+        showTimedCornerBubble(displayLine, 9500);
+      };
 
       if (autoSpeakRef.current) {
         const speechLang: AppLanguage = langNow === 'sd' ? 'sd' : 'ur';
-        void speakTextRef.current(speechLine, speechLang, true, () => {
-          scheduleInactivityCheck();
-        });
+        void speakTextRef.current(
+          speechLine,
+          speechLang,
+          true,
+          () => {
+            scheduleInactivityCheck();
+          },
+          undefined,
+          revealIdleNudge
+        );
       } else {
+        revealIdleNudge();
         scheduleInactivityCheck();
       }
     }, delayMs);
@@ -1244,14 +1324,39 @@ export default function MiniStudyBuddy() {
     };
   }, []);
 
-  // Pre-warm welcome + 60s nudge audio when app mounts
+  // Pre-warm welcome + 60s nudge audio immediately when component mounts (even before auth resolves)
   useEffect(() => {
-    if (canRenderBuddy) {
-      preloadLumiWelcomeVoice();
-    }
-  }, [canRenderBuddy]);
+    void preloadLumiWelcomeVoice();
+  }, []);
 
-  // Center-stage Urdu intro ("...اب میں کونے میں جا رہا ہوں!") then fly smoothly to bottom-right corner right after finishing that line
+  // Pre-warm all feature intro audio + starter jokes gently in background once Lumi docks
+  useEffect(() => {
+    if (!canRenderBuddy || introPhase !== 'corner' || !welcomedUserIdRef.current) return;
+    const targetLang: AppLanguage = buddyLang === 'ur-latn' ? 'ur' : buddyLang;
+    const phrases: Array<{ text: string; lang: string }> = [];
+
+    for (const routePath of PREWARM_FEATURE_PATHS) {
+      if (visitedRoutesSpokenRef.current.has(routePath)) continue;
+      const msg = buildRouteProactiveMessage(routePath, targetLang, displayName);
+      if (msg) {
+        phrases.push({ text: sanitizeForSpeech(msg, targetLang), lang: targetLang });
+      }
+    }
+
+    const starterJokes =
+      buddyLang === 'sd'
+        ? SINDHI_INTERACTIVE_JOKES.slice(0, 2)
+        : buddyLang === 'en'
+          ? ENGLISH_INTERACTIVE_JOKES.slice(0, 2)
+          : URDU_INTERACTIVE_JOKES.slice(0, 2);
+    for (const joke of starterJokes) {
+      phrases.push({ text: sanitizeForSpeech(joke, targetLang), lang: targetLang });
+    }
+
+    void prewarmLumiPhraseQueue(phrases, 2);
+  }, [buddyLang, canRenderBuddy, displayName, introPhase]);
+
+  // Center-stage Urdu intro ("...اب میں کونے میں جا رہا ہوں!") synced directly with voice playback
   useEffect(() => {
     if (!canRenderBuddy || !user?.uid) {
       if (!user?.uid) {
@@ -1268,39 +1373,81 @@ export default function MiniStudyBuddy() {
     if (welcomedUserIdRef.current === user.uid) return;
 
     const currentUid = user.uid;
-    const loginTimer = window.setTimeout(() => {
+    let cancelled = false;
+
+    const launchWelcome = async () => {
+      const loginMsg = buildLoginUrduGreeting();
+      const speakWelcome = autoSpeakRef.current;
+
+      let preloadedWelcomeUrl: string | undefined;
+      if (speakWelcome) {
+        const sanitizedWelcome = sanitizeLumiSpeechText(loginMsg, 'ur');
+        const cached = getCachedLumiAudio(sanitizedWelcome);
+        if (cached) {
+          preloadedWelcomeUrl = cached;
+        } else {
+          const warmed = await Promise.race<string | null>([
+            preloadLumiWelcomeVoice(),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1800)),
+          ]);
+          if (warmed) preloadedWelcomeUrl = warmed;
+        }
+      }
+
+      if (cancelled) return;
+
       welcomedUserIdRef.current = currentUid;
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
       visitedRoutesSpokenRef.current.add(pathnameRef.current);
       hasToldInteractionJokeRef.current = false;
 
-      const loginMsg = buildLoginUrduGreeting();
       initialGreetingRef.current = loginMsg;
       setMessages([{ id: `welcome_${currentUid}`, role: 'assistant', text: loginMsg }]);
       hideCornerBubble();
       setRobotMood('happy');
-      setIntroPhase('center');
 
-      const speakWelcome = autoSpeakRef.current;
-      const introStartedAt = Date.now();
-      armIntroSafetyCheck(introStartedAt, speakWelcome ? 15000 : 5000);
+      const revealCenterAndFly = () => {
+        if (cancelled) return;
+        setIntroPhase('center');
+        const introStartedAt = Date.now();
+        armIntroSafetyCheck(introStartedAt, speakWelcome ? 15000 : 5000);
+      };
 
       if (speakWelcome) {
-        void speakTextRef.current(loginMsg, 'ur', true, () => {
-          if (welcomeSpeechDoneTimerRef.current) {
-            window.clearTimeout(welcomeSpeechDoneTimerRef.current);
-          }
-          // Fly right after Lumi finishes saying "اب میں کونے میں جا رہا ہوں!"
-          welcomeSpeechDoneTimerRef.current = window.setTimeout(() => {
-            welcomeSpeechDoneTimerRef.current = null;
-            triggerFlyToCorner();
-          }, 160);
-        });
+        if (preloadedWelcomeUrl) {
+          revealCenterAndFly();
+        }
+        void speakTextRef.current(
+          loginMsg,
+          'ur',
+          true,
+          () => {
+            if (welcomeSpeechDoneTimerRef.current) {
+              window.clearTimeout(welcomeSpeechDoneTimerRef.current);
+            }
+            // Fly right after Lumi finishes saying "اب میں کونے میں جا رہا ہوں!"
+            welcomeSpeechDoneTimerRef.current = window.setTimeout(() => {
+              welcomeSpeechDoneTimerRef.current = null;
+              triggerFlyToCorner();
+            }, 160);
+          },
+          preloadedWelcomeUrl,
+          preloadedWelcomeUrl ? undefined : revealCenterAndFly
+        );
+      } else {
+        revealCenterAndFly();
       }
-    }, 120);
+    };
 
-    return () => window.clearTimeout(loginTimer);
+    const loginTimer = window.setTimeout(() => {
+      void launchWelcome();
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loginTimer);
+    };
   }, [armIntroSafetyCheck, canRenderBuddy, hideCornerBubble, triggerFlyToCorner, user?.uid]);
 
   // If browser autoplay blocks intro voice, wait patiently for tap (8.5s) and cancel auto-skip immediately if user clicks to play
@@ -1341,31 +1488,42 @@ export default function MiniStudyBuddy() {
       jokeIndexRef.current += 1;
       const jokeText = pool[idx];
 
-      setRobotMood('happy');
-      setExpression('happy');
-      setMessages((prev) => [
-        ...prev.slice(-14),
-        {
-          id: `joke_${Date.now()}`,
-          role: 'assistant',
-          text: jokeText,
-          quickTip:
-            buddyLang === 'ur'
-              ? 'مسکراتے رہیں — سیکھنے کا مزہ تبھی ہے!'
-              : buddyLang === 'sd'
-                ? 'کلندا رهو — سکڻ جو مزو تڏهن ئي آهي!'
-                : 'Keep smiling — learning is always better with a laugh!',
-        },
-      ]);
+      const revealJoke = () => {
+        setRobotMood('happy');
+        setExpression('happy');
+        setMessages((prev) => [
+          ...prev.slice(-14),
+          {
+            id: `joke_${Date.now()}`,
+            role: 'assistant',
+            text: jokeText,
+            quickTip:
+              buddyLang === 'ur'
+                ? 'مسکراتے رہیں — سیکھنے کا مزہ تبھی ہے!'
+                : buddyLang === 'sd'
+                  ? 'کلندا رهو — سکڻ جو مزو تڏهن ئي آهي!'
+                  : 'Keep smiling — learning is always better with a laugh!',
+          },
+        ]);
 
-      if (preferCornerBubble && !isOpen) {
-        showTimedCornerBubble(jokeText, 9000);
-      }
+        if (preferCornerBubble && !isOpen) {
+          showTimedCornerBubble(jokeText, 9000);
+        }
+      };
 
       if (autoSpeak) {
-        void speakText(jokeText, buddyLang === 'ur-latn' ? 'ur' : buddyLang);
+        void speakText(
+          jokeText,
+          buddyLang === 'ur-latn' ? 'ur' : buddyLang,
+          false,
+          () => scheduleInactivityCheck(),
+          undefined,
+          revealJoke
+        );
+      } else {
+        revealJoke();
+        scheduleInactivityCheck();
       }
-      scheduleInactivityCheck();
     },
     [autoSpeak, buddyLang, isOpen, scheduleInactivityCheck, showTimedCornerBubble, speakText, unlockAudio]
   );
@@ -1468,18 +1626,19 @@ export default function MiniStudyBuddy() {
     };
   }, [armIntroSafetyCheck, canRenderBuddy, scheduleInactivityCheck, unlockAudio]);
 
-  // Proactive feature-by-feature intro: whenever student opens any feature/tool, Lumi introduces what that feature is
+  // Proactive feature-by-feature intro: whenever student opens any feature/tool, Lumi's bubble & voice arrive together
   useEffect(() => {
     if (!canRenderBuddy || introPhase !== 'corner' || !welcomedUserIdRef.current) return;
     const currentPath = location.pathname;
     if (visitedRoutesSpokenRef.current.has(currentPath)) return;
 
     let retryTimer: number | null = null;
+    let cancelled = false;
     const sinceDocked = cornerArrivedAtRef.current > 0 ? Date.now() - cornerArrivedAtRef.current : 2000;
-    const initialWaitMs = sinceDocked < 1200 ? 1200 - sinceDocked + 150 : 320;
+    const initialWaitMs = sinceDocked < 1200 ? 1200 - sinceDocked + 120 : 180;
 
     const triggerRouteFeatureIntro = () => {
-      if (pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
+      if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
       if (!autoInteractRef.current) return;
       if (visitedRoutesSpokenRef.current.has(currentPath)) return;
 
@@ -1502,20 +1661,32 @@ export default function MiniStudyBuddy() {
           ? buildRouteProactiveMessage(currentPath, 'ur', displayNameRef.current) || proactiveText
           : proactiveText;
 
-      visitedRoutesSpokenRef.current.add(currentPath);
-      lastInteractionAtRef.current = Date.now();
-      idleCheckCountRef.current = 0;
-      setRobotMood('encouraging');
-      setMessages((prev) => [
-        ...prev.slice(-14),
-        { id: `auto_route_${Date.now()}`, role: 'assistant', text: proactiveText },
-      ]);
-      showTimedCornerBubble(proactiveText, 12500);
+      const revealRouteIntro = () => {
+        if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
+        visitedRoutesSpokenRef.current.add(currentPath);
+        lastInteractionAtRef.current = Date.now();
+        idleCheckCountRef.current = 0;
+        setRobotMood('encouraging');
+        setMessages((prev) => [
+          ...prev.slice(-14),
+          { id: `auto_route_${Date.now()}`, role: 'assistant', text: proactiveText },
+        ]);
+        showTimedCornerBubble(proactiveText, 12500);
+      };
+
       if (autoSpeakRef.current) {
-        void speakTextRef.current(spokenText, speechLang, true, () => {
-          scheduleInactivityCheck();
-        });
+        void speakTextRef.current(
+          spokenText,
+          speechLang,
+          true,
+          () => {
+            scheduleInactivityCheck();
+          },
+          undefined,
+          revealRouteIntro
+        );
       } else {
+        revealRouteIntro();
         scheduleInactivityCheck();
       }
     };
@@ -1523,6 +1694,7 @@ export default function MiniStudyBuddy() {
     const timer = window.setTimeout(triggerRouteFeatureIntro, initialWaitMs);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(timer);
       if (retryTimer) window.clearTimeout(retryTimer);
     };
@@ -1609,30 +1781,6 @@ export default function MiniStudyBuddy() {
           history: recentHistory,
         });
 
-        setExpression(res.expression);
-        setRobotMood(res.robotMood);
-        setMessages((prev) => {
-          const updated = res.transcribedMessage
-            ? prev.map((m) => (m.id === optimisticUserId ? { ...m, text: res.transcribedMessage! } : m))
-            : prev;
-          return [
-            ...updated.slice(-14),
-            {
-              id: `a_${Date.now()}`,
-              role: 'assistant',
-              text: res.reply,
-              quickTip: res.quickTip,
-              suggestedRoute: res.suggestedRoute,
-              expression: res.expression,
-            },
-          ];
-        });
-
-        if (!isOpen) {
-          setCornerBubbleText(res.reply);
-          setShowCornerBubble(true);
-        }
-
         const afterReplyVoice = () => {
           if (
             voiceSessionActiveRef.current &&
@@ -1649,28 +1797,63 @@ export default function MiniStudyBuddy() {
           }
         };
 
+        const commitAssistantReply = () => {
+          setExpression(res.expression);
+          setRobotMood(res.robotMood);
+          setMessages((prev) => {
+            const updated = res.transcribedMessage
+              ? prev.map((m) => (m.id === optimisticUserId ? { ...m, text: res.transcribedMessage! } : m))
+              : prev;
+            return [
+              ...updated.slice(-14),
+              {
+                id: `a_${Date.now()}`,
+                role: 'assistant',
+                text: res.reply,
+                quickTip: res.quickTip,
+                suggestedRoute: res.suggestedRoute,
+                expression: res.expression,
+              },
+            ];
+          });
+
+          if (!isOpenRef.current) {
+            showTimedCornerBubble(res.reply, 12500);
+          }
+          setIsThinking(false);
+          isBusyRef.current = false;
+        };
+
         lastInteractionAtRef.current = Date.now();
         if (autoSpeak) {
-          void speakText(res.reply, buddyLang, false, afterReplyVoice);
+          await speakText(res.reply, buddyLang, false, afterReplyVoice, undefined, commitAssistantReply);
         } else {
+          commitAssistantReply();
           afterReplyVoice();
         }
       } catch (err: any) {
         voiceSessionActiveRef.current = false;
-        setRobotMood('caring');
         const fallbackErr =
           err?.message || 'ابھی رابطے میں تھوڑا سا مسئلہ آیا ہے، ایک لمحے بعد دوبارہ کوشش کریں!';
         setStatusError(fallbackErr);
-        setMessages((prev) => [
-          ...prev.slice(-14),
-          { id: `err_${Date.now()}`, role: 'assistant', text: fallbackErr },
-        ]);
-        if (!isOpen) {
-          setCornerBubbleText(fallbackErr);
-          setShowCornerBubble(true);
-        }
+
+        const revealErrReply = () => {
+          setRobotMood('caring');
+          setMessages((prev) => [
+            ...prev.slice(-14),
+            { id: `err_${Date.now()}`, role: 'assistant', text: fallbackErr },
+          ]);
+          if (!isOpenRef.current) {
+            showTimedCornerBubble(fallbackErr, 10000);
+          }
+          setIsThinking(false);
+          isBusyRef.current = false;
+        };
+
         if (autoSpeak) {
-          void speakText(fallbackErr, buddyLang, false);
+          await speakText(fallbackErr, buddyLang, false, undefined, undefined, revealErrReply);
+        } else {
+          revealErrReply();
         }
       } finally {
         setIsThinking(false);
@@ -1862,17 +2045,21 @@ export default function MiniStudyBuddy() {
     } catch {}
     setStatusError(null);
     const nextGreeting = buildGreeting(nextLang, displayName);
-    setMessages((prev) => [
-      ...prev.slice(-12),
-      {
-        id: `lang_${Date.now()}`,
-        role: 'assistant',
-        text: nextGreeting,
-      },
-    ]);
-    setRobotMood('happy');
+    const revealLangGreeting = () => {
+      setMessages((prev) => [
+        ...prev.slice(-12),
+        {
+          id: `lang_${Date.now()}`,
+          role: 'assistant',
+          text: nextGreeting,
+        },
+      ]);
+      setRobotMood('happy');
+    };
     if (autoSpeak) {
-      void speakText(nextGreeting, nextLang, false);
+      void speakText(nextGreeting, nextLang, false, undefined, undefined, revealLangGreeting);
+    } else {
+      revealLangGreeting();
     }
   };
 
