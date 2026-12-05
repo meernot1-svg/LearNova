@@ -196,7 +196,7 @@ export default function LandingPage() {
                 className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 font-semibold text-sm text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer btn-press whitespace-nowrap shrink-0"
               >
                 <Presentation size={16} />
-                <span>Project PPT (26 Slides)</span>
+                <span>Project PPT (34 Slides · Video Demos)</span>
                 <Download size={14} />
               </a>
             </motion.div>
