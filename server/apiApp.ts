@@ -1684,7 +1684,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                   },
                 }),
-                6000,
+                9500,
                 'gemini-3.8-flash-tts'
               );
               const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1705,7 +1705,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                   },
                 }),
-                6500,
+                9500,
                 'gemini-2.5-flash-preview-tts'
               );
               const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1732,17 +1732,18 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               saveTtsCache(payload);
               return res.json(payload);
             }
+            errors.push(`${attempt.label}: empty audio payload`);
           } catch (e) {
             if (isGeminiAuthFailure(e)) {
               geminiAuthCooldownUntil = Date.now() + 10 * 60 * 1000;
-              errors.push(e instanceof Error ? e.message : String(e));
+              errors.push(`${attempt.label}: ${e instanceof Error ? e.message : String(e)}`);
               break;
             }
             const errMsg = e instanceof Error ? e.message : String(e);
-            if (/NOT_FOUND|INVALID_ARGUMENT|404|400|timed out/i.test(errMsg)) {
-              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 5 * 60 * 1000);
+            if (/NOT_FOUND|404|is not found|not supported for generateContent/i.test(errMsg)) {
+              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 10 * 60 * 1000);
             }
-            errors.push(errMsg);
+            errors.push(`${attempt.label}: ${errMsg}`);
           }
         }
       }
@@ -1843,6 +1844,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           mimeType: '',
           voiceName,
           fallbackMode: 'browser-tts',
+          fallbackDetail: redactSensitiveTokens(errors.slice(0, 3).join(' | ')).slice(0, 240),
           notice:
             'Playing with built-in browser voice (add GEMINI_API_KEY or $0.50+ OpenRouter balance for cloud studio voice).',
         });
