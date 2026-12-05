@@ -1576,82 +1576,104 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string }) => {
         if (!ttsCacheKey) return;
-        if (ttsResponseCache.size >= 60) {
+        if (ttsResponseCache.size >= 150) {
           const oldestKey = ttsResponseCache.keys().next().value;
           if (oldestKey) ttsResponseCache.delete(oldestKey);
         }
         ttsResponseCache.set(ttsCacheKey, result);
       };
 
-      // 1. Try Gemini TTS configurations only if Gemini auth isn't in cooldown
+      const hasArabicScript = /[\u0600-\u06FF]/.test(text);
+      const isSindhiText =
+        hasArabicScript &&
+        (/[ڇڄڳٻڏٺڻڦڪ۽]/.test(text) || /(سنڌي|آهي|آهيان|ٿو|ٿا|۾|سان|تنهنجو|پنهنجو)/.test(text));
+      const isUrduText = hasArabicScript && !isSindhiText;
+      const pronunciationPrefix = isSindhiText
+        ? 'Speak in natural, clear Pakistani Sindhi pronunciation (not Arabic accent), warm 14-year-old friend voice'
+        : isUrduText
+          ? 'Speak in natural, crisp Pakistani Urdu pronunciation (not Arabic accent), cheerful 14-year-old friend voice'
+          : /roman urdu/i.test(style)
+            ? 'Speak in natural Pakistani Urdu pronunciation (text is Roman Urdu, not American accent), cheerful 14-year-old friend voice'
+            : voiceName === 'Puck'
+              ? 'Speak cheerfully and energetically like a friendly 14-year-old study buddy'
+              : 'Speak clearly and warmly in the original language';
+
+      const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            promise,
+            new Promise<T>((_, reject) => {
+              timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
+
+      // 1. Try fast Gemini TTS models directly (8.5s per attempt max so UI never stalls 20s+)
       if (geminiKey && (!openRouterKey || Date.now() >= geminiAuthCooldownUntil)) {
         const ttsClient = getGeminiClient('v1beta');
-        const geminiAttempts: Array<() => Promise<{ audioBase64: string; mimeType: string } | null>> = [
-          async () => {
-            const r = await ttsClient.models.generateContent({
-              model: 'gemini-3.8-flash-lite-tts',
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text, speechMetadata: { style } } as any],
-                },
-              ],
-              config: {
-                responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-              },
-            });
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
+        const geminiTtsModels: Array<{ label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> }> = [
+          {
+            label: 'gemini-2.5-flash-preview-tts',
+            run: async () => {
+              const r = await withTtsTimeout(
+                ttsClient.models.generateContent({
+                  model: 'gemini-2.5-flash-preview-tts',
+                  contents: `${pronunciationPrefix}:\n\n${text}`,
+                  config: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                  },
+                }),
+                8500,
+                'gemini-2.5-flash-preview-tts'
+              );
+              const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+              return part?.inlineData?.data
+                ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+                : null;
+            },
           },
-          async () => {
-            const r = await ttsClient.models.generateContent({
-              model: 'gemini-3.8-flash-tts',
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text, speechMetadata: { style } } as any],
-                },
-              ],
-              config: {
-                responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-              },
-            });
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
-          },
-          async () => {
-            const r = await ttsClient.models.generateContent({
-              model: 'gemini-2.5-flash-preview-tts',
-              contents:
-                voiceName === 'Puck'
-                  ? `Speak in the cheerful, friendly, energetic voice of a 14-year-old boy best friend talking naturally in the text's original language:\n\n${text}`
-                  : `Speak clearly and warmly in the text's original language:\n\n${text}`,
-              config: {
-                responseModalities: ['AUDIO'],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-              },
-            });
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
+          {
+            label: 'gemini-3.8-flash-lite-tts',
+            run: async () => {
+              const r = await withTtsTimeout(
+                ttsClient.models.generateContent({
+                  model: 'gemini-3.8-flash-lite-tts',
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
+                    },
+                  ],
+                  config: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                  },
+                }),
+                5500,
+                'gemini-3.8-flash-lite-tts'
+              );
+              const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+              return part?.inlineData?.data
+                ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+                : null;
+            },
           },
         ];
 
-        for (const attempt of geminiAttempts) {
+        for (const attempt of geminiTtsModels) {
           try {
-            const result = await attempt();
+            const result = await attempt.run();
             if (result?.audioBase64) {
               const payload = {
                 audioBase64: result.audioBase64,
                 mimeType: result.mimeType,
                 voiceName,
+                provider: attempt.label,
               };
               saveTtsCache(payload);
               return res.json(payload);
@@ -1667,29 +1689,27 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       }
 
-      // 2. Fallback to OpenRouter audio output model with single locked voice + token cap
+      // 2. Fast single-shot fallback to OpenRouter audio output model (7.5s max so we fail over quickly to browser TTS)
       let needsBrowserTtsFallback = false;
       if (openRouterKey) {
         if (Date.now() < openRouterAudioCooldownUntil) {
           needsBrowserTtsFallback = true;
         } else {
-        const openAiVoiceMap: Record<string, string> = {
-          Kore: 'nova',
-          Zephyr: 'shimmer',
-          Puck: 'echo',
-          Charon: 'onyx',
-          Fenrir: 'ash',
-        };
-        const appUrl =
-          (process.env.APP_URL || '').trim() ||
-          (process.env.VERCEL_PROJECT_PRODUCTION_URL
-            ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-            : '') ||
-          'https://learnova-labs.vercel.app';
-        const cappedAudioTokens = Math.min(900, Math.max(120, Math.ceil(text.length * 4)));
+          const openAiVoiceMap: Record<string, string> = {
+            Kore: 'nova',
+            Zephyr: 'shimmer',
+            Puck: 'echo',
+            Charon: 'onyx',
+            Fenrir: 'ash',
+          };
+          const appUrl =
+            (process.env.APP_URL || '').trim() ||
+            (process.env.VERCEL_PROJECT_PRODUCTION_URL
+              ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+              : '') ||
+            'https://learnova-labs.vercel.app';
+          const cappedAudioTokens = Math.min(800, Math.max(120, Math.ceil(text.length * 3.5)));
 
-        // Keep strictly one voice model (openai/gpt-audio-mini) and retry once if audio.data was omitted
-        for (let audioAttempt = 0; audioAttempt < 2; audioAttempt++) {
           try {
             const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -1711,10 +1731,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 messages: [
                   {
                     role: 'system',
-                    content:
-                      voiceName === 'Puck'
-                        ? 'You are a verbatim Text-to-Speech synthesizer for Lumi, a cheerful 14-year-old teenage boy best friend. Speak in a lively, bright, natural teenage boy voice reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.'
-                        : 'You are a verbatim Text-to-Speech synthesizer with one consistent warm voice. Output spoken audio reading ONLY the exact user text word-for-word in its written language. Do NOT converse, answer, add commentary, or change voice.',
+                    content: `You are a verbatim Text-to-Speech synthesizer. ${pronunciationPrefix}. Read ONLY the exact user text word-for-word with zero extra commentary.`,
                   },
                   {
                     role: 'user',
@@ -1722,7 +1739,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   },
                 ],
               }),
-              signal: AbortSignal.timeout(12000),
+              signal: AbortSignal.timeout(7500),
             });
             const rawAudioText = await orRes.text().catch(() => '');
             const payload = parseJsonSafe(rawAudioText);
@@ -1732,6 +1749,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 audioBase64: audioData.trim(),
                 mimeType: 'audio/wav',
                 voiceName,
+                provider: 'openrouter-gpt-audio-mini',
               };
               saveTtsCache(out);
               return res.json(out);
@@ -1751,7 +1769,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(errMsg);
             if (orRes.status === 402 || /balance|credits|paid account/i.test(errMsg)) {
               openRouterAudioCooldownUntil = Date.now() + 10 * 60 * 1000;
-              break;
             }
           } catch (e) {
             if (e instanceof OpenRouterProxyError && (e.status === 401 || e.status === 403)) throw e;
@@ -1759,7 +1776,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const netErr = classifyNetworkError(e, 'OpenRouter Audio');
             errors.push(netErr.message);
           }
-        }
         }
       }
 
