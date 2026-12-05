@@ -84,6 +84,15 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/\bStudy Planner\b/gi, 'اسٹڈی پلانر'],
     [/\bMind-Map\b/gi, 'مائنڈ میپ'],
     [/\bLearnLab\b/gi, 'لرن لیب'],
+    [/\bStudio\b/gi, 'اسٹوڈیو'],
+    [/\bHub\b/gi, 'ہب'],
+    [/\bTutor\b/gi, 'ٹیوٹر'],
+    [/\bRoom\b/gi, 'روم'],
+    [/\bAtlas\b/gi, 'ایٹلس'],
+    [/\bScience\b/gi, 'سائنس'],
+    [/\bMistake Vault\b/gi, 'غلطیوں کا ریکارڈ'],
+    [/\b60s\b/gi, 'ساٹھ سیکنڈ'],
+    [/\b60\b/g, 'ساٹھ'],
     // Replace tricky Urdu/English script spellings so TTS pronounces them cleanly
     [/ایم سی کیوز/g, 'ایم، سی، کیوز'],
     [/پی ڈی ایف/g, 'پی، ڈی، ایف'],
@@ -150,7 +159,7 @@ export async function fetchLumiAudioDataUrl(
         style: styleHint,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-        cloudTtsCooldownUntil = Date.now() + 45 * 1000;
+        cloudTtsCooldownUntil = Date.now() + 15 * 1000;
         return null;
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;

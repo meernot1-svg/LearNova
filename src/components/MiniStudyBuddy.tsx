@@ -630,7 +630,7 @@ export default function MiniStudyBuddy() {
   const [waitingAudioGesture, setWaitingAudioGesture] = useState(false);
   const [showCornerBubble, setShowCornerBubble] = useState(false);
   const [cornerBubbleText, setCornerBubbleText] = useState('');
-  const [introPhase, setIntroPhase] = useState<'center' | 'flying' | 'corner'>('corner');
+  const [introPhase, setIntroPhase] = useState<'hidden' | 'center' | 'flying' | 'corner'>('hidden');
   const [flyTarget, setFlyTarget] = useState<{ x: number; y: number }>({ x: 420, y: 280 });
   const [isIdleNudging, setIsIdleNudging] = useState(false);
   const welcomedUserIdRef = useRef<string | null>(null);
@@ -811,6 +811,8 @@ export default function MiniStudyBuddy() {
 
   const stopSpeaking = useCallback(() => {
     ttsRequestSeqRef.current += 1;
+    pendingAutoSpeakRef.current = null;
+    setWaitingAudioGesture(false);
     if (audioElRef.current) {
       try {
         audioElRef.current.pause();
@@ -1316,7 +1318,7 @@ export default function MiniStudyBuddy() {
         cornerArrivedAtRef.current = 0;
         visitedRoutesSpokenRef.current.clear();
         voiceSessionActiveRef.current = false;
-        setIntroPhase('corner');
+        setIntroPhase('hidden');
         hideCornerBubble();
       }
       return;
@@ -1529,7 +1531,11 @@ export default function MiniStudyBuddy() {
         if (!autoInteractRef.current || !autoSpeakRef.current || visitedRoutesSpokenRef.current.has(cleanPath)) return;
         const targetLang: AppLanguage =
           buddyLangRef.current === 'ur-latn' ? 'ur' : buddyLangRef.current;
-        const msg = buildRouteProactiveMessage(cleanPath, targetLang, displayNameRef.current);
+        const speechStudentName =
+          (targetLang === 'ur' || targetLang === 'sd') && /[A-Za-z]/.test(displayNameRef.current)
+            ? ''
+            : displayNameRef.current;
+        const msg = buildRouteProactiveMessage(cleanPath, targetLang, speechStudentName);
         if (msg) {
           void fetchLumiAudioDataUrl(sanitizeForSpeech(msg, targetLang), targetLang);
         }
@@ -1618,10 +1624,16 @@ export default function MiniStudyBuddy() {
       );
       if (!proactiveText) return;
 
+      const speechStudentName =
+        (speechLang === 'ur' || speechLang === 'sd') && /[A-Za-z]/.test(displayNameRef.current)
+          ? ''
+          : displayNameRef.current;
       const spokenText =
         displayLang === 'ur-latn'
-          ? buildRouteProactiveMessage(currentPath, 'ur', displayNameRef.current) || proactiveText
-          : proactiveText;
+          ? buildRouteProactiveMessage(currentPath, 'ur', speechStudentName) || proactiveText
+          : speechStudentName === displayNameRef.current
+            ? proactiveText
+            : buildRouteProactiveMessage(currentPath, speechLang, speechStudentName) || proactiveText;
 
       const revealRouteIntro = () => {
         if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
@@ -2640,7 +2652,7 @@ export default function MiniStudyBuddy() {
       {/* Floating Eye-Catching Boxless Alpha Mini Lumi Robot (Bottom-Right Corner Dock) */}
       {introPhase === 'corner' && (
         <motion.div
-          initial={{ scale: 0.85, opacity: 0 }}
+          initial={false}
           animate={
             isIdleNudging
               ? { scale: [1, 1.09, 0.98, 1.05, 1], y: [0, -8, 0, -5, 0], opacity: 1 }
@@ -2723,29 +2735,27 @@ export default function MiniStudyBuddy() {
       )}
 
       {/* Center-Stage Hero Intro & Curved Flight Animation to Bottom-Right Corner */}
-      <AnimatePresence>
-        {(introPhase === 'center' || introPhase === 'flying') && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            onClick={() => {
-              unlockAudio();
-              if (pendingAutoSpeakRef.current && autoSpeak) {
-                const pending = pendingAutoSpeakRef.current;
-                pendingAutoSpeakRef.current = null;
-                setWaitingAudioGesture(false);
-                void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
-              }
-            }}
-            className={cn(
-              'fixed inset-0 z-[130] flex flex-col items-center justify-center p-4',
-              introPhase === 'center'
-                ? 'pointer-events-auto bg-slate-950/65 backdrop-blur-md'
-                : 'pointer-events-none bg-transparent'
-            )}
-          >
+      {(introPhase === 'center' || introPhase === 'flying') && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.22 }}
+          onClick={() => {
+            unlockAudio();
+            if (pendingAutoSpeakRef.current && autoSpeak) {
+              const pending = pendingAutoSpeakRef.current;
+              pendingAutoSpeakRef.current = null;
+              setWaitingAudioGesture(false);
+              void speakText(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
+            }
+          }}
+          className={cn(
+            'fixed inset-0 z-[130] flex flex-col items-center justify-center p-4 transition-colors duration-300',
+            introPhase === 'center'
+              ? 'pointer-events-auto bg-slate-950/65 backdrop-blur-md'
+              : 'pointer-events-none bg-transparent'
+          )}
+        >
             {introPhase === 'center' && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.9, y: 16 }}
@@ -2848,7 +2858,7 @@ export default function MiniStudyBuddy() {
                   y: [-40, flyTarget.y * 0.25 - 85, flyTarget.y],
                   scale: [1.45, 1.22, 1],
                   rotate: [0, -18, 8, 0],
-                  opacity: [1, 1, 0.96],
+                  opacity: [1, 1, 1],
                 }}
                 transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                 className="relative flex items-center justify-center"
@@ -2870,9 +2880,8 @@ export default function MiniStudyBuddy() {
                 />
               </motion.div>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </motion.div>
+      )}
     </div>
   );
 }

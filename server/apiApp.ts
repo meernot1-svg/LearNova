@@ -26,6 +26,7 @@ const TEXT_ONLY_MODELS = new Set([
 let openRouterPaidCooldownUntil = 0;
 let openRouterAudioCooldownUntil = 0;
 let geminiAuthCooldownUntil = 0;
+let geminiTtsRateLimitUntil = 0;
 const geminiTtsModelCooldownUntil = new Map<string, number>();
 let cachedGeminiTtsClient: { key: string; client: GoogleGenAI } | null = null;
 const ttsResponseCache = new Map<string, { audioBase64: string; mimeType: string; voiceName: string; provider?: string }>();
@@ -1638,7 +1639,11 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       };
 
       // 1. Try ultra-fast Gemini 3.8 TTS models first using shared client, skipping any cooled-down failing model
-      if (geminiKey && (!openRouterKey || Date.now() >= geminiAuthCooldownUntil)) {
+      if (
+        geminiKey &&
+        (!openRouterKey || Date.now() >= geminiAuthCooldownUntil) &&
+        Date.now() >= geminiTtsRateLimitUntil
+      ) {
         const ttsClient = getSharedGeminiTtsClient();
         const geminiTtsModels: Array<{ label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> }> = [
           {
@@ -1740,6 +1745,11 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               break;
             }
             const errMsg = e instanceof Error ? e.message : String(e);
+            if (/429|RESOURCE_EXHAUSTED|exceeded your current quota/i.test(errMsg)) {
+              geminiTtsRateLimitUntil = Date.now() + 60 * 1000;
+              errors.push(`${attempt.label}: ${errMsg}`);
+              break;
+            }
             if (/NOT_FOUND|404|is not found|not supported for generateContent/i.test(errMsg)) {
               geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 10 * 60 * 1000);
             }
@@ -1836,6 +1846,126 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(netErr.message);
           }
         }
+      }
+
+      // 3. Reliable fast server-side MP3 TTS fallback so every menu intro speaks cleanly even during Gemini 429 quota limits
+      const synthesizeGoogleTranslateMp3 = async (): Promise<{
+        audioBase64: string;
+        mimeType: string;
+        voiceName: string;
+        provider: string;
+      } | null> => {
+        const tl = isUrduText || isSindhiText || /roman urdu/i.test(style) ? 'ur' : 'en';
+        let ttsInput = text.replace(/\s+/g, ' ').trim();
+        if (isSindhiText) {
+          ttsInput = ttsInput
+            .replace(/ڇ/g, 'چ')
+            .replace(/ڄ/g, 'ج')
+            .replace(/ڳ/g, 'گ')
+            .replace(/ٻ/g, 'ب')
+            .replace(/ڏ/g, 'د')
+            .replace(/ٺ/g, 'ٹ')
+            .replace(/ڻ/g, 'ن')
+            .replace(/ڦ/g, 'پھ')
+            .replace(/ڪ/g, 'ک')
+            .replace(/۽/g, 'اور')
+            .replace(/ھ/g, 'ہ');
+        }
+        // Strip isolated Latin runs inside Urdu/Sindhi speech so TTS never shifts to English pronunciation mid-sentence
+        if (tl === 'ur' && hasArabicScript) {
+          ttsInput = ttsInput.replace(/\b[A-Za-z0-9_]+\b/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        if (!ttsInput) return null;
+
+        const chunks: string[] = [];
+        const rawSegments = ttsInput.split(/(?<=[۔!?.,،\n])\s+/);
+        let current = '';
+        const pushWrapped = (piece: string) => {
+          const trimmed = piece.trim();
+          if (!trimmed) return;
+          if (trimmed.length <= 175) {
+            chunks.push(trimmed);
+            return;
+          }
+          const words = trimmed.split(/\s+/);
+          let sub = '';
+          for (const w of words) {
+            if ((sub ? sub.length + 1 : 0) + w.length <= 175) {
+              sub = sub ? `${sub} ${w}` : w;
+            } else {
+              if (sub) chunks.push(sub);
+              sub = w.slice(0, 175);
+            }
+          }
+          if (sub) chunks.push(sub);
+        };
+
+        for (const seg of rawSegments) {
+          const s = seg.trim();
+          if (!s) continue;
+          if ((current ? current.length + 1 : 0) + s.length <= 175) {
+            current = current ? `${current} ${s}` : s;
+          } else {
+            if (current) pushWrapped(current);
+            if (s.length <= 175) {
+              current = s;
+            } else {
+              pushWrapped(s);
+              current = '';
+            }
+          }
+        }
+        if (current) pushWrapped(current);
+        if (chunks.length === 0) return null;
+
+        const mp3Buffers: Buffer[] = [];
+        for (let i = 0; i < chunks.length; i += 4) {
+          const batch = chunks.slice(i, i + 4);
+          const results = await Promise.all(
+            batch.map(async (chunkText) => {
+              const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(
+                chunkText
+              )}`;
+              const r = await fetch(url, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                },
+                signal: AbortSignal.timeout(4500),
+              });
+              if (!r.ok) {
+                throw new Error(`Google TTS status ${r.status}`);
+              }
+              const ct = (r.headers.get('content-type') || '').toLowerCase();
+              if (!ct.includes('audio')) {
+                throw new Error(`Unexpected Google TTS content-type: ${ct}`);
+              }
+              const arr = await r.arrayBuffer();
+              return Buffer.from(arr);
+            })
+          );
+          mp3Buffers.push(...results);
+        }
+
+        const merged = Buffer.concat(mp3Buffers);
+        if (merged.length < 128) return null;
+        return {
+          audioBase64: merged.toString('base64'),
+          mimeType: 'audio/mpeg',
+          voiceName,
+          provider: 'google-translate-tts',
+        };
+      };
+
+      try {
+        const gttsPayload = await synthesizeGoogleTranslateMp3();
+        if (gttsPayload?.audioBase64) {
+          saveTtsCache(gttsPayload);
+          return res.json(gttsPayload);
+        }
+      } catch (gttsErr) {
+        errors.push(
+          `google-translate-tts: ${gttsErr instanceof Error ? gttsErr.message : String(gttsErr)}`
+        );
       }
 
       if (needsBrowserTtsFallback || !geminiKey) {
