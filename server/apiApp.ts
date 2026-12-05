@@ -1612,31 +1612,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       };
 
-      // 1. Try fast Gemini TTS models directly (8.5s per attempt max so UI never stalls 20s+)
+      // 1. Try ultra-fast Gemini 3.8 TTS models first, falling back cleanly to 2.5
       if (geminiKey && (!openRouterKey || Date.now() >= geminiAuthCooldownUntil)) {
         const ttsClient = getGeminiClient('v1beta');
         const geminiTtsModels: Array<{ label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> }> = [
-          {
-            label: 'gemini-2.5-flash-preview-tts',
-            run: async () => {
-              const r = await withTtsTimeout(
-                ttsClient.models.generateContent({
-                  model: 'gemini-2.5-flash-preview-tts',
-                  contents: `${pronunciationPrefix}:\n\n${text}`,
-                  config: {
-                    responseModalities: ['AUDIO'],
-                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-                  },
-                }),
-                8500,
-                'gemini-2.5-flash-preview-tts'
-              );
-              const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-              return part?.inlineData?.data
-                ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-                : null;
-            },
-          },
           {
             label: 'gemini-3.8-flash-lite-tts',
             run: async () => {
@@ -1654,8 +1633,55 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                   },
                 }),
-                5500,
+                6000,
                 'gemini-3.8-flash-lite-tts'
+              );
+              const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+              return part?.inlineData?.data
+                ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+                : null;
+            },
+          },
+          {
+            label: 'gemini-3.8-flash-tts',
+            run: async () => {
+              const r = await withTtsTimeout(
+                ttsClient.models.generateContent({
+                  model: 'gemini-3.8-flash-tts',
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
+                    },
+                  ],
+                  config: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                  },
+                }),
+                6000,
+                'gemini-3.8-flash-tts'
+              );
+              const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+              return part?.inlineData?.data
+                ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+                : null;
+            },
+          },
+          {
+            label: 'gemini-2.5-flash-preview-tts',
+            run: async () => {
+              const r = await withTtsTimeout(
+                ttsClient.models.generateContent({
+                  model: 'gemini-2.5-flash-preview-tts',
+                  contents: `${pronunciationPrefix}:\n\n${text}`,
+                  config: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                  },
+                }),
+                7000,
+                'gemini-2.5-flash-preview-tts'
               );
               const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
               return part?.inlineData?.data
