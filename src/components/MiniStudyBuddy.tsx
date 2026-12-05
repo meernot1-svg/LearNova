@@ -28,7 +28,6 @@ import {
   getCachedLumiAudio,
   pickLockedLumiBrowserVoice,
   preloadLumiWelcomeVoice,
-  prewarmLumiPhraseQueue,
   sanitizeLumiSpeechText,
 } from '../lib/lumiVoiceCache';
 import { cn } from '../lib/utils';
@@ -61,26 +60,6 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/sindhi-voice-explainer', title: 'Sindhi Voice Explainer' },
   { prefix: '/subject/biology', title: 'Biolab Atlas & Wet Lab' },
   { prefix: '/subject/', title: 'Subject Interactive Lab & Formula Studio' },
-];
-
-const PREWARM_FEATURE_PATHS = [
-  '/mcqs',
-  '/learn-hub',
-  '/ai-chat',
-  '/explainer',
-  '/handwritten-grader',
-  '/viva-examiner',
-  '/quiz-battle',
-  '/mock-exam',
-  '/mind-map',
-  '/sindhi-voice-explainer',
-  '/subject/biology',
-  '/subject/physics',
-  '/subject/chemistry',
-  '/subject/math',
-  '/subject/computer',
-  '/subject/electrical',
-  '/dashboard',
 ];
 
 const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: string }> = [
@@ -1324,37 +1303,10 @@ export default function MiniStudyBuddy() {
     };
   }, []);
 
-  // Pre-warm welcome + 60s nudge audio immediately when component mounts (even before auth resolves)
+  // Pre-warm welcome + 60s nudge audio when Lumi mounts (staggered to respect API rate limits)
   useEffect(() => {
     void preloadLumiWelcomeVoice();
   }, []);
-
-  // Pre-warm all feature intro audio + starter jokes gently in background once Lumi docks
-  useEffect(() => {
-    if (!canRenderBuddy || introPhase !== 'corner' || !welcomedUserIdRef.current) return;
-    const targetLang: AppLanguage = buddyLang === 'ur-latn' ? 'ur' : buddyLang;
-    const phrases: Array<{ text: string; lang: string }> = [];
-
-    for (const routePath of PREWARM_FEATURE_PATHS) {
-      if (visitedRoutesSpokenRef.current.has(routePath)) continue;
-      const msg = buildRouteProactiveMessage(routePath, targetLang, displayName);
-      if (msg) {
-        phrases.push({ text: sanitizeForSpeech(msg, targetLang), lang: targetLang });
-      }
-    }
-
-    const starterJokes =
-      buddyLang === 'sd'
-        ? SINDHI_INTERACTIVE_JOKES.slice(0, 2)
-        : buddyLang === 'en'
-          ? ENGLISH_INTERACTIVE_JOKES.slice(0, 2)
-          : URDU_INTERACTIVE_JOKES.slice(0, 2);
-    for (const joke of starterJokes) {
-      phrases.push({ text: sanitizeForSpeech(joke, targetLang), lang: targetLang });
-    }
-
-    void prewarmLumiPhraseQueue(phrases, 2);
-  }, [buddyLang, canRenderBuddy, displayName, introPhase]);
 
   // Center-stage Urdu intro ("...اب میں کونے میں جا رہا ہوں!") synced directly with voice playback
   useEffect(() => {
@@ -1528,12 +1480,12 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, scheduleInactivityCheck, showTimedCornerBubble, speakText, unlockAudio]
   );
 
-  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement) & pre-warm 60s nudge + hovered feature intros
+  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement) & pre-warm hovered feature intros gently
   useEffect(() => {
     if (!canRenderBuddy) return;
-    void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'));
 
     let lastMoveTrack = 0;
+    let hoverPrewarmTimer: number | null = null;
     const markUserActive = () => {
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
@@ -1563,18 +1515,25 @@ export default function MiniStudyBuddy() {
     };
 
     const prewarmHoveredRoute = (e: Event) => {
-      if (!autoInteractRef.current || !autoSpeakRef.current) return;
+      if (!autoInteractRef.current || !autoSpeakRef.current || introPhaseRef.current !== 'corner') return;
       const el = e.target instanceof Element ? e.target.closest('a[href^="/"]') : null;
       if (!el) return;
       const href = el.getAttribute('href') || '';
       const cleanPath = href.split('#')[0].split('?')[0];
       if (!cleanPath || visitedRoutesSpokenRef.current.has(cleanPath)) return;
-      const targetLang: AppLanguage =
-        buddyLangRef.current === 'ur-latn' ? 'ur' : buddyLangRef.current;
-      const msg = buildRouteProactiveMessage(cleanPath, targetLang, displayNameRef.current);
-      if (msg) {
-        void fetchLumiAudioDataUrl(sanitizeForSpeech(msg, targetLang));
+      if (hoverPrewarmTimer) {
+        window.clearTimeout(hoverPrewarmTimer);
       }
+      hoverPrewarmTimer = window.setTimeout(() => {
+        hoverPrewarmTimer = null;
+        if (!autoInteractRef.current || !autoSpeakRef.current || visitedRoutesSpokenRef.current.has(cleanPath)) return;
+        const targetLang: AppLanguage =
+          buddyLangRef.current === 'ur-latn' ? 'ur' : buddyLangRef.current;
+        const msg = buildRouteProactiveMessage(cleanPath, targetLang, displayNameRef.current);
+        if (msg) {
+          void fetchLumiAudioDataUrl(sanitizeForSpeech(msg, targetLang), targetLang);
+        }
+      }, 240);
     };
 
     const handleFirstInteraction = (e: Event) => {
@@ -1614,6 +1573,9 @@ export default function MiniStudyBuddy() {
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      if (hoverPrewarmTimer) {
+        window.clearTimeout(hoverPrewarmTimer);
+      }
       window.removeEventListener('pointerdown', handleFirstInteraction, { capture: true });
       window.removeEventListener('keydown', handleFirstInteraction, { capture: true });
       window.removeEventListener('touchstart', handleFirstInteraction, { capture: true });

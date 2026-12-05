@@ -150,7 +150,7 @@ export async function fetchLumiAudioDataUrl(
         style: styleHint,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-        cloudTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
+        cloudTtsCooldownUntil = Date.now() + 45 * 1000;
         return null;
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
@@ -170,7 +170,12 @@ export async function fetchLumiAudioDataUrl(
 
 export function preloadLumiWelcomeVoice(): Promise<string | null> {
   const welcomePromise = fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur'), 'ur');
-  void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'), 'ur');
+  // Pre-warm the 60s inactivity nudge only after the welcome voice finishes loading to avoid burst 429 limits
+  void welcomePromise.then(() => {
+    window.setTimeout(() => {
+      void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'), 'ur');
+    }, 1500);
+  });
   return welcomePromise;
 }
 
