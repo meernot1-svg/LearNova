@@ -2012,7 +2012,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           voiceName,
           provider: 'google-translate-tts',
           fallbackDetail: errors.length
-            ? redactSensitiveTokens(errors.slice(0, 2).join(' | ')).slice(0, 200)
+            ? redactSensitiveTokens(
+                errors.map((e) => e.replace(/\s+/g, ' ').slice(0, 95)).join(' || ')
+              ).slice(0, 320)
             : undefined,
         };
       };
