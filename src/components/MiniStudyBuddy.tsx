@@ -12,6 +12,7 @@ import {
   MicOff,
   Minimize2,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Volume2,
@@ -24,7 +25,6 @@ import { aiService, type BuddyCoachResult } from '../services/ai';
 import {
   LUMI_IDLE_NUDGE_URDU_TEXT,
   LUMI_WELCOME_URDU_TEXT,
-  fetchLumiAudioDataUrl,
   fetchLumiAudioEntry,
   getCachedLumiAudio,
   getCachedLumiAudioEntry,
@@ -33,6 +33,7 @@ import {
   sanitizeLumiSpeechText,
   type LumiAudioEntry,
 } from '../lib/lumiVoiceCache';
+import { useGlobalTtsVolume } from '../lib/ttsVolume';
 import { cn } from '../lib/utils';
 
 type RobotMood = BuddyCoachResult['robotMood'];
@@ -165,126 +166,126 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
       match: (p) => p.startsWith('/mcqs'),
       ur: `${friendUr}، یہ ہمارا ایم سی کیوز جنریٹر ہے! یہاں اپنے نوٹس پیسٹ کرو یا پی ڈی ایف اور تصویر اپلوڈ کرو، یہ فوراً پریکٹس کوئز یا ٹائمر والا امتحان بنا دے گا اور غلطیوں کی وجہ بھی بتائے گا!`,
       en: `Welcome to the MCQs Generator Studio, ${friendEn}! Paste notes or upload a PDF or image to auto-generate practice quizzes or timed exams, use smart hints, and diagnose mistakes.`,
-      sd: `${friendSd}، هِي اسان جو ايم سي ڪيوز جنريٽر آهي! هِتي پنهنجا نوٽس لکي يا پي ڊي ايف ۽ فوٽو اپلوڊ ڪري فوري پريڪٽس يا ٽائمر وارو امتحان ٺاهي سگهين ٿو!`,
+      sd: `${friendSd}، هي اسان جو ايم سي ڪيوز جنريٽر آهي! هتي پنهنجا نوٽس لکي يا پي ڊي ايف ۽ فوٽو اپلوڊ ڪري فوري پريڪٽس يا ٽائمر وارو امتحان ٺاهي سگهين ٿو!`,
       roman: `${friendEn}, yeh hamara MCQs Generator Studio hai! Yahan notes paste karke ya PDF/image upload karke turant practice quiz ya timed exam bana sakte ho, hints le sakte ho aur galtiyon ka reason dekh sakte ho!`,
     },
     {
       match: (p) => p.startsWith('/learn-hub'),
       ur: `${friendUr}، یہ لرن لیب ہب ہے، یعنی تمہارا اسمارٹ اسٹڈی سینٹر! یہاں تم اپنی تیاری کا لیول دیکھ سکتے ہو، غلط فہمیاں دور کر سکتے ہو، دیسی سائنس کے تجربے اور آف لائن اسٹڈی پیک استعمال کر سکتے ہو!`,
       en: `Welcome to LearnLab Intelligence Hub, ${friendEn}! Track your AI Learning Twin mastery, catch hidden misconceptions, try local everyday science, and save offline study packs.`,
-      sd: `${friendSd}، هِي لرن ليب هب آهي! هِتي پنهنجو اي آءِ لرننگ ٽوئن، غلط فهمي سڃاڻپ ٽول، مقامي سائنس ۽ آف لائين اسٽڊي پيڪ استعمال ڪري سگهين ٿو!`,
+      sd: `${friendSd}، هي لرن ليب هب آهي! هتي پنهنجو اي آءِ لرننگ ٽوئن، غلط فهمي سڃاڻپ ٽول، مقامي سائنس ۽ آف لائين اسٽڊي پيڪ استعمال ڪري سگهين ٿو!`,
       roman: `${friendEn}, yeh LearnLab Intelligence Hub hai! Yahan AI Learning Twin mastery, Misconception Detector, Local Science Explorer aur Offline Study Packs sab milte hain!`,
     },
     {
       match: (p) => p.startsWith('/ai-chat'),
       ur: `${friendUr}، یہ چیٹ بوٹ لومی کی پوری کلاس ہے! یہاں کسی بھی کتاب کا مشکل سوال، فارمولا یا کانسیپٹ لکھ کر یا بول کر پوچھو اور اردو، سندھی یا انگریزی میں آسان جواب پاؤ!`,
       en: `You are inside Chatbot Lumi Tutor, ${friendEn}! Ask any tricky concept, formula, or syllabus question in Urdu, Sindhi, or English for instant guided explanations.`,
-      sd: `${friendSd}، هِي چيٽ بوٽ لومي جو فل اسڪرين ٽيوٽر آهي! ڪنهن به مضمون جو ڏکيو سوال يا فارمولو هِتي پڇي سولو جواب حاصل ڪر!`,
+      sd: `${friendSd}، هي چيٽ بوٽ لومي جو فل اسڪرين ٽيوٽر آهي! ڪنهن به مضمون جو ڏکيو سوال يا فارمولو هتي پڇي سولو جواب حاصل ڪر!`,
       roman: `${friendEn}, yeh Chatbot Lumi full-screen tutor hai! Kisi bhi subject ka mushkil sawal ya formula pooch aur aasan step-by-step jawab pao!`,
     },
     {
       match: (p) => p.startsWith('/explainer'),
       ur: `${friendUr}، یہ ہوم ورک اور اسٹیپ سالور ہے! یہاں کوئی بھی مشکل سوال لکھو یا کتاب کی تصویر ڈالو، یہ تمہیں بالکل آسان قدم بہ قدم طریقہ سمجھائے گا!`,
       en: `This is the Homework & Step Solver, ${friendEn}! Type any problem or drop a question photo to get a clean step-by-step solution you can actually understand.`,
-      sd: `${friendSd}، هِي هوم ورڪ ۽ اسٽيپ سالور آهي! ڪو به ڏکيو سوال لک يا تصوير لڳاءِ، هِي توکي قدم به قدم سولو حل سمجهائيندو!`,
+      sd: `${friendSd}، هي هوم ورڪ ۽ اسٽيپ سالور آهي! ڪو به ڏکيو سوال لک يا تصوير لڳاءِ، هي توکي قدم به قدم سولو حل سمجهائيندو!`,
       roman: `${friendEn}, yeh Homework & Step Solver hai! Koi bhi mushkil sawal type karo ya photo upload karo, bilkul aasan step-by-step hal mil jayega!`,
     },
     {
       match: (p) => p.startsWith('/handwritten-grader'),
       ur: `${friendUr}، یہ ہینڈ رٹن پیپر گریڈر ہے! اپنے ہاتھ سے لکھے جواب کی تصویر اپلوڈ کرو، یہ فوراً بورڈ امتحان کے حساب سے نمبر دے گا اور بتائے گا کہ کہاں بہتری کرنی ہے!`,
       en: `Welcome to the Handwritten Paper Grader, ${friendEn}! Upload a photo of your handwritten answer sheet for instant board-style rubric marks and line-by-line fixes.`,
-      sd: `${friendSd}، هِي هينڊ رٽن پيپر گريڊر آهي! پنهنجي هٿ سان لکيل جواب جو فوٽو اپلوڊ ڪر، هِي فوري بورڊ پيٽرن موجب مارڪون ۽ سڌارا ٻڌائيندو!`,
+      sd: `${friendSd}، هي هينڊ رٽن پيپر گريڊر آهي! پنهنجي هٿ سان لکيل جواب جو فوٽو اپلوڊ ڪر، هي فوري بورڊ پيٽرن موجب مارڪون ۽ سڌارا ٻڌائيندو!`,
       roman: `${friendEn}, yeh Handwritten Paper Grader hai! Apne haath se likhe paper ki photo daalo aur turant board-style marks aur line-by-line fixes pao!`,
     },
     {
       match: (p) => p.startsWith('/viva-examiner'),
       ur: `${friendUr}، یہ اے آئی زبانی وائیوا امتحان ہے! یہاں مائیک آن کر کے اصل زبانی امتحان دو — پروفیسر تمہاری آواز سن کر اگلا سوال پوچھے گا اور اعتماد کے ساتھ نمبر بھی دے گا!`,
       en: `Welcome to the AI Viva Voice Examiner, ${friendEn}! Practice real spoken oral exams where the examiner listens to your voice, asks follow-ups, and scores your confidence.`,
-      sd: `${friendSd}، هِي اي آءِ زباني وائس امتحان روم آهي! مائيڪ آن ڪري اصل زباني امتحان ڏي، هِي تنهنجو آواز ٻڌي فوري نمبر ۽ رهنمائي ڏيندو!`,
+      sd: `${friendSd}، هي اي آءِ زباني وائس امتحان روم آهي! مائيڪ آن ڪري اصل زباني امتحان ڏي، هي تنهنجو آواز ٻڌي فوري نمبر ۽ رهنمائي ڏيندو!`,
       roman: `${friendEn}, yeh AI Viva Voice Examiner hai! Mic on karke real oral viva do — AI tumhari awaaz sun kar follow-up sawal aur marks dega!`,
     },
     {
       match: (p) => p.startsWith('/quiz-battle'),
       ur: `${friendUr}، یہ لائیو مقابلہ ارینا ہے! یہاں تم اپنے دوستوں کے ساتھ روم بنا کر ایم سی کیوز، امتحان یا انٹرویو موڈ میں مقابلہ کر کے جیت سکتے ہو!`,
       en: `This is the Multi-Student Compete Arena, ${friendEn}! Create or join a live room and challenge friends in MCQ Sprint, Exam, or Interview showdown modes.`,
-      sd: `${friendSd}، هِي مقابلو ارينا آهي! هِتي پنهنجن دوستن سان لائيو روم ٺاهي ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾ مقابلو ڪري سگهين ٿو!`,
+      sd: `${friendSd}، هي مقابلو ارينا آهي! هتي پنهنجن دوستن سان لائيو روم ٺاهي ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾ مقابلو ڪري سگهين ٿو!`,
       roman: `${friendEn}, yeh Multi-Student Compete Arena hai! Doston ke saath live room bana kar MCQs, Exam ya Interview mode mein challenge karo!`,
     },
     {
       match: (p) => p.startsWith('/mock-exam'),
       ur: `${friendUr}، یہ بورڈ امتحان سمیلیٹر ہے! یہاں اصل بورڈ پیپر کی طرح ٹائمر کے ساتھ ایم سی کیوز، مختصر اور تفصیلی سوالات حل کرو اور فوراً پورا رزلٹ دیکھو!`,
       en: `Welcome to the Board Exam Simulator, ${friendEn}! Attempt full timed board-style papers with Objective, Short, and Long sections plus instant detailed grading.`,
-      sd: `${friendSd}، هِي بورڊ امتحان سميليٽر آهي! اصل بورڊ پيپر وانگر ٽائمر سان پورو امتحان حل ڪر ۽ فوري مارڪون حاصل ڪر!`,
+      sd: `${friendSd}، هي بورڊ امتحان سميليٽر آهي! اصل بورڊ پيپر وانگر ٽائمر سان پورو امتحان حل ڪر ۽ فوري مارڪون حاصل ڪر!`,
       roman: `${friendEn}, yeh Board Exam Simulator hai! Real board paper ki tarah timed Objective, Short aur Long sections solve karke turant result dekho!`,
     },
     {
       match: (p) => p.startsWith('/mind-map'),
       ur: `${friendUr}، یہ مائنڈ میپ اور لائیو ماڈل اسٹوڈیو ہے! یہاں کوئی بھی چیز لکھو جیسے ہوائی جہاز کیسے اڑتا ہے یا دل کیسے کام کرتا ہے، اور سامنے چلتا ہوا ماڈل دیکھو!`,
       en: `Welcome to Visual Mind-Map Studio, ${friendEn}! Type any concept—like how an airplane flies or how the heart pumps—and explore an interactive diagram and live simulation.`,
-      sd: `${friendSd}، هِي مائينڊ ميپ ۽ سموليشن اسٽوڊيو آهي! هِتي ڪو به موضوع لک، جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو، ۽ سامهون هلندڙ ماڊل ڏس!`,
+      sd: `${friendSd}، هي مائينڊ ميپ ۽ سموليشن اسٽوڊيو آهي! هتي ڪو به موضوع لک، جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو، ۽ سامهون هلندڙ ماڊل ڏس!`,
       roman: `${friendEn}, yeh Visual Mind-Map Studio hai! Kuch bhi likho jaise airplane kaise urta hai aur saamne interactive mind map aur live simulation dekho!`,
     },
     {
       match: (p) => p.startsWith('/sindhi-voice-explainer'),
       ur: `${friendUr}، یہ سندھی وائس ایکسپلینر ہے! یہاں کوئی بھی ٹاپک لکھو اور میٹھی قدرتی سندھی آواز میں آسان مثالوں کے ساتھ پورا سبق سنو!`,
       en: `Welcome to the Sindhi Voice Explainer, ${friendEn}! Enter any topic to hear clear, natural Sindhi audio explanations with relatable everyday examples.`,
-      sd: `${friendSd}، هِي سنڌي وائس ايڪسپلینر آهي! ڪو به موضوع لک ۽ مٺي قدرتي سنڌي آواز ۾ سولي سمجهاڻي ۽ مثال ٻڌ!`,
+      sd: `${friendSd}، هي سنڌي وائس ايڪسپلنر آهي! ڪو به موضوع لک ۽ مٺي قدرتي سنڌي آواز ۾ سولي سمجهاڻي ۽ مثال ٻڌ!`,
       roman: `${friendEn}, yeh Sindhi Voice Explainer hai! Koi bhi topic daalo aur pyari natural Sindhi awaaz mein examples ke saath samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/biology'),
       ur: `${friendUr}، یہ بائیولوجی تھری ڈی لیب ہے! یہاں انسانی اعضاء اور خلیے تھری ڈی میں گھما کر دیکھو، تجربے کرو اور فارمولا اسٹوڈیو استعمال کرو!`,
       en: `Welcome to Biolab Atlas & Wet Lab, ${friendEn}! Spin 3D cells and human organs, dissect interactive layers, and run virtual biology experiments.`,
-      sd: `${friendSd}، هِي بايولوجي ٿري ڊي ايٽلس ۽ ليبارٽري آهي! هِتي انساني عضوا ۽ سيل ٿري ڊي ۾ گھمائي ڏس ۽ ورچوئل تجربا ڪر!`,
+      sd: `${friendSd}، هي بايولوجي ٿري ڊي ايٽلس ۽ ليبارٽري آهي! هتي انساني عضوا ۽ سيل ٿري ڊي ۾ گھمائي ڏس ۽ ورچوئل تجربا ڪر!`,
       roman: `${friendEn}, yeh Biology 3D Atlas & Wet Lab hai! 3D human organs aur cells ghooma kar dekho aur live biology experiments chalao!`,
     },
     {
       match: (p) => p.startsWith('/subject/physics'),
       ur: `${friendUr}، یہ فزکس ورچوئل لیب اور فارمولا اسٹوڈیو ہے! یہاں پینڈولم، روشنی اور قوت کے سلائیڈرز چلا کر لائیو تجربے دیکھو اور فارمولے حل کرو!`,
       en: `Welcome to Physics Virtual Lab & Formula Studio, ${friendEn}! Adjust sliders for motion, optics, pendulum, and waves to see live physics simulations and derivations.`,
-      sd: `${friendSd}، هِي فزڪس ورچوئل ليبارٽري ۽ فارمولا اسٽوڊيو آهي! هِتي سلائيڊر هلائي پينڊولم، روشني ۽ سرڪٽ جا لائيو تجربا ڪر!`,
+      sd: `${friendSd}، هي فزڪس ورچوئل ليبارٽري ۽ فارمولا اسٽوڊيو آهي! هتي سلائيڊر هلائي پينڊولم، روشني ۽ سرڪٽ جا لائيو تجربا ڪر!`,
       roman: `${friendEn}, yeh Physics Virtual Lab & Formula Studio hai! Sliders chala kar pendulum, optics aur forces ke live simulations dekho aur formulas solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/chemistry'),
       ur: `${friendUr}، یہ کیمسٹری ورچوئل لیب ہے! یہاں بیکر، ٹائٹریشن، پی ایچ ٹیسٹ اور کیمیائی تجربے بالکل محفوظ طریقے سے اسکرین پر کر کے دیکھو!`,
       en: `Welcome to Chemistry Virtual Lab & Formula Studio, ${friendEn}! Mix reagents, run safe titrations and pH tests, and explore reactions interactively.`,
-      sd: `${friendSd}، هِي ڪيمسٽري ورچوئل ليبارٽري آهي! هِتي ٽائٽريشن، پي ايچ ٽيسٽ ۽ ڪيميائي عمل محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
+      sd: `${friendSd}، هي ڪيمسٽري ورچوئل ليبارٽري آهي! هتي ٽائٽريشن، پي ايچ ٽيسٽ ۽ ڪيميائي عمل محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
       roman: `${friendEn}, yeh Chemistry Virtual Lab hai! Yahan safe virtual titrations, pH tests aur chemical reactions screen par karke dekho!`,
     },
     {
       match: (p) => p.startsWith('/subject/math'),
       ur: `${friendUr}، یہ ریاضی اور گراف لیب ہے! یہاں مساواتوں کے لائیو گراف بناؤ، جیومیٹری اینگلز چیک کرو اور فارمولا اسٹوڈیو میں سوال حل کرو!`,
       en: `Welcome to the Math Studio & Formula Lab, ${friendEn}! Plot live graphs, test geometry angles, and step through equations visually.`,
-      sd: `${friendSd}، هِي رياضي اسٽوڊيو ۽ گراف ليبارٽري آهي! هِتي لائيو گراف ٺاهي، جاميٽري ۽ فارمولا سولائي سان حل ڪر!`,
+      sd: `${friendSd}، هي رياضي اسٽوڊيو ۽ گراف ليبارٽري آهي! هتي لائيو گراف ٺاهي، جاميٽري ۽ فارمولا سولائي سان حل ڪر!`,
       roman: `${friendEn}, yeh Math Studio & Formula Lab hai! Yahan live graphs plot karo, geometry dekho aur formulas aasani se solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/computer'),
       ur: `${friendUr}، یہ کمپیوٹر سائنس لیب ہے! یہاں تم لاجک گیٹس جوڑ کر، بائنری سگنلز ٹیسٹ کر کے اور کوڈ اسٹیپ بائی اسٹیپ چلا کر سیکھ سکتے ہو!`,
       en: `Welcome to the Computer Science Lab, ${friendEn}! Wire up interactive logic gates, flip binary inputs, and trace algorithms live.`,
-      sd: `${friendSd}، هِي ڪمپيوٽر سائنس ليبارٽري آهي! هِتي لاجڪ گيٽس ۽ بائنري سگنل هلائي عملي سکيا وٺ!`,
+      sd: `${friendSd}، هي ڪمپيوٽر سائنس ليبارٽري آهي! هتي لاجڪ گيٽس ۽ بائنري سگنل هلائي عملي سکيا وٺ!`,
       roman: `${friendEn}, yeh Computer Science Lab hai! Yahan logic gates jor kar binary signals test karo aur algorithms live samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/electrical'),
       ur: `${friendUr}، یہ الیکٹریکل انجینئرنگ لیب ہے! یہاں وولٹیج اور کرنٹ بدل کر لائیو سرکٹ میٹر اور اوہم کا قانون تجربے سے دیکھو!`,
       en: `Welcome to the Electrical Engineering Lab, ${friendEn}! Tune voltage, resistance, and circuit components to watch live meter readings and Ohm's law in action.`,
-      sd: `${friendSd}، هِي اليڪٽريڪل انجنيئرنگ ليبارٽري آهي! هِتي وولٽيج ۽ ريزسٽنس بدلائي لائيو سرڪٽ ريڊنگز ڏس!`,
+      sd: `${friendSd}، هي اليڪٽريڪل انجنيئرنگ ليبارٽري آهي! هتي وولٽيج ۽ ريزسٽنس بدلائي لائيو سرڪٽ ريڊنگز ڏس!`,
       roman: `${friendEn}, yeh Electrical Engineering Lab hai! Voltage aur resistance badal kar live circuit meters aur Ohm's law check karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/'),
       ur: `${friendUr}، یہ انٹرایکٹو سبجیکٹ لیب اور فارمولا اسٹوڈیو ہے! یہاں سلائیڈرز چلا کر لائیو تجربے کرو اور نیچے فارمولا اسٹوڈیو سے کانسیپٹس پکے کرو!`,
       en: `Welcome to the Interactive Subject Lab & Formula Studio, ${friendEn}! Run live experiments with the sliders and master key formulas.`,
-      sd: `${friendSd}، هِي انٽرايڪٽو سبجيڪٽ ليبارٽري آهي! سلائيڊر هلائي تجربا ڪر ۽ فارمولا پڪا ڪر!`,
+      sd: `${friendSd}، هي انٽرايڪٽو سبجيڪٽ ليبارٽري آهي! سلائيڊر هلائي تجربا ڪر ۽ فارمولا پڪا ڪر!`,
       roman: `${friendEn}, yeh Interactive Subject Lab & Formula Studio hai! Sliders chala kar live experiments try karo aur formulas pukka karo!`,
     },
     {
       match: (p) => p.startsWith('/dashboard'),
       ur: `${friendUr}، یہ تمہارا اسٹوڈنٹ ڈیش بورڈ اور اسٹڈی پلانر ہے! یہاں تم اپنے پوائنٹس، روزانہ اسٹریکس، اسٹڈی ٹائم ٹیبل، غلطیوں کا ریکارڈ اور ٹیچر کے نوٹس دیکھ سکتے ہو!`,
       en: `Welcome back to your Student Dashboard, ${friendEn}! Check your XP, study streak, Study Planner schedule, Mistake Vault, and mentor-shared materials here.`,
-      sd: `${friendSd}، هِي تنهنجو اسٽوڊنٽ ڊيش بورڊ آهي! هِتي پنهنجو ايڪس پي، اسٽڊي پلانر، غلطين جو رڪارڊ ۽ استادن جا نوٽس ڏسي سگهين ٿو!`,
+      sd: `${friendSd}، هي تنهنجو اسٽوڊنٽ ڊيش بورڊ آهي! هتي پنهنجو ايڪس پي، اسٽڊي پلانر، غلطين جو رڪارڊ ۽ استادن جا نوٽس ڏسي سگهين ٿو!`,
       roman: `${friendEn}, yeh tumhara Student Dashboard hai! Yahan XP, daily streak, Study Planner, Mistake Vault aur mentor ke shared notes sab milte hain!`,
     },
   ];
@@ -652,6 +653,8 @@ export default function MiniStudyBuddy() {
   const [isThinking, setIsThinking] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [ttsVolume, setTtsVolume] = useGlobalTtsVolume();
+  const [showBuddySettings, setShowBuddySettings] = useState(false);
   const [handsFreeVoice, setHandsFreeVoice] = useState(true);
   const [autoInteract, setAutoInteract] = useState(true);
   const [waitingAudioGesture, setWaitingAudioGesture] = useState(false);
@@ -723,6 +726,7 @@ export default function MiniStudyBuddy() {
   const inputTextRef = useRef(inputText);
   const buddyLangRef = useRef(buddyLang);
   const autoSpeakRef = useRef(autoSpeak);
+  const ttsVolumeRef = useRef(ttsVolume);
   const autoInteractRef = useRef(autoInteract);
   const displayNameRef = useRef(displayName);
   const pathnameRef = useRef(location.pathname);
@@ -735,9 +739,20 @@ export default function MiniStudyBuddy() {
   inputTextRef.current = inputText;
   buddyLangRef.current = buddyLang;
   autoSpeakRef.current = autoSpeak;
+  ttsVolumeRef.current = ttsVolume;
   autoInteractRef.current = autoInteract;
   displayNameRef.current = displayName;
   pathnameRef.current = location.pathname;
+
+  // Live-update active audio playback volume when user drags the global TTS volume slider
+  useEffect(() => {
+    const effectiveVol = autoSpeak ? ttsVolume : 0;
+    if (audioElRef.current) {
+      try {
+        audioElRef.current.volume = effectiveVol;
+      } catch {}
+    }
+  }, [autoSpeak, ttsVolume]);
 
   const isRtl = buddyLang === 'ur' || buddyLang === 'sd';
 
@@ -944,8 +959,9 @@ export default function MiniStudyBuddy() {
           } else {
             utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
           }
-          utter.rate = langCode === 'sd' ? 1.14 : 1.08;
+          utter.rate = langCode === 'sd' ? 1.1 : 1.07;
           utter.pitch = 1.18;
+          utter.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
 
           const startFallbackTimer = window.setTimeout(() => {
             notifyAudioStart();
@@ -1043,7 +1059,8 @@ export default function MiniStudyBuddy() {
       const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
       const audio = new Audio(playableUrl);
       audio.preload = 'auto';
-      audio.playbackRate = provider === 'google-translate-tts' ? 1.15 : langCode === 'sd' ? 1.14 : 1.07;
+      audio.playbackRate = provider === 'google-translate-tts' ? 1.15 : langCode === 'sd' ? 1.1 : 1.07;
+      audio.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
       audioElRef.current = audio;
       if (isBlob) {
         activeAudioUrlRef.current = playableUrl;
@@ -1573,12 +1590,11 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, scheduleInactivityCheck, showTimedCornerBubble, speakText, unlockAudio]
   );
 
-  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement) & pre-warm hovered feature intros gently
+  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement)
   useEffect(() => {
     if (!canRenderBuddy) return;
 
     let lastMoveTrack = 0;
-    let hoverPrewarmTimer: number | null = null;
     const markUserActive = () => {
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
@@ -1605,32 +1621,6 @@ export default function MiniStudyBuddy() {
         window.clearTimeout(inactivityTimerRef.current);
         inactivityTimerRef.current = null;
       }
-    };
-
-    const prewarmHoveredRoute = (e: Event) => {
-      if (!autoInteractRef.current || !autoSpeakRef.current || introPhaseRef.current !== 'corner') return;
-      const el = e.target instanceof Element ? e.target.closest('a[href^="/"]') : null;
-      if (!el) return;
-      const href = el.getAttribute('href') || '';
-      const cleanPath = href.split('#')[0].split('?')[0];
-      if (!cleanPath || visitedRoutesSpokenRef.current.has(cleanPath)) return;
-      if (hoverPrewarmTimer) {
-        window.clearTimeout(hoverPrewarmTimer);
-      }
-      hoverPrewarmTimer = window.setTimeout(() => {
-        hoverPrewarmTimer = null;
-        if (!autoInteractRef.current || !autoSpeakRef.current || visitedRoutesSpokenRef.current.has(cleanPath)) return;
-        const targetLang: AppLanguage =
-          buddyLangRef.current === 'ur-latn' ? 'ur' : buddyLangRef.current;
-        const speechStudentName =
-          (targetLang === 'ur' || targetLang === 'sd') && /[A-Za-z]/.test(displayNameRef.current)
-            ? ''
-            : displayNameRef.current;
-        const msg = buildRouteProactiveMessage(cleanPath, targetLang, speechStudentName);
-        if (msg) {
-          void fetchLumiAudioDataUrl(sanitizeForSpeech(msg, targetLang), targetLang);
-        }
-      }, 240);
     };
 
     const handleFirstInteraction = (e: Event) => {
@@ -1677,22 +1667,15 @@ export default function MiniStudyBuddy() {
     window.addEventListener('wheel', markUserActive, { passive: true, capture: true });
     window.addEventListener('scroll', markUserActive, { passive: true, capture: true });
     window.addEventListener('pointermove', handlePointerMove, { passive: true, capture: true });
-    window.addEventListener('pointerover', prewarmHoveredRoute, { passive: true, capture: true });
-    window.addEventListener('focusin', prewarmHoveredRoute, { passive: true, capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      if (hoverPrewarmTimer) {
-        window.clearTimeout(hoverPrewarmTimer);
-      }
       window.removeEventListener('pointerdown', handleFirstInteraction, { capture: true });
       window.removeEventListener('keydown', handleFirstInteraction, { capture: true });
       window.removeEventListener('touchstart', handleFirstInteraction, { capture: true });
       window.removeEventListener('wheel', markUserActive, { capture: true });
       window.removeEventListener('scroll', markUserActive, { capture: true });
       window.removeEventListener('pointermove', handlePointerMove, { capture: true });
-      window.removeEventListener('pointerover', prewarmHoveredRoute, { capture: true });
-      window.removeEventListener('focusin', prewarmHoveredRoute, { capture: true });
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [armIntroSafetyCheck, canRenderBuddy, scheduleInactivityCheck, unlockAudio]);
@@ -2456,6 +2439,21 @@ export default function MiniStudyBuddy() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setShowBuddySettings((v) => !v)}
+                  title="Lumi Voice Volume & Settings"
+                  aria-label="Lumi Voice Volume & Settings"
+                  aria-expanded={showBuddySettings}
+                  className={cn(
+                    'p-2 rounded-xl transition-colors cursor-pointer',
+                    showBuddySettings
+                      ? 'text-sky-300 bg-sky-500/20'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  )}
+                >
+                  <SlidersHorizontal size={15} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     voiceSessionActiveRef.current = false;
                     setIsOpen(false);
@@ -2515,6 +2513,45 @@ export default function MiniStudyBuddy() {
                 {handsFreeVoice ? 'Live Loop' : 'Manual'}
               </button>
             </div>
+
+            {/* Inline Lumi Voice Volume & Settings Drawer */}
+            {showBuddySettings && (
+              <div className="px-3.5 py-2.5 border-b border-border/70 bg-sky-500/5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="lumi-tts-volume-slider" className="text-[11px] font-bold text-foreground">
+                    Lumi Voice Volume
+                  </label>
+                  <span className="text-[11px] font-black tabular-nums text-sky-600 dark:text-sky-400">
+                    {Math.round(ttsVolume * 100)}%
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTtsVolume(ttsVolume > 0 ? 0 : 0.85)}
+                    aria-label={ttsVolume > 0 ? 'Mute Lumi volume' : 'Restore Lumi volume'}
+                    className="p-1.5 rounded-lg bg-background border border-border text-foreground hover:border-sky-400 cursor-pointer shrink-0"
+                  >
+                    {ttsVolume === 0 ? <VolumeX size={13} className="text-rose-500" /> : <Volume2 size={13} className="text-sky-500" />}
+                  </button>
+                  <input
+                    id="lumi-tts-volume-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.round(ttsVolume * 100)}
+                    onChange={(e) => {
+                      const next = Number(e.target.value) / 100;
+                      setTtsVolume(next);
+                      if (next > 0 && !autoSpeak) setAutoSpeak(true);
+                    }}
+                    aria-label="Lumi TTS Volume"
+                    className="w-full h-1.5 accent-sky-500 cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Collapsible Camera Expression Drawer (only expands when camera is active or error exists) */}
             {(cameraOn || statusError) && (

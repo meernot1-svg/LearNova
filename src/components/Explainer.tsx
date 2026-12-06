@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { aiService } from '../services/ai';
 import { AppLanguage, LANGUAGE_OPTIONS, useLanguage } from '../hooks/useLanguage';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 import { cn } from '../lib/utils';
 import Markdown from 'react-markdown';
 import { toPng } from 'html-to-image';
@@ -376,6 +377,14 @@ export default function Explainer() {
     };
   }, [speechSupported]);
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (cloudAudioRef.current) {
+        cloudAudioRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const stopSpeech = () => {
     speechSessionRef.current += 1;
     if (cloudAudioRef.current) {
@@ -438,6 +447,7 @@ export default function Explainer() {
         if (matchedVoice) utterance.voice = matchedVoice;
       }
       utterance.rate = speechRate;
+      utterance.volume = getGlobalTtsVolume();
 
       utterance.onend = () => {
         if (speechSessionRef.current === sessionId) {
@@ -519,6 +529,7 @@ export default function Explainer() {
         if (res.audioBase64) {
           const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
           audio.playbackRate = speechRate;
+          audio.volume = getGlobalTtsVolume();
           cloudAudioRef.current = audio;
           audio.onended = () => {
             if (speechSessionRef.current === sessionId) {

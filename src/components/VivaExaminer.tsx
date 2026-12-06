@@ -21,6 +21,7 @@ import { toPng } from 'html-to-image';
 import { aiService, type VivaAnswerResult } from '../services/ai';
 import { LANGUAGE_OPTIONS, type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 import { cn } from '../lib/utils';
 
 type VoiceChoice = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
@@ -533,6 +534,14 @@ export default function VivaExaminer() {
     };
   }, []);
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (audioElRef.current) {
+        audioElRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const unlockAudio = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (!audioElRef.current) {
@@ -650,6 +659,7 @@ export default function VivaExaminer() {
           utter.lang = vivaLang === 'en' ? 'en-US' : 'ur-PK';
         }
         utter.rate = 0.98;
+        utter.volume = getGlobalTtsVolume();
         utter.onend = () => {
           activeUtterRef.current = null;
           setIsSpeaking(false);
@@ -688,6 +698,7 @@ export default function VivaExaminer() {
           const audio = audioElRef.current || new Audio();
           audioElRef.current = audio;
           audio.src = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+          audio.volume = getGlobalTtsVolume();
           audio.onended = () => setIsSpeaking(false);
           audio.onerror = () => speakBrowserFallback(clean);
           setIsSpeaking(true);

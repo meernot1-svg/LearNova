@@ -14,6 +14,7 @@ import {
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
 import { aiService, type AudioPodcastResult } from '../services/ai';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 
 const SUBJECTS = [
   'Biology',
@@ -44,6 +45,14 @@ export default function PodcastRevision({ embedded = false }: { embedded?: boole
   const stopFlagRef = useRef(false);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const isRtl = selectedLang === 'sd' || selectedLang === 'ur';
+
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (currentAudioRef.current) {
+        currentAudioRef.current.volume = vol;
+      }
+    });
+  }, []);
 
   const stopPlayback = () => {
     stopFlagRef.current = true;
@@ -123,6 +132,7 @@ export default function PodcastRevision({ embedded = false }: { embedded?: boole
         await new Promise<void>((resolve) => {
           const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
           audio.playbackRate = rate;
+          audio.volume = getGlobalTtsVolume();
           currentAudioRef.current = audio;
           audio.onended = () => resolve();
           audio.onerror = () => resolve();
@@ -142,6 +152,7 @@ export default function PodcastRevision({ embedded = false }: { embedded?: boole
         utter.lang = selectedLang === 'sd' ? 'sd-PK' : selectedLang === 'ur' ? 'ur-PK' : 'en-US';
         utter.rate = rate;
         utter.pitch = speaker === 'Host' ? 1.05 : 0.96;
+        utter.volume = getGlobalTtsVolume();
         utter.onend = () => resolve();
         utter.onerror = () => resolve();
         window.speechSynthesis.speak(utter);

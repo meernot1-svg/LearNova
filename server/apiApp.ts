@@ -1594,7 +1594,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v4::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v5::${voiceName}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1619,13 +1619,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           ));
       const isUrduText = hasArabicScript && !isSindhiText;
       const pronunciationPrefix = isSindhiText
-        ? 'Voice persona: super energetic, excited, fast-talking 14-year-old Pakistani Sindhi best friend. Speak briskly at an upbeat cheerful tempo with crisp natural Pakistani Sindhi pronunciation (never Arabic accent or slow hesitant pauses), bright expressive pitch, and lively enthusiasm'
+        ? 'Excited, fast-talking, cheerful 14-year-old Pakistani Sindhi boy speaking brisk natural Sindhi with bright pitch and zero slow pauses'
         : isUrduText
-          ? 'Voice persona: lively, high-energy, super cheerful 14-year-old Pakistani student best friend. Speak briskly and enthusiastically with crisp native Pakistani Urdu pronunciation (Karachi/Lahore accent, never Arabic or robotic tone), bright upbeat intonation, and zero slow pauses'
+          ? 'Excited, fast-talking, cheerful 14-year-old Pakistani boy speaking crisp native Pakistani Urdu with bright upbeat energy and zero slow pauses'
           : /roman urdu/i.test(style)
-            ? 'Voice persona: lively, high-energy, super cheerful 14-year-old Pakistani friend reading Roman Urdu naturally in crisp Pakistani Urdu accent, brisk enthusiastic tempo, zero American accent or flat pauses'
+            ? 'Excited, fast-talking, cheerful 14-year-old Pakistani boy reading Roman Urdu in crisp Pakistani Urdu accent with zero slow pauses'
             : voiceName === 'Puck'
-              ? 'Voice persona: lively, high-energy, upbeat 14-year-old study buddy speaking briskly, warmly, and enthusiastically with bright emphasis and zero flat monotone'
+              ? 'Excited, fast-talking, cheerful 14-year-old study buddy speaking briskly and enthusiastically with bright pitch'
               : 'Speak clearly and warmly in the original language';
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
@@ -1642,39 +1642,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       };
 
-      // 1. Try expressive Gemini 3.8 TTS models first using shared client, skipping any cooled-down failing model
+      // 1. Try fast Gemini 3.8 TTS models first using shared client, skipping any cooled-down failing model
       if (
         geminiKey &&
         (!openRouterKey || Date.now() >= geminiAuthCooldownUntil) &&
         Date.now() >= geminiTtsRateLimitUntil
       ) {
         const ttsClient = getSharedGeminiTtsClient();
-        const expressiveAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
-          label: 'gemini-3.8-flash-tts',
-          run: async () => {
-            const r = await withTtsTimeout(
-              ttsClient.models.generateContent({
-                model: 'gemini-3.8-flash-tts',
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
-                  },
-                ],
-                config: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-                },
-              }),
-              8800,
-              'gemini-3.8-flash-tts'
-            );
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
-          },
-        };
         const liteAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
           label: 'gemini-3.8-flash-lite-tts',
           run: async () => {
@@ -1692,8 +1666,34 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 },
               }),
-              5000,
+              5200,
               'gemini-3.8-flash-lite-tts'
+            );
+            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+            return part?.inlineData?.data
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+              : null;
+          },
+        };
+        const expressiveAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
+          label: 'gemini-3.8-flash-tts',
+          run: async () => {
+            const r = await withTtsTimeout(
+              ttsClient.models.generateContent({
+                model: 'gemini-3.8-flash-tts',
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
+                  },
+                ],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                },
+              }),
+              5500,
+              'gemini-3.8-flash-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
             return part?.inlineData?.data
@@ -1713,7 +1713,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 },
               }),
-              8500,
+              6000,
               'gemini-2.5-flash-preview-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1723,10 +1723,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           },
         };
 
-        const geminiTtsModels =
-          voiceName === 'Puck'
-            ? [expressiveAttempt, liteAttempt, previewAttempt]
-            : [liteAttempt, expressiveAttempt, previewAttempt];
+        const geminiTtsModels = [liteAttempt, expressiveAttempt, previewAttempt];
 
         const nowMs = Date.now();
         let geminiQuotaHits = 0;
@@ -1871,6 +1868,22 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         let ttsInput = text.replace(/\s+/g, ' ').trim();
         if (isSindhiText) {
           ttsInput = ttsInput
+            .replace(/۽/g, 'اَئين')
+            .replace(/۾/g, 'مَیں')
+            .replace(/آهيان/g, 'آہیاں')
+            .replace(/آهي/g, 'آہے')
+            .replace(/\bجي\b/g, 'جے')
+            .replace(/\bتي\b/g, 'تے')
+            .replace(/\bبه\b/g, 'بِہ')
+            .replace(/\bته\b/g, 'تَہ')
+            .replace(/\bڏس\b/g, 'دِس')
+            .replace(/سگهين/g, 'سگھیں')
+            .replace(/سگهن/g, 'سگھن')
+            .replace(/تنهنجو/g, 'تُہنجو')
+            .replace(/پنهنجو/g, 'پَہنجو')
+            .replace(/ٿو/g, 'تھو')
+            .replace(/ٿا/g, 'تھا')
+            .replace(/ٿي/g, 'تھی')
             .replace(/ڇ/g, 'چ')
             .replace(/ڄ/g, 'ج')
             .replace(/ڳ/g, 'گ')
@@ -1880,7 +1893,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             .replace(/ڻ/g, 'ن')
             .replace(/ڦ/g, 'پھ')
             .replace(/ڪ/g, 'ک')
-            .replace(/۽/g, 'اور')
             .replace(/ھ/g, 'ہ');
         }
         // Strip isolated Latin runs inside Urdu/Sindhi speech so TTS never shifts to English pronunciation mid-sentence

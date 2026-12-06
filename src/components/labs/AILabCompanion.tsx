@@ -21,6 +21,7 @@ import { learningDataService } from '../../services/learningData';
 import { useAuth } from '../../hooks/useAuth';
 import { useLanguage } from '../../hooks/useLanguage';
 import { downloadSingleLabReportPdf } from '../../lib/pdfLabReport';
+import { getGlobalTtsVolume } from '../../lib/ttsVolume';
 import type { LabResult, LabSubject } from '../../types';
 
 type CompanionTab = 'plan' | 'what-if' | 'rescue' | 'report' | 'viva' | 'local';
@@ -230,6 +231,7 @@ export const AILabCompanion: React.FC<{
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
     utter.lang = language === 'ur' ? 'ur-PK' : 'en-US';
+    utter.volume = getGlobalTtsVolume();
     window.speechSynthesis.speak(utter);
   };
 

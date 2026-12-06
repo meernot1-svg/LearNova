@@ -19,6 +19,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { aiService } from '../services/ai';
 import { fetchLumiAudioDataUrl, pickLockedLumiBrowserVoice } from '../lib/lumiVoiceCache';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 import { useLanguage } from '../hooks/useLanguage';
 import Markdown from 'react-markdown';
 
@@ -187,7 +188,13 @@ export default function AIChat() {
   };
 
   useEffect(() => {
+    const unsub = subscribeGlobalTtsVolume((vol) => {
+      if (audioElRef.current) {
+        audioElRef.current.volume = vol;
+      }
+    });
     return () => {
+      unsub();
       stopChatAudio();
     };
   }, []);
@@ -213,6 +220,7 @@ export default function AIChat() {
     }
     utter.rate = 1.03;
     utter.pitch = 1.12;
+    utter.volume = getGlobalTtsVolume();
     utter.onend = () => {
       utterRef.current = null;
       setSpeakingIdx(null);
@@ -248,6 +256,7 @@ export default function AIChat() {
       const audio = audioElRef.current || new Audio();
       audioElRef.current = audio;
       audio.src = dataUrl;
+      audio.volume = getGlobalTtsVolume();
       audio.onended = () => {
         if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);
       };

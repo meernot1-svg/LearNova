@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -19,6 +19,7 @@ import { toPng } from 'html-to-image';
 import { aiService, type HandwrittenGradeResult } from '../services/ai';
 import { LANGUAGE_OPTIONS, type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 
 const SUBJECT_CHOICES = [
   'Mathematics',
@@ -172,6 +173,14 @@ export default function HandwrittenGrader() {
 
   const isRtl = selectedLang === 'sd' || selectedLang === 'ur';
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (audioRef.current) {
+        audioRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -275,6 +284,7 @@ export default function HandwrittenGrader() {
       });
       if (tts.audioBase64) {
         const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
+        audio.volume = getGlobalTtsVolume();
         audioRef.current = audio;
         audio.onended = () => setIsSpeaking(false);
         audio.onerror = () => setIsSpeaking(false);
@@ -288,6 +298,7 @@ export default function HandwrittenGrader() {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(spokenText);
         utter.lang = selectedLang === 'sd' ? 'sd-PK' : selectedLang === 'ur' ? 'ur-PK' : 'en-US';
+        utter.volume = getGlobalTtsVolume();
         utter.onend = () => setIsSpeaking(false);
         utter.onerror = () => setIsSpeaking(false);
         setIsSpeaking(true);

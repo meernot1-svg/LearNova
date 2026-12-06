@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import {
   AlertCircle,
@@ -23,6 +23,7 @@ import {
 import { useLanguage, LANGUAGE_OPTIONS, type AppLanguage } from '../hooks/useLanguage';
 import { aiService, type MindMapResult, type SimulationResult } from '../services/ai';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 
 const SUBJECTS = [
   'Physics',
@@ -143,6 +144,14 @@ export default function MindMapStudio({ embedded = false }: { embedded?: boolean
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const isRtl = selectedLang === 'sd' || selectedLang === 'ur';
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (audioRef.current) {
+        audioRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const stopSpeech = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -251,6 +260,7 @@ export default function MindMapStudio({ embedded = false }: { embedded?: boolean
       });
       if (tts.audioBase64) {
         const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
+        audio.volume = getGlobalTtsVolume();
         audioRef.current = audio;
         audio.onended = () => setIsSpeaking(false);
         audio.onerror = () => setIsSpeaking(false);
@@ -264,6 +274,7 @@ export default function MindMapStudio({ embedded = false }: { embedded?: boolean
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = selectedLang === 'sd' ? 'sd-PK' : selectedLang === 'ur' ? 'ur-PK' : 'en-US';
+        utter.volume = getGlobalTtsVolume();
         utter.onend = () => setIsSpeaking(false);
         utter.onerror = () => setIsSpeaking(false);
         setIsSpeaking(true);

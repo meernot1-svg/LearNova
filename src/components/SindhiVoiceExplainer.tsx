@@ -23,6 +23,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import { aiService } from '../services/ai';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 
 type VoiceChoice = 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 type VoiceInputMode = 'web-speech' | 'audio-clip';
@@ -296,6 +297,14 @@ export default function SindhiVoiceExplainer() {
     };
   }, []);
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (audioRef.current) {
+        audioRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const cleanupSpeechRecognition = (abort = false) => {
     if (recordTimerRef.current !== null) {
       window.clearInterval(recordTimerRef.current);
@@ -348,6 +357,7 @@ export default function SindhiVoiceExplainer() {
 
     const audio = new Audio(`data:${mimeType};base64,${base64}`);
     audio.playbackRate = playbackRate;
+    audio.volume = getGlobalTtsVolume();
     audioRef.current = audio;
 
     audio.onloadedmetadata = () => {
@@ -424,6 +434,7 @@ export default function SindhiVoiceExplainer() {
         utterance.lang = 'ur-PK';
       }
       utterance.rate = playbackRate;
+      utterance.volume = getGlobalTtsVolume();
       utterance.onend = () => {
         if (browserSpeechSessionRef.current === sessionId) {
           speakNext(idx + 1, useDefaultLangFallback);

@@ -46,6 +46,7 @@ import {
   type VivaAnswerResult,
 } from '../services/ai';
 import { showToast } from '../lib/toastBus';
+import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 
 type CompeteMode = 'mcq' | 'exam' | 'interview';
 
@@ -313,6 +314,14 @@ export default function QuizBattleRoom() {
   const sampleRateRef = useRef<number>(44100);
   const spokenInterviewIdxRef = useRef<string>('');
 
+  useEffect(() => {
+    return subscribeGlobalTtsVolume((vol) => {
+      if (audioRef.current) {
+        audioRef.current.volume = vol;
+      }
+    });
+  }, []);
+
   const playerName = useMemo(() => {
     const raw = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Student';
     return raw.trim().slice(0, 60) || 'Student';
@@ -346,6 +355,7 @@ export default function QuizBattleRoom() {
         });
         if (tts.audioBase64) {
           const audio = new Audio(`data:${tts.mimeType || 'audio/wav'};base64,${tts.audioBase64}`);
+          audio.volume = getGlobalTtsVolume();
           audioRef.current = audio;
           audio.onended = () => setIsSpeakingPrompt(false);
           audio.onerror = () => setIsSpeakingPrompt(false);
@@ -363,6 +373,7 @@ export default function QuizBattleRoom() {
           const prefix = lang === 'ur' ? 'ur' : lang === 'sd' ? 'sd' : 'en';
           const matched = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
           if (matched) utter.voice = matched;
+          utter.volume = getGlobalTtsVolume();
           utter.onend = () => setIsSpeakingPrompt(false);
           utter.onerror = () => setIsSpeakingPrompt(false);
           setIsSpeakingPrompt(true);
