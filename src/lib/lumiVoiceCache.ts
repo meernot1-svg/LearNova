@@ -14,7 +14,7 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v3';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v4';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
@@ -70,6 +70,92 @@ async function writePersistentAudioCache(snippet: string, entry: LumiAudioEntry)
 
 export function sanitizeLumiSpeechText(text: string, langCode: string): string {
   const cleaned = text.replace(/[*_`#]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (langCode === 'sd') {
+    const sdReplacements: Array<[RegExp, string]> = [
+      [/\bLearNova\b/gi, 'لرن نووا'],
+      [/\bLumi\b/gi, 'لُومي'],
+      [/\bQuizCraft\b/gi, 'کوئز کرافٽ'],
+      [/\bDashboard\b/gi, 'ڊيش بورڊ'],
+      [/\bFormula Studio\b/gi, 'فارمولا روم'],
+      [/\bPaper Grader\b/gi, 'پيپر گريڊر'],
+      [/\bMock Exam\b/gi, 'بورڊ امتحان'],
+      [/\bViva\b/gi, 'زباني وائي وا'],
+      [/\bMCQs Generator\b/gi, 'ايم سي کِیوز جَنريٽر'],
+      [/\bMCQs\b/gi, 'ايم سي کِیوز'],
+      [/\bMCQ\b/gi, 'ايم سي کِیو'],
+      [/\bPDF\b/gi, 'پی ڈی ایف'],
+      [/\bXP\b/g, 'پوائنٽس'],
+      [/\bpH\b/g, 'پی ایچ'],
+      [/\b3D\b/gi, 'تھری ڈی'],
+      [/\bAI\b/g, 'اے آئی'],
+      [/هينڊ\s*رٽن/g, 'هٿ سان لکيل'],
+      [/ايڪسپل[يِ]*نر/g, 'وائس گائيڊ'],
+      [/انٽرايڪٽو/g, 'لائیو'],
+      [/مقابلو\s*ارينا/g, 'مقابلي وارو روم'],
+      [/ارينا/g, 'روم'],
+      [/سميليٽر/g, 'سِمیو لیٽر'],
+      [/سموليشن/g, 'لائیو ماڊل'],
+      [/ٽائٽريشن/g, 'کیمیكل ٽيسٽ'],
+      [/ايڪس\s*پي/g, 'پوائنٽس'],
+      [/اي\s*آءِ/g, 'اے آئی'],
+      [/پي\s*ڊي\s*ايف/g, 'پی ڈی ایف'],
+      [/ٿري\s*ڊي/g, 'تھری ڈی'],
+      [/پي\s*ايچ/g, 'پی ایچ'],
+      [/ايم\s*سي\s*ڪيوز/g, 'ايم سي کِیوز'],
+      [/ايم\s*سي\s*ڪيو/g, 'ايم سي کِیو'],
+      [/بايولوجي/g, 'بائیولوجی'],
+      [/فزڪس/g, 'فِزِکس'],
+      [/ڪيمسٽري/g, 'کیمِسٽری'],
+      [/مئٿس/g, 'مَیٿس'],
+      [/جاميٽري/g, 'جیومیٽري'],
+      [/اسٽوڊيو/g, 'اسٽُوڊیو'],
+      [/اسٽريڪس?/g, 'ڊيلي رِيڪارڊ'],
+      [/\b60s\b/gi, 'سَٺ سيکنڊ'],
+      [/\b60\b/g, 'سَٺ'],
+      // Preserve Sindhi aspirated kh (ک) before normalizing Swash Kaf (ڪ -> ک)
+      [/لکيل/g, 'لکھیل'],
+      [/\bلک\b/g, 'لکھ'],
+      [/ڏکيو/g, 'ڏکھیو'],
+      [/سکيا/g, 'سکھیا'],
+      [/سکي/g, 'سکھی'],
+      [/سکن/g, 'سکھن'],
+      [/اوکو/g, 'اوکھو'],
+      [/کير/g, 'کھیر'],
+      [/۽/g, 'اَئين'],
+      [/ڪ/g, 'ک'],
+      // Natural vowel & aspiration cues for crisp high-energy Sindhi delivery
+      [/\bڏس\b/g, 'ڏِس'],
+      [/\bهتي\b/g, 'هِتي'],
+      [/\bهي\b/g, 'هِي'],
+      [/\bاچ\b/g, 'اَچ'],
+      [/\bاڄ\b/g, 'اَڄ'],
+      [/\bگڏجي\b/g, 'گَڏجی'],
+      [/\bتنهنجو\b/g, 'تُنھنجو'],
+      [/\bپنهنجو\b/g, 'پَنھنجو'],
+      [/\bپنهنجي\b/g, 'پَنھنجي'],
+      [/\bپنهنجا\b/g, 'پَنھنجا'],
+      [/\bپنهنجن\b/g, 'پَنھنجن'],
+      [/\bکهڙو\b/g, 'کَھڙو'],
+      [/\bسگهين\b/g, 'سَگھين'],
+      [/\bسگهن\b/g, 'سَگھن'],
+      [/\bآهيان\b/g, 'آھیان'],
+      [/\bآهي\b/g, 'آھي'],
+      [/\bپڙهائي\b/g, 'پَڙھائي'],
+      [/\bگھمائي\b/g, 'گُھمائي'],
+      [/\bٺاهي\b/g, 'ٺاھي'],
+      [/\bمٺي\b/g, 'مِٺي'],
+      [/\bٻڌاءِ\b/g, 'ٻُڌاءِ'],
+      [/\bٻڌ\b/g, 'ٻُڌ'],
+      [/هاهاها/g, 'ھا ھا ھا!'],
+    ];
+
+    let out = cleaned;
+    for (const [pattern, replacement] of sdReplacements) {
+      out = out.replace(pattern, replacement);
+    }
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
   if (langCode !== 'ur' && langCode !== 'ur-latn') return cleaned;
 
   const replacements: Array<[RegExp, string]> = [
@@ -184,9 +270,11 @@ export async function fetchLumiAudioEntry(
       }
 
       const styleHint =
-        langCode === 'ur-latn'
-          ? 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp Roman Urdu with bright upbeat tone and zero slow pauses.'
-          : 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp native pronunciation with bright upbeat tone and zero slow pauses.';
+        langCode === 'sd'
+          ? 'Voice persona: super energetic, excited, fast-talking 14-year-old Pakistani Sindhi best friend. Speak briskly and cheerfully with bright upbeat inflection, authentic Sindhi rhythm, and zero slow or robotic pauses.'
+          : langCode === 'ur-latn'
+            ? 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp Roman Urdu with bright upbeat tone and zero slow pauses.'
+            : 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp native pronunciation with bright upbeat tone and zero slow pauses.';
 
       const res = await aiService.synthesizeVoice({
         text: snippet,

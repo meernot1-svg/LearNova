@@ -1594,7 +1594,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v3::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v4::${voiceName}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1613,10 +1613,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       const hasArabicScript = /[\u0600-\u06FF]/.test(text);
       const isSindhiText =
         hasArabicScript &&
-        (/[ڇڄڳٻڏٺڻڦڪ۽]/.test(text) || /(سنڌي|آهي|آهيان|ٿو|ٿا|۾|سان|تنهنجو|پنهنجو)/.test(text));
+        (/[ڇڄڳٻڏٺڻڦڪ۽]/.test(text) ||
+          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ)/.test(
+            text
+          ));
       const isUrduText = hasArabicScript && !isSindhiText;
       const pronunciationPrefix = isSindhiText
-        ? 'Voice persona: lively, high-energy, super cheerful 14-year-old Pakistani student best friend. Speak briskly and enthusiastically with crisp natural Pakistani Sindhi pronunciation (never Arabic accent), warm smile, and zero slow pauses'
+        ? 'Voice persona: super energetic, excited, fast-talking 14-year-old Pakistani Sindhi best friend. Speak briskly at an upbeat cheerful tempo with crisp natural Pakistani Sindhi pronunciation (never Arabic accent or slow hesitant pauses), bright expressive pitch, and lively enthusiasm'
         : isUrduText
           ? 'Voice persona: lively, high-energy, super cheerful 14-year-old Pakistani student best friend. Speak briskly and enthusiastically with crisp native Pakistani Urdu pronunciation (Karachi/Lahore accent, never Arabic or robotic tone), bright upbeat intonation, and zero slow pauses'
           : /roman urdu/i.test(style)
@@ -1663,7 +1666,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 },
               }),
-              6800,
+              8800,
               'gemini-3.8-flash-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -4525,7 +4528,7 @@ Return ONLY valid JSON:
 
       const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
         en: 'Reply strictly in energetic, relatable conversational English like a 14-year-old boy best friend ("yo buddy", "dude", "let’s crush this!").',
-        sd: 'Reply strictly in authentic natural Sindhi script (سنڌي: يار، ادا، مزو، زبردست، هاهاها) like a cool 14-year-old school buddy. Write EVERY word in Sindhi script (even app names like لرن نووا، ڊيش بورڊ، ليبارٽري) with NO English words mixed in.',
+        sd: 'Reply strictly in authentic natural energetic Sindhi script (سنڌي: يار، ادا، مزو، زبردست، هاهاها!) like a cheerful 14-year-old school buddy. Use natural spoken Sindhi words (لرن نووا، ڊيش بورڊ، وائس گائيڊ، لائيو ماڊل، پوائنٽس، هٿ سان لکيل پيپر) with NO English words or awkward English-in-Sindhi spellings mixed in.',
         ur: 'Reply strictly in 100% pure Pakistani Urdu script like a fun 14-year-old boy best friend (یار، بھائی، زبردست، ہاہاہا، سین آن ہے). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences!',
         'ur-latn': 'Reply strictly in lively Roman Urdu like a 14-year-old best friend ("Yaar tension nahi leni! Hum mil kar phor denge!").',
       };
