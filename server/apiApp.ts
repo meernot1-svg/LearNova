@@ -1563,28 +1563,34 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         const lower = mime.toLowerCase();
         const rawBuf = Buffer.from(base64Data, 'base64');
 
-        // Clean Int16 PCM loudness normalization so voices sound crisp, forward, and energetic (no distortion)
+        // Soft-knee RMS loudness maximizer so spoken voices sound punchy, forward, and energetic without clipping
         const boostWavPcm = (wavBuf: Buffer): Buffer => {
           if (wavBuf.length <= 44 || wavBuf.subarray(0, 4).toString('ascii') !== 'RIFF') return wavBuf;
-          // Verify PCM format (audioFormat === 1, bitsPerSample === 16)
           const audioFormat = wavBuf.readUInt16LE(20);
           const bitsPerSample = wavBuf.readUInt16LE(34);
           if (audioFormat !== 1 || bitsPerSample !== 16) return wavBuf;
 
-          let peak = 0;
+          let sumSq = 0;
+          const sampleCount = Math.floor((wavBuf.length - 44) / 2);
+          if (sampleCount < 100) return wavBuf;
           for (let i = 44; i + 1 < wavBuf.length; i += 2) {
-            const sample = Math.abs(wavBuf.readInt16LE(i));
-            if (sample > peak) peak = sample;
+            const s = wavBuf.readInt16LE(i) / 32768;
+            sumSq += s * s;
           }
-          if (peak < 800 || peak >= 28500) return wavBuf;
+          const rms = Math.sqrt(sumSq / sampleCount);
+          if (rms < 0.012 || rms >= 0.24) return wavBuf;
 
-          const gain = Math.min(2.15, 29000 / peak);
-          if (gain <= 1.06) return wavBuf;
+          const gain = Math.min(2.5, 0.25 / rms);
+          if (gain <= 1.08) return wavBuf;
 
           const out = Buffer.from(wavBuf);
           for (let i = 44; i + 1 < out.length; i += 2) {
-            const scaled = Math.round(out.readInt16LE(i) * gain);
-            out.writeInt16LE(Math.max(-32767, Math.min(32767, scaled)), i);
+            const x = (out.readInt16LE(i) / 32768) * gain;
+            const limited =
+              Math.abs(x) <= 0.85
+                ? x
+                : Math.sign(x) * (0.85 + 0.14 * Math.tanh((Math.abs(x) - 0.85) / 0.14));
+            out.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(limited * 32767))), i);
           }
           return out;
         };
@@ -1623,7 +1629,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v6::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v7::${voiceName}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1642,19 +1648,19 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       const hasArabicScript = /[\u0600-\u06FF]/.test(text);
       const isSindhiText =
         hasArabicScript &&
-        (/[ڇڄڳٻڏٺڻڦڪ۽]/.test(text) ||
-          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي)/.test(
+        (/[ڇڄڳٻڏٺڻڦڪ۽ڙڃڱڀٿڌڍ]/.test(text) ||
+          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي|اسان|توهان)/.test(
             text
           ));
       const isUrduText = hasArabicScript && !isSindhiText;
       const effectiveStyle = isSindhiText
-        ? 'High-energy, cheerful Pakistani Sindhi young friend speaking authentic, natural Sindhi from Sindh fluently at a lively upbeat pace with crisp Sindhi letters and bright warmth.'
+        ? 'Energetic, fast-talking young Sindhi friend from Sindh speaking pure Sindhi (سنڌي, NOT Urdu or Arabic). Pronounce every Sindhi word crisply at an upbeat, cheerful, lively pace with bright excitement!'
         : isUrduText
-          ? 'Super energetic, upbeat, enthusiastic 14-year-old Pakistani best friend speaking crisp native Pakistani Urdu with lively inflection, joyful energy, and punchy pace!'
+          ? 'Super energetic, fast-paced, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright excitement, joyful pitch, and zero slow pauses!'
           : /roman urdu/i.test(style)
-            ? 'Super energetic, upbeat, enthusiastic 14-year-old Pakistani best friend speaking crisp Pakistani Urdu with lively inflection and joyful energy!'
+            ? 'Super energetic, fast-paced, hyped 14-year-old Pakistani teenage best friend speaking lively Pakistani Urdu with bright excitement and zero slow pauses!'
             : voiceName === 'Puck'
-              ? 'Super energetic, cheerful, fast-talking teenage study bestie speaking with bright excitement, lively inflection, and upbeat energy!'
+              ? 'Super energetic, fast-talking, excited teenage cartoon study buddy speaking at a brisk lively pace with bright enthusiasm and zero slow pauses!'
               : style;
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
@@ -1759,6 +1765,8 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
         const nowMs = Date.now();
         let geminiQuotaHits = 0;
+        let sawTransientBurst = false;
+        let authAborted = false;
         for (const attempt of geminiTtsModels) {
           const skipUntil = geminiTtsModelCooldownUntil.get(attempt.label) || 0;
           if (nowMs < skipUntil) continue;
@@ -1777,15 +1785,16 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(`${attempt.label}: empty audio payload`);
           } catch (e) {
             if (isGeminiAuthFailure(e)) {
+              authAborted = true;
               geminiAuthCooldownUntil = Date.now() + 2 * 60 * 1000;
               errors.push(`${attempt.label}: ${e instanceof Error ? e.message : String(e)}`);
               break;
             }
             const errMsg = e instanceof Error ? e.message : String(e);
-            if (/429|RESOURCE_EXHAUSTED|exceeded your current quota/i.test(errMsg)) {
+            if (/429|RESOURCE_EXHAUSTED|exceeded your current quota|503|UNAVAILABLE/i.test(errMsg)) {
               geminiQuotaHits += 1;
-              // Brief 5s per-model cooldown so fallback models step in without locking out Gemini for a full minute
-              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 5000);
+              sawTransientBurst = true;
+              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 2500);
               errors.push(`${attempt.label}: ${errMsg}`);
               continue;
             }
@@ -1795,8 +1804,30 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(`${attempt.label}: ${errMsg}`);
           }
         }
+
+        // Single brief 1.5s retry on lite model if burst 429/503 hit before falling back
+        if (!authAborted && sawTransientBurst) {
+          await new Promise((r) => setTimeout(r, 1500));
+          try {
+            const retryResult = await liteAttempt.run();
+            if (retryResult?.audioBase64) {
+              geminiTtsModelCooldownUntil.delete(liteAttempt.label);
+              const payload = {
+                audioBase64: retryResult.audioBase64,
+                mimeType: retryResult.mimeType,
+                voiceName,
+                provider: liteAttempt.label,
+              };
+              saveTtsCache(payload);
+              return res.json(payload);
+            }
+          } catch (retryErr) {
+            errors.push(`retry-lite: ${retryErr instanceof Error ? retryErr.message : String(retryErr)}`);
+          }
+        }
+
         if (geminiQuotaHits >= geminiTtsModels.length) {
-          geminiTtsRateLimitUntil = Date.now() + 4000;
+          geminiTtsRateLimitUntil = Date.now() + 2500;
         }
       }
 
@@ -1906,11 +1937,22 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             .replace(/۾/g, 'مَیں')
             .replace(/آهيان/g, 'آہیاں')
             .replace(/آهي/g, 'آہے')
+            .replace(/اسان/g, 'اَساں')
+            .replace(/توهان/g, 'تُوہاں')
+            .replace(/منهنجو/g, 'مُہنجو')
+            .replace(/پڙهائي/g, 'پَڑھائی')
+            .replace(/هتي/g, 'ہِتے')
+            .replace(/هجي/g, 'ہُجے')
+            .replace(/ڪيئن/g, 'کِئیں')
+            .replace(/ٺاهي/g, 'ٹاہے')
+            .replace(/وٺ/g, 'وَٹھ')
+            .replace(/گڏ/g, 'گَد')
             .replace(/\bجي\b/g, 'جے')
             .replace(/\bتي\b/g, 'تے')
             .replace(/\bبه\b/g, 'بِہ')
             .replace(/\bته\b/g, 'تَہ')
-            .replace(/\bڏس\b/g, 'دِس')
+            .replace(/ڏس/g, 'دِس')
+            .replace(/ڪر/g, 'کَر')
             .replace(/سگهين/g, 'سگھیں')
             .replace(/سگهن/g, 'سگھن')
             .replace(/تنهنجو/g, 'تُہنجو')
@@ -1918,12 +1960,18 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             .replace(/ٿو/g, 'تھو')
             .replace(/ٿا/g, 'تھا')
             .replace(/ٿي/g, 'تھی')
-            .replace(/ڇ/g, 'چ')
+            .replace(/ڙ/g, 'ڑ')
+            .replace(/ڀ/g, 'بھ')
+            .replace(/ڌ/g, 'دھ')
+            .replace(/ڍ/g, 'ڈھ')
+            .replace(/ڃ/g, 'نج')
+            .replace(/ڱ/g, 'نگ')
+            .replace(/ڇ/g, 'چھ')
             .replace(/ڄ/g, 'ج')
             .replace(/ڳ/g, 'گ')
             .replace(/ٻ/g, 'ب')
             .replace(/ڏ/g, 'د')
-            .replace(/ٺ/g, 'ٹ')
+            .replace(/ٺ/g, 'ٹھ')
             .replace(/ڻ/g, 'ن')
             .replace(/ڦ/g, 'پھ')
             .replace(/ڪ/g, 'ک')

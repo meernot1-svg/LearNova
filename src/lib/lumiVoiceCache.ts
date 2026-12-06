@@ -1,7 +1,7 @@
 import { aiService } from '../services/ai';
 
 export const LUMI_WELCOME_URDU_TEXT =
-  'ہائے! میں لومی ہوں، ارے ادھر یہاں! میں تمہارا پکا اسٹڈی دوست ہوں۔ یہاں سائنس لیبز، ایم سی کیوز جنریٹر، پیپر گریڈر، زبانی امتحان اور اسٹڈی پلانر سب تیار ہیں — جب بھی مدد چاہیے ہو بس آواز دے دینا، اب میں کونے میں جا رہا ہوں!';
+  'ہائے! میں لومی ہوں، تمہارا پکا اسٹڈی دوست! سائنس لیبز، کوئز اور امتحان سب تیار ہیں — بس بولو، اب میں کونے میں جا رہا ہوں!';
 
 export const LUMI_IDLE_NUDGE_URDU_TEXT = 'اوئے! وہ پڑھائی کرو جلدی!';
 
@@ -14,7 +14,7 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v6';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v7';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
@@ -240,7 +240,7 @@ export async function fetchLumiAudioEntry(
         style: styleHint,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-        cloudTtsCooldownUntil = Date.now() + 4 * 1000;
+        cloudTtsCooldownUntil = Date.now() + 2 * 1000;
         return null;
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;

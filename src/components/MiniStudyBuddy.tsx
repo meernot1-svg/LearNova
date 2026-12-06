@@ -972,8 +972,8 @@ export default function MiniStudyBuddy() {
           } else {
             utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
           }
-          utter.rate = langCode === 'sd' ? 1.1 : 1.07;
-          utter.pitch = 1.18;
+          utter.rate = langCode === 'sd' ? 1.14 : 1.16;
+          utter.pitch = 1.22;
           utter.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
 
           const startFallbackTimer = window.setTimeout(() => {
@@ -1072,7 +1072,7 @@ export default function MiniStudyBuddy() {
       const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
       const audio = new Audio(playableUrl);
       audio.preload = 'auto';
-      audio.playbackRate = provider === 'google-translate-tts' ? 1.15 : langCode === 'sd' ? 1.09 : 1.08;
+      audio.playbackRate = provider === 'google-translate-tts' ? 1.18 : langCode === 'sd' ? 1.14 : 1.16;
       audio.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
       audioElRef.current = audio;
       if (isBlob) {
