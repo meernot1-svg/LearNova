@@ -200,7 +200,9 @@ export default function AIChat() {
 
     stopChatAudio();
     const mySeq = ttsSeqRef.current;
-    const inferredLang = language === 'sd' ? 'sd' : 'ur';
+    const hasArabicScript = /[\u0600-\u06FF]/.test(rawText);
+    const inferredLang =
+      language === 'sd' ? 'sd' : language === 'ur' || hasArabicScript ? 'ur' : 'en';
     const cleaned = sanitizeLumiSpeechText(rawText, inferredLang);
     if (!cleaned) return;
 
@@ -214,11 +216,12 @@ export default function AIChat() {
         setSpeakingIdx(null);
         return;
       }
+      const isEdge = Boolean(entry.provider?.startsWith('edge-tts-'));
       const audio = audioElRef.current || new Audio();
       audioElRef.current = audio;
       audio.src = entry.dataUrl;
-      audio.playbackRate = entry.provider?.startsWith('edge-tts-') ? 1.05 : 1.08;
-      audio.preservesPitch = true;
+      audio.playbackRate = isEdge ? 1.13 : entry.provider === 'google-translate-tts' ? 1.14 : 1.07;
+      audio.preservesPitch = !isEdge && entry.provider !== 'google-translate-tts';
       audio.volume = getGlobalTtsVolume();
       audio.onended = () => {
         if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);

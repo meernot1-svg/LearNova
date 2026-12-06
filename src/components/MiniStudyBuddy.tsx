@@ -954,16 +954,16 @@ export default function MiniStudyBuddy() {
       }
 
       const isEdge = typeof provider === 'string' && provider.startsWith('edge-tts-');
-      const htmlPlaybackRate = isEdge ? 1.05 : provider === 'google-translate-tts' ? 1.12 : 1.1;
-      const webAudioRate = isEdge ? 1.04 : provider === 'google-translate-tts' ? 1.08 : 1.07;
+      const htmlPlaybackRate = isEdge ? 1.13 : provider === 'google-translate-tts' ? 1.15 : 1.08;
+      const webAudioRate = isEdge ? 1.13 : provider === 'google-translate-tts' ? 1.12 : 1.07;
       const effectiveVol = autoSpeakRef.current ? ttsVolumeRef.current : 0;
 
-      // Primary path: HTMLAudioElement with preservesPitch=true for crisp, energetic 14y speed without squeaking
+      // For Edge fallback, disable preservesPitch so pitch + formants lift naturally into a crisp 14y boy timbre
       const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
       const audio = new Audio(playableUrl);
       audio.preload = 'auto';
       audio.playbackRate = htmlPlaybackRate;
-      audio.preservesPitch = true;
+      audio.preservesPitch = !isEdge && provider !== 'google-translate-tts';
       audio.volume = effectiveVol;
       audioElRef.current = audio;
       if (isBlob) {

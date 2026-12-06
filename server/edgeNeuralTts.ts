@@ -284,28 +284,29 @@ export function sindhiToUrduPhonetic(raw: string): string {
   // Step 2: Word-level Sindhi vowel disambiguation (matching both final ن and ں)
   s = s
     .replace(/۽/g, 'اَئیں')
-    .replace(/۾/g, 'مَیں')
+    .replace(/۾/g, 'میں')
     .replace(new RegExp(`آ${H}ی[اآ][نں]`, 'g'), 'آہیاں')
     .replace(new RegExp(`آ${H}ی[نں]`, 'g'), 'آہیں')
     .replace(new RegExp(`آ${H}[نں](?![\\u0621-\\u06D2])`, 'g'), 'آہِن')
     .replace(new RegExp(`آ${H}ی`, 'g'), 'آہے')
     .replace(/اَ*سا[نں]/g, 'اَساں')
     .replace(new RegExp(`تو${H}ا[نں]`, 'g'), 'تُوہاں')
-    .replace(new RegExp(`من${H}نجو`, 'g'), 'مُنہنجو')
-    .replace(new RegExp(`من${H}نجی`, 'g'), 'مُنہنجے')
-    .replace(new RegExp(`من${H}نجا`, 'g'), 'مُنہنجا')
-    .replace(new RegExp(`تن${H}نجو`, 'g'), 'تُنہنجو')
-    .replace(new RegExp(`تن${H}نجی`, 'g'), 'تُنہنجے')
-    .replace(new RegExp(`تن${H}نجا`, 'g'), 'تُنہنجا')
-    .replace(new RegExp(`پن${H}نجو`, 'g'), 'پَنہنجو')
-    .replace(new RegExp(`پن${H}نجی`, 'g'), 'پَنہنجے')
-    .replace(new RegExp(`پن${H}نجا`, 'g'), 'پَنہنجا')
+    .replace(new RegExp(`من${H}نجو`, 'g'), `مُن${ASP}نجو`)
+    .replace(new RegExp(`من${H}نجی`, 'g'), `مُن${ASP}نجے`)
+    .replace(new RegExp(`من${H}نجا`, 'g'), `مُن${ASP}نجا`)
+    .replace(new RegExp(`تن${H}نجو`, 'g'), `تُن${ASP}نجو`)
+    .replace(new RegExp(`تن${H}نجی`, 'g'), `تُن${ASP}نجے`)
+    .replace(new RegExp(`تن${H}نجا`, 'g'), `تُن${ASP}نجا`)
+    .replace(new RegExp(`پن${H}نجو`, 'g'), `پَن${ASP}نجو`)
+    .replace(new RegExp(`پن${H}نجی`, 'g'), `پَن${ASP}نجے`)
+    .replace(new RegExp(`پن${H}نجا`, 'g'), `پَن${ASP}نجا`)
     .replace(new RegExp(`پڑ[${H}${ASP}]ائی`, 'g'), 'پَڑھائی')
     .replace(new RegExp(`${H}تی`, 'g'), 'ہِتے')
     .replace(new RegExp(`${H}تا[نں]`, 'g'), 'ہِتاں')
     .replace(new RegExp(`${H}جی`, 'g'), 'ہُجے')
-    .replace(new RegExp(`(^|\\s)${H}ی(?=\\s|$|[.!?،؟])`, 'g'), '$1ہِے')
+    .replace(new RegExp(`(^|\\s)${H}ی(?=\\s|$|[.!?،؟])`, 'g'), '$1ہی')
     .replace(new RegExp(`(^|\\s)${H}و(?=\\s|$|[.!?،؟])`, 'g'), '$1ہُو')
+    .replace(new RegExp(`(^|\\s)${H}${K}(?=\\s|$|[.!?،؟])`, 'g'), `$1ہِ${K}`)
     .replace(new RegExp(`${K}یئ[نں]`, 'g'), 'کِئیں')
     .replace(new RegExp(`${K}ت${ASP}ی`, 'g'), 'کِتھے')
     .replace(new RegExp(`${K}${H}ڑو`, 'g'), 'کیہڑو')
@@ -313,9 +314,9 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(new RegExp(`${K}${H}ڑا`, 'g'), 'کیہڑا')
     .replace(new RegExp(`${K}ج[${H}${ASP}]{1,2}`, 'g'), 'کُجھ')
     .replace(new RegExp(`ٹ${H}ا${H}ی`, 'g'), 'ٹاہے')
-    .replace(new RegExp(`سگ${ASP}ی[نں]`, 'g'), 'سَگھیں')
+    .replace(new RegExp(`سگ${ASP}ی[نں]`, 'g'), 'سَگھِیں')
     .replace(new RegExp(`سگ${ASP}ی`, 'g'), 'سَگھے')
-    .replace(new RegExp(`سگ${ASP}[نں]`, 'g'), 'سَگھن')
+    .replace(new RegExp(`سگ${ASP}[نں]`, 'g'), 'سَگھَن')
     .replace(new RegExp(`گڈجی`, 'g'), 'گَڈجی')
     .replace(new RegExp(`(^|\\s)گڈ(?=\\s|$|[.!?،؟])`, 'g'), '$1گَڈ')
     .replace(new RegExp(`(^|\\s)اج(?=\\s|$|[.!?،؟])`, 'g'), '$1اَج')
@@ -330,7 +331,8 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(new RegExp(`ا[نں]${KH}ی`, 'g'), 'انکھے')
     .replace(/(^|\s)جی(?=\s|$|[.!?،؟])/g, '$1جے')
     .replace(/(^|\s)تی(?=\s|$|[.!?،؟])/g, '$1تے')
-    .replace(new RegExp(`(^|\\s)ب${H}(?=\\s|$|[.!?،؟])`, 'g'), '$1بِہ')
+    .replace(/(^|\s)سی(?=\s|$|[.!?،؟])/g, '$1سے')
+    .replace(new RegExp(`(^|\\s)ب${H}(?=\\s|$|[.!?،؟])`, 'g'), '$1بَہ')
     .replace(new RegExp(`(^|\\s)ت[${H}${ASP}](?=\\s|$|[.!?،؟])`, 'g'), '$1تَہ')
     .replace(new RegExp(`گال${H}{1,2}`, 'g'), `گال${ASP}`)
     .replace(new RegExp(`بول${H}{1,2}`, 'g'), `بُول${ASP}`)
@@ -338,8 +340,38 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(new RegExp(`([\\u0621-\\u06D2])${H}${H}(?=\\s|$|[.!?،؟])`, 'g'), `$1${ASP}`)
     .replace(new RegExp(`بُ?د${ASP}`, 'g'), `بُد${ASP}`)
     .replace(new RegExp(`بُ?د${ASP}اءِ?`, 'g'), `بُد${ASP}اءِ`)
-    .replace(new RegExp(`${K}وئز`, 'g'), `${K}ُوئز`)
+    .replace(new RegExp(`پچ${ASP}یو`, 'g'), `پُچ${ASP}یو`)
+    .replace(new RegExp(`${KH}لندی`, 'g'), `${K}ِ${ASP}لَندے`)
+    .replace(new RegExp(`${KH}لندا`, 'g'), `${K}ِ${ASP}لَندا`)
+    .replace(new RegExp(`(^|\\s)چیو(?=\\s|$|[.!?،؟:؛])`, 'g'), '$1چَیو')
+    .replace(new RegExp(`ورانیو`, 'g'), 'وَرانیو')
+    .replace(new RegExp(`ڈ${KH}یو`, 'g'), `ڈُ${KH}یو`)
+    .replace(new RegExp(`ڈ${KH}ی`, 'g'), `ڈُ${KH}ی`)
+    .replace(new RegExp(`وج${ASP}ی`, 'g'), `وِج${ASP}ی`)
+    .replace(new RegExp(`وج${ASP}و`, 'g'), `وِج${ASP}و`)
+    .replace(new RegExp(`${H}لندس`, 'g'), 'ہَلَندُس')
+    .replace(new RegExp(`${K}ندس`, 'g'), `${K}َندُس`)
+    .replace(new RegExp(`ر${H}نمائی`, 'g'), 'رَہنُمائی')
+    .replace(new RegExp(`${H}لیو`, 'g'), 'ہَلیو')
+    .replace(new RegExp(`وئی[نں]`, 'g'), 'وَئِیں')
+    .replace(new RegExp(`${K}یڈا[نں]${H}ن`, 'g'), `${K}یڈان${ASP}ن`)
+    .replace(new RegExp(`و[ٹت]${ASP}و[نں]`, 'g'), `وَٹ${ASP}وں`)
+    .replace(new RegExp(`(^|\\s)و[ٹت]${ASP}(?=\\s|$|[.!?،؟])`, 'g'), `$1وَٹ${ASP}`)
     .replace(new RegExp(`مٹ${ASP}ی`, 'g'), `مِٹ${ASP}ی`)
+    .replace(new RegExp(`مٹ${ASP}و`, 'g'), `مِٹ${ASP}و`)
+    .replace(new RegExp(`چھڈی`, 'g'), `چ${ASP}ڈی`)
+    .replace(/شروعات/g, 'شُروعات')
+    .replace(/مزیدار/g, 'مَزیدار')
+    .replace(/شاگرد/g, 'شاگِرد')
+    .replace(/اسٹڈی/g, 'اِسٹَڈی')
+    .replace(/اسٹوڈیو/g, 'اِسٹوڈیو')
+    .replace(/پیپر/g, 'پیپَر')
+    .replace(/سوالن/g, 'سَوالَن')
+    .replace(/ٹیسٹن/g, 'ٹیسٹَن')
+    .replace(/فیچر/g, 'فیچَر')
+    .replace(/سمجھائیندس/g, 'سَمجھائِیندُس')
+    .replace(/سمجھے/g, 'سَمجھے')
+    .replace(/سمجھ/g, 'سَمجھ')
     .replace(/سولی/g, 'سَولی')
     .replace(/سولو/g, 'سَولو')
     .replace(/سولائی/g, 'سَولائی')
@@ -353,7 +385,11 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(new RegExp(`ود${ASP}ی${K}`, 'g'), `وَد${ASP}یک`)
     .replace(new RegExp(`ننڊ${ASP}و|ننڈ${ASP}و`, 'g'), `نَنڈ${ASP}و`)
     .replace(/تجربا/g, 'تَجرِبا')
-    .replace(/سائین/g, 'سائِیں');
+    .replace(/تجربو/g, 'تَجرِبو')
+    .replace(/سائین/g, 'سائِیں')
+    .replace(/پنج/g, 'پَنج')
+    .replace(/لومی/g, 'لُومی')
+    .replace(/لرن نووا/g, 'لَرن نُووا');
 
   // Step 3: Materialize final Urdu characters cleanly
   return s
@@ -377,17 +413,17 @@ export function normalizeSouthAsianTtsText(raw: string, isSindhi: boolean): stri
     .trim();
 
   const commonMap: Array<[RegExp, string]> = [
-    [/\bLearNova\b/gi, isSindhi ? 'لرن نووا' : 'لرن نووا'],
-    [/\bLumi\b/gi, isSindhi ? 'لومي' : 'لومی'],
-    [/\bPhysics\b/gi, isSindhi ? 'فزڪس' : 'فزکس'],
-    [/\bChemistry\b/gi, isSindhi ? 'ڪيمسٽري' : 'کیمسٹری'],
-    [/\bBiology\b/gi, isSindhi ? 'بائيو لاجي' : 'بایولوجی'],
+    [/\bLearNova\b/gi, isSindhi ? 'لرن نووا' : 'لَرن نُووا'],
+    [/\bLumi\b/gi, isSindhi ? 'لومي' : 'لُومی'],
+    [/\bPhysics\b/gi, isSindhi ? 'فزڪس' : 'فِزِکس'],
+    [/\bChemistry\b/gi, isSindhi ? 'ڪيمسٽري' : 'کیمِسٹری'],
+    [/\bBiology\b/gi, isSindhi ? 'بائيو لاجي' : 'بایو لوجی'],
     [/\bMath(?:ematics)?\b/gi, 'ریاضی'],
     [/\bComputer Science\b/gi, isSindhi ? 'ڪمپيوٽر سائنس' : 'کمپیوٹر سائنس'],
     [/\bScience\b/gi, isSindhi ? 'سائنس' : 'سائنس'],
     [/\bNewton\b/gi, isSindhi ? 'نيوٽن' : 'نیوٹن'],
     [/\bGravity\b/gi, isSindhi ? 'گريوٽي' : 'گریوٹی'],
-    [/\bQuiz\b/gi, isSindhi ? 'ڪوئز' : 'کوئز'],
+    [/\bQuiz\b/gi, isSindhi ? 'ڪوئز' : 'کُوئز'],
     [/\bMCQs\b/gi, isSindhi ? 'ايم سي ڪيوز' : 'ایم سی کیوز'],
     [/\bMCQ\b/gi, isSindhi ? 'ايم سي ڪيو' : 'ایم سی کیو'],
     [/\bPDF\b/gi, isSindhi ? 'پي ڊي ايف' : 'پی ڈی ایف'],
@@ -399,7 +435,7 @@ export function normalizeSouthAsianTtsText(raw: string, isSindhi: boolean): stri
     [/\bCO2\b/g, isSindhi ? 'ڪاربان ڊاءِ آڪسائيڊ' : 'کاربن ڈائی آکسائیڈ'],
     [/\bO2\b/g, isSindhi ? 'آڪسيجن' : 'آکسیجن'],
     [/\bNaCl\b/g, isSindhi ? 'سوڊيم ڪلورائيڊ' : 'سوڈیم کلورائیڈ'],
-    [/\bFormula Studio\b/gi, isSindhi ? 'فارمولا روم' : 'فارمولا اسٹوڈیو'],
+    [/\bFormula Studio\b/gi, isSindhi ? 'فارمولا روم' : 'فارمولا اِسٹوڈیو'],
     [/\bDashboard\b/gi, isSindhi ? 'ڊيش بورڊ' : 'ڈیش بورڈ'],
     [/\bViva\b/gi, isSindhi ? 'زباني امتحان' : 'وائی وا'],
     [/\bMic\b/gi, isSindhi ? 'مائيڪ' : 'مائیک'],
@@ -414,6 +450,16 @@ export function normalizeSouthAsianTtsText(raw: string, isSindhi: boolean): stri
 
   for (const [pattern, replacement] of commonMap) {
     out = out.replace(pattern, replacement);
+  }
+  if (!isSindhi) {
+    out = out
+      .replace(/لرن نووا/g, 'لَرن نُووا')
+      .replace(/لومی/g, 'لُومی')
+      .replace(/فزکس/g, 'فِزِکس')
+      .replace(/کیمسٹری/g, 'کیمِسٹری')
+      .replace(/اسٹڈی/g, 'اِسٹَڈی')
+      .replace(/اسٹوڈیو/g, 'اِسٹوڈیو')
+      .replace(/امتحان/g, 'اِمتحان');
   }
   return out.replace(/\s+/g, ' ').trim();
 }
@@ -828,7 +874,7 @@ export async function synthesizeEdgeNeuralTts(options: {
   const xmlLang = isSouthAsian ? 'ur-IN' : 'en-US';
 
   const pitch = isLumiVoice
-    ? '+22%'
+    ? '+52%'
     : voiceName === 'Charon'
       ? '-2Hz'
       : voiceName === 'Fenrir'
@@ -836,12 +882,12 @@ export async function synthesizeEdgeNeuralTts(options: {
         : '+8Hz';
   const rate = isLumiVoice
     ? isSindhi
-      ? '+20%'
-      : '+22%'
+      ? '+32%'
+      : '+35%'
     : isSindhi
       ? '+6%'
       : '+8%';
-  const volume = isLumiVoice ? '+12%' : '+6%';
+  const volume = isLumiVoice ? '+15%' : '+6%';
 
   const chunks = splitTextIntoChunks(spokenText, 1200);
   if (chunks.length === 0) return null;

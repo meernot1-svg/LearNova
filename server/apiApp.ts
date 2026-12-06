@@ -1654,7 +1654,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v11::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v12::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1662,7 +1662,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string; provider?: string }) => {
         if (!ttsCacheKey) return;
-        if (!result.provider || result.provider === 'google-translate-tts') return;
+        if (!result.provider || !result.provider.startsWith('gemini-')) return;
         if (ttsResponseCache.size >= 250) {
           const oldestKey = ttsResponseCache.keys().next().value;
           if (oldestKey) ttsResponseCache.delete(oldestKey);

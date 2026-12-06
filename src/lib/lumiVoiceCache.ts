@@ -14,19 +14,33 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v11';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v12';
+
+if (typeof window !== 'undefined' && 'caches' in window) {
+  void window.caches
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith('learnova-lumi-tts-') && k !== LUMI_CACHE_NAME)
+          .map((k) => window.caches.delete(k))
+      )
+    )
+    .catch(() => {});
+}
 
 function isHighQualityCloudProvider(provider?: string): boolean {
+  if (!provider) return false;
+  return provider.startsWith('gemini-');
+}
+
+function isSessionCacheableProvider(provider?: string): boolean {
   if (!provider) return false;
   return (
     provider.startsWith('gemini-') ||
     provider.startsWith('openrouter-') ||
     provider.startsWith('edge-tts-')
   );
-}
-
-function isSessionCacheableProvider(provider?: string): boolean {
-  return isHighQualityCloudProvider(provider);
 }
 
 function makeAudioStorageUrl(snippet: string): string {
