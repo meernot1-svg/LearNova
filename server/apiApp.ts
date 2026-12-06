@@ -3,6 +3,7 @@ import express from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import {
+  normalizeSouthAsianTtsText,
   romanUrduToUrduPhonetic,
   sindhiToUrduPhonetic,
   synthesizeEdgeNeuralTts,
@@ -1584,7 +1585,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           while (lastActive > firstActive && Math.abs(wavBuf.readInt16LE(44 + lastActive * 2)) < silenceThreshold) {
             lastActive--;
           }
-          const padSamples = Math.round(sampleRate * 0.075); // 75ms natural onset & release buffer
+          const padSamples = Math.round(sampleRate * 0.06); // 60ms natural onset & release buffer
           const trimStart = firstActive < lastActive ? Math.max(0, firstActive - padSamples) : 0;
           const trimEnd = firstActive < lastActive ? Math.min(totalSamples - 1, lastActive + padSamples) : totalSamples - 1;
           const keptSamples = Math.max(100, trimEnd - trimStart + 1);
@@ -1595,7 +1596,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             sumSq += s * s;
           }
           const rms = Math.sqrt(sumSq / keptSamples);
-          const gain = rms >= 0.012 && rms < 0.21 ? Math.min(1.9, 0.21 / rms) : 1;
+          const gain = rms >= 0.012 && rms < 0.24 ? Math.min(2.2, 0.24 / rms) : 1;
 
           const pcmByteLen = keptSamples * 2;
           const out = Buffer.alloc(44 + pcmByteLen);
@@ -1653,7 +1654,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v9::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v10::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1681,14 +1682,16 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         !hasArabicScript &&
         (requestedLang === 'ur-latn' || /roman urdu|ur-latn/i.test(style));
       const isUrduText = !isSindhiText && (hasArabicScript || requestedLang === 'ur');
+      const ttsInputText =
+        isSindhiText || isUrduText ? normalizeSouthAsianTtsText(text, isSindhiText) : text;
       const effectiveStyle = isSindhiText
-        ? 'Warm, cheerful, fluent Pakistani Sindhi friend speaking authentic natural Sindhi with clear consonants, expressive phrasing, and balanced conversational pacing.'
+        ? 'Super energetic, cheerful, animated 14-year-old Pakistani Sindhi boy best friend speaking playful, child-friendly Sindhi dialogue with bright youthful tone, punchy happy energy, clear pronunciation, and brisk lively pacing!'
         : isUrduText
-          ? 'Warm, cheerful, energetic 14-year-old Pakistani study bestie speaking fluent, natural conversational Urdu with clear pronunciation and smooth phrasing.'
+          ? 'Super energetic, cheerful, animated 14-year-old Pakistani boy best friend speaking playful, child-friendly native Pakistani Urdu dialogue with bright youthful tone, happy excitement, crisp pronunciation, and brisk lively pacing!'
           : isRomanUrduStyle
-            ? 'Warm, cheerful, energetic 14-year-old Pakistani study bestie speaking fluent conversational Urdu/Roman Urdu with clear pronunciation and smooth phrasing.'
+            ? 'Super energetic, cheerful, animated 14-year-old Pakistani boy best friend speaking lively native Pakistani Urdu dialogue with bright youthful tone and brisk lively pacing!'
             : voiceName === 'Puck'
-              ? 'Warm, cheerful, articulate 14-year-old study bestie speaking fluent natural English with expressive intonation and smooth balanced pacing.'
+              ? 'Super energetic, enthusiastic, playful 14-year-old study bestie speaking cheerful dialogue with crisp articulation and lively pacing!'
               : style;
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
@@ -1721,7 +1724,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 contents: [
                   {
                     role: 'user',
-                    parts: [{ text, speechMetadata: { style: effectiveStyle } } as any],
+                    parts: [{ text: ttsInputText, speechMetadata: { style: effectiveStyle } } as any],
                   },
                 ],
                 config: {
@@ -1747,7 +1750,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 contents: [
                   {
                     role: 'user',
-                    parts: [{ text, speechMetadata: { style: effectiveStyle } } as any],
+                    parts: [{ text: ttsInputText, speechMetadata: { style: effectiveStyle } } as any],
                   },
                 ],
                 config: {
@@ -1813,10 +1816,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       }
 
-      // 2. High-energy Microsoft Edge Neural TTS (SalmanNeural / GuyNeural / GulNeural / AvaNeural with pitch + rate prosody & clean Sindhi/Roman phonetics)
+      // 2. Energetic Microsoft Edge Neural TTS (SalmanNeural / AsadNeural / GulNeural / GuyNeural with pitch + rate prosody & clean Sindhi/Urdu phonetics)
       try {
         const edgePayload = await synthesizeEdgeNeuralTts({
-          text,
+          text: ttsInputText,
           voiceName,
           isSindhi: isSindhiText,
           isUrdu: isUrduText,
@@ -1849,7 +1852,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
               : '') ||
             'https://learnova-labs.vercel.app';
-          const cappedAudioTokens = Math.min(800, Math.max(120, Math.ceil(text.length * 3.5)));
+          const cappedAudioTokens = Math.min(800, Math.max(120, Math.ceil(ttsInputText.length * 3.5)));
 
           try {
             const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -1876,7 +1879,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   },
                   {
                     role: 'user',
-                    content: text,
+                    content: ttsInputText,
                   },
                 ],
               }),
@@ -1928,7 +1931,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         provider: string;
       } | null> => {
         const tl = isUrduText || isSindhiText || isRomanUrduStyle ? 'ur' : 'en';
-        let ttsInput = text.replace(/\s+/g, ' ').trim();
+        let ttsInput = ttsInputText.replace(/\s+/g, ' ').trim();
         if (isSindhiText) {
           ttsInput = sindhiToUrduPhonetic(ttsInput);
         } else if (isRomanUrduStyle) {
@@ -4555,9 +4558,8 @@ Return ONLY valid JSON:
       const currentRoute = typeof req.body?.currentRoute === 'string' ? req.body.currentRoute.trim().slice(0, 120) : '/dashboard';
       const pageTitle = typeof req.body?.pageTitle === 'string' ? req.body.pageTitle.trim().slice(0, 120) : 'LearNova Dashboard';
       const studentName = typeof req.body?.studentName === 'string' ? req.body.studentName.trim().slice(0, 60) : '';
-      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'en';
-      const targetLang: 'en' | 'sd' | 'ur' | 'ur-latn' =
-        requestedLang === 'sd' || requestedLang === 'ur' || requestedLang === 'ur-latn' ? requestedLang : 'en';
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim() : 'ur';
+      const targetLang: 'sd' | 'ur' = requestedLang === 'sd' ? 'sd' : 'ur';
 
       const historyRaw = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
       const historyLines = historyRaw
@@ -4576,11 +4578,9 @@ Return ONLY valid JSON:
         return res.status(400).json({ error: 'Camera snapshot is too large.' });
       }
 
-      const langRules: Record<'en' | 'sd' | 'ur' | 'ur-latn', string> = {
-        en: 'Reply strictly in energetic, relatable conversational English like a 14-year-old boy best friend ("yo buddy", "dude", "let’s crush this!").',
-        sd: 'Reply strictly in authentic natural energetic Sindhi script (سنڌي: يار، ادا، مزو، زبردست، هاهاها!) like a cheerful 14-year-old school buddy. Use natural spoken Sindhi words (لرن نووا، ڊيش بورڊ، وائس گائيڊ، لائيو ماڊل، پوائنٽس، هٿ سان لکيل پيپر) with NO English words or awkward English-in-Sindhi spellings mixed in.',
-        ur: 'Reply strictly in 100% pure Pakistani Urdu script like a fun 14-year-old boy best friend (یار، بھائی، زبردست، ہاہاہا، سین آن ہے). CRITICAL: Write EVERY single word in Urdu script — including app/feature names (لرن نووا, ڈیش بورڈ, کوئز کرافٹ, ورچوئل لیبز, پیپر گریڈر, مقابلہ ارینا, چیٹ بوٹ لومی, اسٹڈی پلانر) with ZERO English/Latin words mixed inside Urdu sentences!',
-        'ur-latn': 'Reply strictly in lively Roman Urdu like a 14-year-old best friend ("Yaar tension nahi leni! Hum mil kar phor denge!").',
+      const langRules: Record<'sd' | 'ur', string> = {
+        sd: 'Reply strictly in 100% pure, lively, energetic Sindhi script (سنڌي: ارے يار، شاباش، واہ، زبردست، ها ها ها!) like an enthusiastic, cheerful, child-friendly 14-year-old boy best friend. CRITICAL: Write EVERY single word — including science/app words (لرن نووا، لومي، فزڪس، ڪيمسٽري، بائيو لاجي، رياضي، ڊيش بورڊ، ڪوئز، فارمولا، هٿ سان لکيل پيپر) — in pure Sindhi script with ZERO English/Latin letters or weird spelling so voice pronunciation sounds 100% authentic and energetic.',
+        ur: 'Reply strictly in 100% pure, lively, energetic Pakistani Urdu script like an enthusiastic, cheerful, child-friendly 14-year-old boy best friend (ارے واہ یار، شاباش بھائی، چلو کمال کرتے ہیں، زبردست، ہا ہا ہا!). CRITICAL: Write EVERY single word in pure Pakistani Urdu script — including science/app words (لرن نووا، لومی، فزکس، کیمسٹری، بایولوجی، ریاضی، ڈیش بورڈ، کوئز کرافٹ، فارمولا اسٹوڈیو، پیپر گریڈر، مقابلہ روم) — with ZERO English/Latin words mixed in so voice pronunciation is 100% fluent, energetic, and child-friendly!',
       };
 
       const systemPrompt = `You are Lumi, a cheerful, funny, supportive 14-year-old boy best friend & mini companion robot sitting in the corner of the LearNova study app.

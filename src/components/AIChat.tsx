@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { aiService } from '../services/ai';
-import { fetchLumiAudioDataUrl, pickLockedLumiBrowserVoice } from '../lib/lumiVoiceCache';
+import { fetchLumiAudioEntry, sanitizeLumiSpeechText } from '../lib/lumiVoiceCache';
 import { getGlobalTtsVolume, subscribeGlobalTtsVolume } from '../lib/ttsVolume';
 import { useLanguage } from '../hooks/useLanguage';
 import Markdown from 'react-markdown';
@@ -162,7 +162,6 @@ export default function AIChat() {
   const [error, setError] = useState<string | null>(null);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const ttsSeqRef = useRef(0);
 
@@ -176,12 +175,6 @@ export default function AIChat() {
       try {
         audioElRef.current.pause();
         audioElRef.current.currentTime = 0;
-      } catch {}
-    }
-    utterRef.current = null;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
       } catch {}
     }
     setSpeakingIdx(null);
@@ -199,49 +192,6 @@ export default function AIChat() {
     };
   }, []);
 
-  const speakBrowserConsistent = (cleaned: string, idx: number) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setSpeakingIdx(null);
-      return;
-    }
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.resume();
-    const utter = new SpeechSynthesisUtterance(cleaned.slice(0, 1200));
-    utterRef.current = utter;
-    const isUrduOrSindhi = /[\u0600-\u06FF]/.test(cleaned);
-    const voices = window.speechSynthesis.getVoices();
-    const voice = pickLockedLumiBrowserVoice(voices, isUrduOrSindhi ? 'ur' : 'en');
-
-    if (voice) {
-      utter.voice = voice;
-      utter.lang = voice.lang;
-    } else {
-      utter.lang = isUrduOrSindhi ? 'ur-PK' : 'en-US';
-    }
-    utter.rate = 1.02;
-    utter.pitch = 1.05;
-    utter.volume = getGlobalTtsVolume();
-
-    const safetyTimeout = window.setTimeout(() => {
-      if (utterRef.current === utter) {
-        utterRef.current = null;
-        setSpeakingIdx(null);
-      }
-    }, 35000);
-
-    utter.onend = () => {
-      window.clearTimeout(safetyTimeout);
-      utterRef.current = null;
-      setSpeakingIdx(null);
-    };
-    utter.onerror = () => {
-      window.clearTimeout(safetyTimeout);
-      utterRef.current = null;
-      setSpeakingIdx(null);
-    };
-    window.speechSynthesis.speak(utter);
-  };
-
   const handleToggleSpeak = async (idx: number, rawText: string) => {
     if (speakingIdx === idx) {
       stopChatAudio();
@@ -250,52 +200,41 @@ export default function AIChat() {
 
     stopChatAudio();
     const mySeq = ttsSeqRef.current;
-    const cleaned = rawText
-      .replace(/[#*`>$_~|]+/g, ' ')
-      .replace(/\s*[—–]+\s*/g, ', ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const inferredLang = language === 'sd' ? 'sd' : 'ur';
+    const cleaned = sanitizeLumiSpeechText(rawText, inferredLang);
     if (!cleaned) return;
 
     const snippet = cleaned.slice(0, 650);
     setSpeakingIdx(idx);
 
     try {
-      const hasArabic = /[\u0600-\u06FF]/.test(snippet);
-      const inferredLang = hasArabic
-        ? language === 'sd'
-          ? 'sd'
-          : 'ur'
-        : language === 'ur-latn'
-          ? 'ur-latn'
-          : 'en';
-      const dataUrl = await fetchLumiAudioDataUrl(snippet, inferredLang);
+      const entry = await fetchLumiAudioEntry(snippet, inferredLang);
       if (mySeq !== ttsSeqRef.current) return;
-      if (!dataUrl) {
-        speakBrowserConsistent(cleaned, idx);
+      if (!entry?.dataUrl) {
+        setSpeakingIdx(null);
         return;
       }
       const audio = audioElRef.current || new Audio();
       audioElRef.current = audio;
-      audio.src = dataUrl;
-      audio.playbackRate = 1.0;
+      audio.src = entry.dataUrl;
+      audio.playbackRate = entry.provider?.startsWith('edge-tts-') ? 1.05 : 1.08;
       audio.preservesPitch = true;
       audio.volume = getGlobalTtsVolume();
       audio.onended = () => {
         if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);
       };
       audio.onerror = () => {
-        if (mySeq === ttsSeqRef.current) speakBrowserConsistent(cleaned, idx);
+        if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);
       };
       try {
         await audio.play();
       } catch (err: any) {
         if (mySeq !== ttsSeqRef.current || String(err?.name || '') === 'AbortError') return;
-        speakBrowserConsistent(cleaned, idx);
+        setSpeakingIdx(null);
       }
     } catch {
       if (mySeq === ttsSeqRef.current) {
-        speakBrowserConsistent(cleaned, idx);
+        setSpeakingIdx(null);
       }
     }
   };

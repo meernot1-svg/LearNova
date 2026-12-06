@@ -28,7 +28,6 @@ import {
   fetchLumiAudioEntry,
   getCachedLumiAudio,
   getCachedLumiAudioEntry,
-  pickLockedLumiBrowserVoice,
   preloadLumiWelcomeVoice,
   sanitizeLumiSpeechText,
   type LumiAudioEntry,
@@ -38,6 +37,7 @@ import { cn } from '../lib/utils';
 
 type RobotMood = BuddyCoachResult['robotMood'];
 type DetectedExpression = BuddyCoachResult['expression'];
+type LumiSpeechLang = 'ur' | 'sd';
 
 interface BuddyMessage {
   id: string;
@@ -66,11 +66,9 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/subject/', title: 'Subject Interactive Lab & Formula Studio' },
 ];
 
-const LANG_BUTTONS: Array<{ code: AppLanguage; shortLabel: string; speechLang: string }> = [
+const LANG_BUTTONS: Array<{ code: LumiSpeechLang; shortLabel: string; speechLang: string }> = [
   { code: 'ur', shortLabel: 'اردو', speechLang: 'ur-PK' },
-  { code: 'en', shortLabel: 'EN', speechLang: 'en-US' },
   { code: 'sd', shortLabel: 'سنڌي', speechLang: 'sd-PK' },
-  { code: 'ur-latn', shortLabel: 'Roman', speechLang: 'ur-PK' },
 ];
 
 const URDU_WELCOME_JOKES = [
@@ -79,25 +77,20 @@ const URDU_WELCOME_JOKES = [
 ];
 
 const URDU_INTERACTIVE_JOKES = [
-  'یار ایک لڑکا امتحان میں پیپر دیکھ کر ہنسنے لگا اور بولا: سر سوال تو سارے آتے ہیں، بس ان کے جواب یاد نہیں آ رہے! ہاہاہا! کوئی بات نہیں یار، ہم مل کر ریوائز کر لیتے ہیں۔',
-  'سائنس والے سر نے پوچھا: بتاؤ آکسیجن کی دریافت سے پہلے لوگ سانس کیسے لیتے تھے؟ لڑکا بولا: سر بس اپنے حساب سے، بغیر نام جانے! ہاہاہا!',
-  'ریاضی کے سوال نے کہا: مجھے حل کر! میں بولا: بھائی پہلے اپنے مسئلے خود سیٹ کر لو، ہر سوال میں ایکس کو ڈھونڈتے رہتے ہو! ہاہاہا!',
-  'سر بولے: بجلی چمکنے کی آواز بعد میں کیوں آتی ہے؟ دوست بولا: سر پہلے فلیش چلتا ہے اور بادل کی تصویر کھنچتی ہے، تالی بعد میں بجتی ہے! ہاہاہا!',
-  'امی بولیں: بیٹا موبائل رکھو اور کتاب کھولو! میں بولا: امی لرن نووا پر سائنس لیب چلا رہا ہوں، یہ اصلی سمارٹ پڑھائی ہے! چلو یار ٹاپ کرتے ہیں۔',
-];
-
-const ENGLISH_INTERACTIVE_JOKES = [
-  'Yo buddy! Why did the student eat his homework? Because the teacher told him it was a piece of cake!',
-  'Hey bro, why do atoms never tell the truth? Because they literally make up everything!',
-  'Dude, why was the math book looking so stressed out? Because it had way too many problems!',
+  'ارے یار! ایک لڑکا امتحان میں پیپر دیکھ کر ہنسنے لگا اور بولا: سر سوال تو سارے آتے ہیں، بس ان کے جواب یاد نہیں آ رہے! ہا ہا ہا! کوئی بات نہیں یار، ہم مل کر فوراً یاد کر لیں گے!',
+  'سائنس والے سر نے پوچھا: بتاؤ آکسیجن کی دریافت سے پہلے لوگ سانس کیسے لیتے تھے؟ لڑکا بولا: سر بس اپنے حساب سے، بغیر نام جانے! ہا ہا ہا!',
+  'ریاضی کے سوال نے کہا: مجھے حل کر! میں بولا: بھائی پہلے اپنے مسئلے خود سیٹ کر لو، ہر سوال میں ایکس کو ڈھونڈتے رہتے ہو! ہا ہا ہا!',
+  'سر بولے: بجلی چمکنے کی آواز بعد میں کیوں آتی ہے؟ دوست بولا: سر پہلے فلیش چلتا ہے اور بادل کی تصویر کھنچتی ہے، تالی بعد میں بجتی ہے! ہا ہا ہا!',
+  'امی بولیں: بیٹا موبائل رکھو اور کتاب کھولو! میں بولا: امی لرن نووا پر سائنس لیب چلا رہا ہوں، یہ اصلی سمارٹ پڑھائی ہے! چلو یار ٹاپ کرتے ہیں!',
 ];
 
 const SINDHI_INTERACTIVE_JOKES = [
-  'يار، هڪ شاگرد کان استاد پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر سولو هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
-  'حساب جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد وراڻيو: سائين، موڊ سٺو هجي ته چار، پريشاني هجي ته پنج! هاهاها!',
+  'يار! هڪ شاگرد کان استاد پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد کلندي چيو: سائين پيپر سولو هجي ته گول، ڏکيو هجي ته چوڪور! ها ها ها!',
+  'حساب جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد وراڻيو: سائين، موڊ سٺو هجي ته چار، پريشاني هجي ته پنج! ها ها ها!',
+  'سائنس جي استاد پڇيو: آڪسيجن جي دريافت کان اڳ ماڻهو ساهه ڪيئن کڻندا هئا؟ شاگرد چيو: سائين بس پنهنجي مرضي سان، نالي کان سواءِ! ها ها ها!',
 ];
 
-function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
+function sanitizeForSpeech(text: string, langCode: LumiSpeechLang): string {
   return sanitizeLumiSpeechText(text, langCode);
 }
 
@@ -128,201 +121,142 @@ function buildLoginUrduGreeting(): string {
   return LUMI_WELCOME_URDU_TEXT;
 }
 
-function buildGreeting(langCode: AppLanguage, name?: string): string {
+function buildGreeting(langCode: LumiSpeechLang, name?: string): string {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
-  if (langCode === 'ur') {
-    const base = URDU_WELCOME_JOKES[Math.floor(Math.random() * URDU_WELCOME_JOKES.length)];
-    return firstName ? `${firstName} یار، ${base}` : base;
-  }
   if (langCode === 'sd') {
     return firstName
-      ? `سلام ${firstName} يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست. جنهن به فيچر ۾ ويندين، مان توکي ان جو تعارف ڪرائيندس — اچ ته شروعات ڪريون!`
-      : 'سلام يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست. هر فيچر ۾ توسان گڏ هلندس ۽ رهنمائي ڪندس!';
+      ? `سلام ${firstName} يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست! جنهن به فيچر ۾ ويندين، مان توکي ان جو مزيدار تعارف ڪرائيندس — اچ ته شروعات ڪريون!`
+      : 'سلام يار! مان لومي آهيان، تنهنجو پڪو اسٽڊي دوست! هر فيچر ۾ توسان گڏ هلندس ۽ رهنمائي ڪندس — بس ڳالهاءِ!';
   }
-  if (langCode === 'ur-latn') {
-    return firstName
-      ? `Salam ${firstName} yaar! Main Lumi hoon, tera bestie. Jis bhi feature mein jaoge main turant uska intro dunga — mic daba ya chat kar!`
-      : 'Salam yaar! Main Lumi hoon, tera study buddy. Har feature ka intro sath dunga — mic daba ya mast joke sun!';
-  }
-  return firstName
-    ? `Hey ${firstName}! I am Lumi, your study bestie. Wherever you go in LearNova, I will introduce that tool and guide you step by step!`
-    : 'Hey buddy! I am Lumi, your study bestie. Explore any tool and I will introduce how it works right away!';
+  const base = URDU_WELCOME_JOKES[Math.floor(Math.random() * URDU_WELCOME_JOKES.length)];
+  return firstName ? `${firstName} یار، ${base}` : base;
 }
 
-function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, name?: string): string | null {
+function buildRouteProactiveMessage(pathname: string, langCode: LumiSpeechLang, name?: string): string | null {
   const firstName = name ? name.trim().split(/\s+/)[0] : '';
   const friendUr = firstName ? `${firstName} یار` : 'یار';
   const friendSd = firstName ? `${firstName} يار` : 'يار';
-  const friendEn = firstName || 'buddy';
 
   const routeMap: Array<{
     match: (p: string) => boolean;
     ur: string;
-    en: string;
     sd: string;
-    roman: string;
   }> = [
     {
       match: (p) => p.startsWith('/mcqs'),
       ur: `${friendUr}، یہ ہمارا ایم سی کیوز جنریٹر ہے! یہاں اپنے نوٹس پیسٹ کرو یا پی ڈی ایف اور تصویر اپلوڈ کرو، یہ فوراً پریکٹس کوئز یا ٹائمر والا امتحان بنا دے گا اور غلطیوں کی وجہ بھی بتائے گا!`,
-      en: `Welcome to the MCQs Generator Studio, ${friendEn}! Paste notes or upload a PDF or image to auto-generate practice quizzes or timed exams, use smart hints, and diagnose mistakes.`,
       sd: `${friendSd}، هي اسان جو سوالن ۽ ٽيسٽن وارو اسٽوڊيو آهي! هتي پنهنجا نوٽس يا ڪتاب جو فوٽو وجهي فوري مشق ۽ امتحان تيار ڪري سگهين ٿو!`,
-      roman: `${friendEn}, yeh hamara MCQs Generator Studio hai! Yahan notes paste karke ya PDF/image upload karke turant practice quiz ya timed exam bana sakte ho, hints le sakte ho aur galtiyon ka reason dekh sakte ho!`,
     },
     {
       match: (p) => p.startsWith('/learn-hub'),
       ur: `${friendUr}، یہ لرن لیب ہب ہے، یعنی تمہارا اسمارٹ اسٹڈی سینٹر! یہاں تم اپنی تیاری کا لیول دیکھ سکتے ہو، غلط فہمیاں دور کر سکتے ہو، دیسی سائنس کے تجربے اور آف لائن اسٹڈی پیک استعمال کر سکتے ہو!`,
-      en: `Welcome to LearnLab Intelligence Hub, ${friendEn}! Track your AI Learning Twin mastery, catch hidden misconceptions, try local everyday science, and save offline study packs.`,
       sd: `${friendSd}، هي تنهنجو ذهين پڙهائي سينٽر آهي! هتي پنهنجي تياري جو ليول چڪاسي، غلط فهميون دور ڪري، ۽ گهر جا سائنسي تجربا سکي سگهين ٿو!`,
-      roman: `${friendEn}, yeh LearnLab Intelligence Hub hai! Yahan AI Learning Twin mastery, Misconception Detector, Local Science Explorer aur Offline Study Packs sab milte hain!`,
     },
     {
       match: (p) => p.startsWith('/ai-chat'),
-      ur: `${friendUr}، یہ چیٹ بوٹ لومی کی پوری کلاس ہے! یہاں کسی بھی کتاب کا مشکل سوال، فارمولا یا کانسیپٹ لکھ کر یا بول کر پوچھو اور اردو، سندھی یا انگریزی میں آسان جواب پاؤ!`,
-      en: `You are inside Chatbot Lumi Tutor, ${friendEn}! Ask any tricky concept, formula, or syllabus question in Urdu, Sindhi, or English for instant guided explanations.`,
+      ur: `${friendUr}، یہ چیٹ بوٹ لومی کی پوری کلاس ہے! یہاں کسی بھی کتاب کا مشکل سوال، فارمولا یا کانسیپٹ لکھ کر یا بول کر پوچھو اور اردو یا سندھی میں آسان جواب پاؤ!`,
       sd: `${friendSd}، هي لومي جو پورو ڪلاس روم آهي! هتي ڪنهن به مضمون جو ڏکيو سوال يا فارمولو پڇ، مان سولي سنڌي ۾ سمجهائيندس!`,
-      roman: `${friendEn}, yeh Chatbot Lumi full-screen tutor hai! Kisi bhi subject ka mushkil sawal ya formula pooch aur aasan step-by-step jawab pao!`,
     },
     {
       match: (p) => p.startsWith('/explainer'),
       ur: `${friendUr}، یہ ہوم ورک اور اسٹیپ سالور ہے! یہاں کوئی بھی مشکل سوال لکھو یا کتاب کی تصویر ڈالو، یہ تمہیں بالکل آسان قدم بہ قدم طریقہ سمجھائے گا!`,
-      en: `This is the Homework & Step Solver, ${friendEn}! Type any problem or drop a question photo to get a clean step-by-step solution you can actually understand.`,
       sd: `${friendSd}، هي هوم ورڪ مددگار آهي! ڪو به ڏکيو سوال لک يا فوٽو موڪل، هي توکي قدم به قدم سولو حل سمجهائيندو!`,
-      roman: `${friendEn}, yeh Homework & Step Solver hai! Koi bhi mushkil sawal type karo ya photo upload karo, bilkul aasan step-by-step hal mil jayega!`,
     },
     {
       match: (p) => p.startsWith('/handwritten-grader'),
-      ur: `${friendUr}، یہ ہینڈ رٹن پیپر گریڈر ہے! اپنے ہاتھ سے لکھے جواب کی تصویر اپلوڈ کرو، یہ فوراً بورڈ امتحان کے حساب سے نمبر دے گا اور بتائے گا کہ کہاں بہتری کرنی ہے!`,
-      en: `Welcome to the Handwritten Paper Grader, ${friendEn}! Upload a photo of your handwritten answer sheet for instant board-style rubric marks and line-by-line fixes.`,
+      ur: `${friendUr}، یہ ہاتھ سے لکھا پیپر گریڈر ہے! اپنے ہاتھ سے لکھے جواب کی تصویر اپلوڈ کرو، یہ فوراً بورڈ امتحان کے حساب سے نمبر دے گا اور بتائے گا کہ کہاں بہتری کرنی ہے!`,
       sd: `${friendSd}، هتي پنهنجي هٿ سان لکيل جواب جو فوٽو موڪل! هي فوري بورڊ امتحان وانگر نمبر ۽ غلطين جي اصلاح ٻڌائيندو!`,
-      roman: `${friendEn}, yeh Handwritten Paper Grader hai! Apne haath se likhe paper ki photo daalo aur turant board-style marks aur line-by-line fixes pao!`,
     },
     {
       match: (p) => p.startsWith('/viva-examiner'),
-      ur: `${friendUr}، یہ اے آئی زبانی وائیوا امتحان ہے! یہاں مائیک آن کر کے اصل زبانی امتحان دو — پروفیسر تمہاری آواز سن کر اگلا سوال پوچھے گا اور اعتماد کے ساتھ نمبر بھی دے گا!`,
-      en: `Welcome to the AI Viva Voice Examiner, ${friendEn}! Practice real spoken oral exams where the examiner listens to your voice, asks follow-ups, and scores your confidence.`,
+      ur: `${friendUr}، یہ اے آئی زبانی وائی وا امتحان ہے! یہاں مائیک آن کر کے اصل زبانی امتحان دو — پروفیسر تمہاری آواز سن کر اگلا سوال پوچھے گا اور اعتماد کے ساتھ نمبر بھی دے گا!`,
       sd: `${friendSd}، هي زباني امتحان وارو روم آهي! مائيڪ آن ڪري زباني امتحان ڏي، هي تنهنجو آواز ٻڌي فوري نمبر ۽ رهنمائي ڏيندو!`,
-      roman: `${friendEn}, yeh AI Viva Voice Examiner hai! Mic on karke real oral viva do — AI tumhari awaaz sun kar follow-up sawal aur marks dega!`,
     },
     {
       match: (p) => p.startsWith('/quiz-battle'),
-      ur: `${friendUr}، یہ لائیو مقابلہ ارینا ہے! یہاں تم اپنے دوستوں کے ساتھ روم بنا کر ایم سی کیوز، امتحان یا انٹرویو موڈ میں مقابلہ کر کے جیت سکتے ہو!`,
-      en: `This is the Multi-Student Compete Arena, ${friendEn}! Create or join a live room and challenge friends in MCQ Sprint, Exam, or Interview showdown modes.`,
+      ur: `${friendUr}، یہ لائیو مقابلہ روم ہے! یہاں تم اپنے دوستوں کے ساتھ روم بنا کر ایم سی کیوز، امتحان یا انٹرویو موڈ میں مقابلہ کر کے جیت سکتے ہو!`,
       sd: `${friendSd}، هي دوستن سان لائيو مقابلي وارو روم آهي! هتي گڏجي سوالن ۽ امتحان جو مزيدار مقابلو ڪري سگهين ٿو!`,
-      roman: `${friendEn}, yeh Multi-Student Compete Arena hai! Doston ke saath live room bana kar MCQs, Exam ya Interview mode mein challenge karo!`,
     },
     {
       match: (p) => p.startsWith('/mock-exam'),
-      ur: `${friendUr}، یہ بورڈ امتحان سمیلیٹر ہے! یہاں اصل بورڈ پیپر کی طرح ٹائمر کے ساتھ ایم سی کیوز، مختصر اور تفصیلی سوالات حل کرو اور فوراً پورا رزلٹ دیکھو!`,
-      en: `Welcome to the Board Exam Simulator, ${friendEn}! Attempt full timed board-style papers with Objective, Short, and Long sections plus instant detailed grading.`,
+      ur: `${friendUr}، یہ بورڈ امتحان روم ہے! یہاں اصل بورڈ پیپر کی طرح ٹائمر کے ساتھ ایم سی کیوز، مختصر اور تفصیلی سوالات حل کرو اور فوراً پورا رزلٹ دیکھو!`,
       sd: `${friendSd}، هي اصل بورڊ امتحان وارو روم آهي! هتي وقت مقرر ڪري سڄو پيپر حل ڪر ۽ فوري نتيجو ڏس!`,
-      roman: `${friendEn}, yeh Board Exam Simulator hai! Real board paper ki tarah timed Objective, Short aur Long sections solve karke turant result dekho!`,
     },
     {
       match: (p) => p.startsWith('/mind-map'),
       ur: `${friendUr}، یہ مائنڈ میپ اور لائیو ماڈل اسٹوڈیو ہے! یہاں کوئی بھی چیز لکھو جیسے ہوائی جہاز کیسے اڑتا ہے یا دل کیسے کام کرتا ہے، اور سامنے چلتا ہوا ماڈل دیکھو!`,
-      en: `Welcome to Visual Mind-Map Studio, ${friendEn}! Type any concept—like how an airplane flies or how the heart pumps—and explore an interactive diagram and live simulation.`,
       sd: `${friendSd}، هي تصويري نقشا ۽ هلندڙ سائنسي ماڊل ٺاهڻ جو اسٽوڊيو آهي! ڪو به موضوع لک، جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو، ۽ سامهون لائيو ماڊل ڏس!`,
-      roman: `${friendEn}, yeh Visual Mind-Map Studio hai! Kuch bhi likho jaise airplane kaise urta hai aur saamne interactive mind map aur live simulation dekho!`,
     },
     {
       match: (p) => p.startsWith('/sindhi-voice-explainer'),
-      ur: `${friendUr}، یہ سندھی وائس ایکسپلینر ہے! یہاں کوئی بھی ٹاپک لکھو اور میٹھی قدرتی سندھی آواز میں آسان مثالوں کے ساتھ پورا سبق سنو!`,
-      en: `Welcome to the Sindhi Voice Explainer, ${friendEn}! Enter any topic to hear clear, natural Sindhi audio explanations with relatable everyday examples.`,
+      ur: `${friendUr}، یہ سندھی وائس استاد ہے! یہاں کوئی بھی ٹاپک لکھو اور میٹھی قدرتی سندھی آواز میں آسان مثالوں کے ساتھ پورا سبق سنو!`,
       sd: `${friendSd}، هي تنهنجو خاص سنڌي آواز استاد آهي! ڪو به موضوع لک ۽ مٺي قدرتي سنڌي آواز ۾ سولين مثالن سان پورو سبق ٻڌ!`,
-      roman: `${friendEn}, yeh Sindhi Voice Explainer hai! Koi bhi topic daalo aur pyari natural Sindhi awaaz mein examples ke saath samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/biology'),
-      ur: `${friendUr}، یہ بائیولوجی لیب اور مائیکروسکوپ اسٹوڈیو ہے! یہاں تھری ڈی خلیے گھما کر دیکھو، تجربے کرو اور فارمولا اسٹوڈیو استعمال کرو!`,
-      en: `Welcome to Biolab Microscopy & Wet Lab, ${friendEn}! Explore interactive cells and slide views, and run virtual biology experiments.`,
+      ur: `${friendUr}، یہ بایولوجی لیب اور مائیکروسکوپ اسٹوڈیو ہے! یہاں تھری ڈی خلیے گھما کر دیکھو، تجربے کرو اور فارمولا اسٹوڈیو استعمال کرو!`,
       sd: `${friendSd}، هي بائيو لاجي جي ليبارٽري آهي! هتي سيل ۽ مائڪروسڪوپ گھمائي ڏس ۽ سائنسي تجربا ڪر!`,
-      roman: `${friendEn}, yeh Biology Lab & Microscopy Studio hai! 3D cells ghooma kar dekho aur live biology experiments chalao!`,
     },
     {
       match: (p) => p.startsWith('/subject/physics'),
-      ur: `${friendUr}، یہ فزکس ورچوئل لیب اور فارمولا اسٹوڈیو ہے! یہاں پینڈولم، روشنی اور قوت کے سلائیڈرز چلا کر لائیو تجربے دیکھو اور فارمولے حل کرو!`,
-      en: `Welcome to Physics Virtual Lab & Formula Studio, ${friendEn}! Adjust sliders for motion, optics, pendulum, and waves to see live physics simulations and derivations.`,
+      ur: `${friendUr}، یہ فزکس لائیو لیب اور فارمولا اسٹوڈیو ہے! یہاں پینڈولم، روشنی اور قوت کے بٹن چلا کر لائیو تجربے دیکھو اور فارمولے حل کرو!`,
       sd: `${friendSd}، هي فزڪس جي ليبارٽري آهي! هتي بٽڻ هلائي پينڊولم، روشني ۽ طاقت جا لائيو تجربا ڪري ڏس!`,
-      roman: `${friendEn}, yeh Physics Virtual Lab & Formula Studio hai! Sliders chala kar pendulum, optics aur forces ke live simulations dekho aur formulas solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/chemistry'),
-      ur: `${friendUr}، یہ کیمسٹری ورچوئل لیب ہے! یہاں بیکر، ٹائٹریشن، پی ایچ ٹیسٹ اور کیمیائی تجربے بالکل محفوظ طریقے سے اسکرین پر کر کے دیکھو!`,
-      en: `Welcome to Chemistry Virtual Lab & Formula Studio, ${friendEn}! Mix reagents, run safe titrations and pH tests, and explore reactions interactively.`,
+      ur: `${friendUr}، یہ کیمسٹری لائیو لیب ہے! یہاں بیکر، کیمیائی ٹیسٹ، پی ایچ ٹیسٹ اور کیمیائی تجربے بالکل محفوظ طریقے سے اسکرین پر کر کے دیکھو!`,
       sd: `${friendSd}، هي ڪيمسٽري جي ليبارٽري آهي! هتي محلول ملائي، رنگن جي تبديلي ۽ ڪيميائي تجربا محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
-      roman: `${friendEn}, yeh Chemistry Virtual Lab hai! Yahan safe virtual titrations, pH tests aur chemical reactions screen par karke dekho!`,
     },
     {
       match: (p) => p.startsWith('/subject/math'),
-      ur: `${friendUr}، یہ ریاضی اور گراف لیب ہے! یہاں مساواتوں کے لائیو گراف بناؤ، جیومیٹری اینگلز چیک کرو اور فارمولا اسٹوڈیو میں سوال حل کرو!`,
-      en: `Welcome to the Math Studio & Formula Lab, ${friendEn}! Plot live graphs, test geometry angles, and step through equations visually.`,
+      ur: `${friendUr}، یہ ریاضی اور گراف لیب ہے! یہاں مساواتوں کے لائیو گراف بناؤ، زاویے چیک کرو اور فارمولا اسٹوڈیو میں سوال حل کرو!`,
       sd: `${friendSd}، هي رياضي جو اسٽوڊيو آهي! هتي لائيو گراف ٺاهي، جاميٽري ۽ حساب جا سوال سولائي سان حل ڪر!`,
-      roman: `${friendEn}, yeh Math Studio & Formula Lab hai! Yahan live graphs plot karo, geometry dekho aur formulas aasani se solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/computer'),
-      ur: `${friendUr}، یہ کمپیوٹر سائنس لیب ہے! یہاں تم لاجک گیٹس جوڑ کر، بائنری سگنلز ٹیسٹ کر کے اور کوڈ اسٹیپ بائی اسٹیپ چلا کر سیکھ سکتے ہو!`,
-      en: `Welcome to the Computer Science Lab, ${friendEn}! Wire up interactive logic gates, flip binary inputs, and trace algorithms live.`,
+      ur: `${friendUr}، یہ کمپیوٹر سائنس لیب ہے! یہاں تم لاجک گیٹس جوڑ کر، بائنری سگنلز ٹیسٹ کر کے اور کوڈ قدم بہ قدم چلا کر سیکھ سکتے ہو!`,
       sd: `${friendSd}، هي ڪمپيوٽر سائنس جي ليبارٽري آهي! هتي لاجڪ گيٽس جوڙي پروگرامنگ ۽ سرڪٽ عملي طور سکي سگهين ٿو!`,
-      roman: `${friendEn}, yeh Computer Science Lab hai! Yahan logic gates jor kar binary signals test karo aur algorithms live samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/electrical'),
       ur: `${friendUr}، یہ الیکٹریکل انجینئرنگ لیب ہے! یہاں وولٹیج اور کرنٹ بدل کر لائیو سرکٹ میٹر اور اوہم کا قانون تجربے سے دیکھو!`,
-      en: `Welcome to the Electrical Engineering Lab, ${friendEn}! Tune voltage, resistance, and circuit components to watch live meter readings and Ohm's law in action.`,
       sd: `${friendSd}، هي بجلي ۽ سرڪٽ جي ليبارٽري آهي! هتي وولٽيج ۽ مزاحمت بدلائي لائيو ميٽر جي ريڊنگ ڏس!`,
-      roman: `${friendEn}, yeh Electrical Engineering Lab hai! Voltage aur resistance badal kar live circuit meters aur Ohm's law check karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/'),
-      ur: `${friendUr}، یہ انٹرایکٹو سبجیکٹ لیب اور فارمولا اسٹوڈیو ہے! یہاں سلائیڈرز چلا کر لائیو تجربے کرو اور نیچے فارمولا اسٹوڈیو سے کانسیپٹس پکے کرو!`,
-      en: `Welcome to the Interactive Subject Lab & Formula Studio, ${friendEn}! Run live experiments with the sliders and master key formulas.`,
+      ur: `${friendUr}، یہ لائیو سبجیکٹ لیب اور فارمولا اسٹوڈیو ہے! یہاں بٹن چلا کر لائیو تجربے کرو اور فارمولا اسٹوڈیو سے کانسیپٹس پکے کرو!`,
       sd: `${friendSd}، هي مضمون جي لائيو ليبارٽري آهي! هتي بٽڻ هلائي تجربا ڪر ۽ پنهنجو سبق پڪو ڪر!`,
-      roman: `${friendEn}, yeh Interactive Subject Lab & Formula Studio hai! Sliders chala kar live experiments try karo aur formulas pukka karo!`,
     },
     {
       match: (p) => p.startsWith('/dashboard'),
-      ur: `${friendUr}، یہ تمہارا اسٹوڈنٽ ڈیش بورڈ اور اسٹڈی پلانر ہے! یہاں تم اپنے پوائنٹس، روزانہ اسٹریکس، اسٹڈی ٹائم ٹیبل، غلطیوں کا ریکارڈ اور ٹیچر کے نوٹس دیکھ سکتے ہو!`,
-      en: `Welcome back to your Student Dashboard, ${friendEn}! Check your XP, study streak, Study Planner schedule, Mistake Vault, and mentor-shared materials here.`,
+      ur: `${friendUr}، یہ تمہارا اسٹوڈنٽ ڈیش بورڈ اور اسٹڈی پلانر ہے! یہاں تم اپنے پوائنٹس، ڈیلی ریکارڈ، اسٹڈی ٹائم ٹیبل، غلطیوں کا ریکارڈ اور ٹیچر کے نوٹس دیکھ سکتے ہو!`,
       sd: `${friendSd}، هي تنهنجو پنهنجو ڊيش بورڊ آهي! هتي پنهنجا پوائنٽس، روزانو پڙهائي رڪارڊ، ٽائيم ٽيبل ۽ استادن جا نوٽس ڏسي سگهين ٿو!`,
-      roman: `${friendEn}, yeh tumhara Student Dashboard hai! Yahan XP, daily streak, Study Planner, Mistake Vault aur mentor ke shared notes sab milte hain!`,
     },
   ];
 
   const found = routeMap.find((entry) => entry.match(pathname));
   if (!found) return null;
-  if (langCode === 'ur') return found.ur;
-  if (langCode === 'sd') return found.sd;
-  if (langCode === 'ur-latn') return found.roman;
-  return found.en;
+  return langCode === 'sd' ? found.sd : found.ur;
 }
 
 const INACTIVITY_TIMEOUT_MS = 35_000;
 const PROACTIVE_CHECKIN_INTERVAL_MS = 40_000;
 const ROUTE_INTRO_COOLDOWN_MS = 45_000;
 
-const IDLE_STUDY_NUDGE_DISPLAY: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+const IDLE_STUDY_NUDGE_DISPLAY: Record<LumiSpeechLang, string[]> = {
   ur: [
-    'اوئے! وہ پڑھائی کرو جلدی! سکرین چھوڑ کر کہاں چلے گئے یار؟',
+    'اوئے یار! وہ پڑھائی کرو جلدی! سکرین چھوڑ کر کہاں چلے گئے؟',
     'ارے دوست! کافی دیر سے کلک نہیں ہوا — وہ پڑھائی کرو جلدی!',
     'ہیلو یار! کتاب اور لیب انتظار کر رہے ہیں، وہ پڑھائی کرو جلدی!',
   ],
   sd: [
     'اڙي يار! جلدي پڙهائي ڪر! اسڪرين ڇڏي ڪيڏانهن هليو وئين؟',
     'او يار! ڪافي دير ٿي وئي — جلدي پڙهائي تي ڌيان ڏي!',
-  ],
-  en: [
-    'Oye! Wo padhai karu jaldi! You have been quiet for a bit — let us get back to studying!',
-    'Hey buddy! No activity for a while — wo padhai karu jaldi, let us crush the next topic!',
-  ],
-  'ur-latn': [
-    'Oye yaar! Wo padhai karu jaldi! Screen par kaafi der se koi click nahi hua!',
-    'Arre dost! Kahan ghaib ho? Wo padhai karu jaldi — chalo agla topic dekhein!',
+    'هيلو يار! ڪتاب ۽ ليب تنهنجو انتظار پيا ڪن، جلدي اچ!',
   ],
 };
 
-const IDLE_STUDY_NUDGE_SPEECH: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+const IDLE_STUDY_NUDGE_SPEECH: Record<LumiSpeechLang, string[]> = {
   ur: [
     LUMI_IDLE_NUDGE_URDU_TEXT,
     'ارے دوست! وہ پڑھائی کرو جلدی!',
@@ -331,38 +265,21 @@ const IDLE_STUDY_NUDGE_SPEECH: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> 
   sd: [
     'اڙي يار! جلدي پڙهائي ڪر!',
     'او يار! جلدي پڙهائي شروع ڪر!',
-  ],
-  en: [
-    'Hey buddy! Let us get back to studying — open your next topic!',
-    'No clicks for a bit! Ready for a quick concept or quiz?',
-  ],
-  'ur-latn': [
-    LUMI_IDLE_NUDGE_URDU_TEXT,
-    'اوئے یار! وہ پڑھائی کرو جلدی!',
+    'هيلو يار! جلدي پڙهائي تي ڌيان ڏي!',
   ],
 };
 
-const ACTIVE_STUDY_CHECKINS: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+const ACTIVE_STUDY_CHECKINS: Record<LumiSpeechLang, string[]> = {
   ur: [
     'شاباش یار! بہت زبردست پڑھائی چل رہی ہے — کوئی بھی چیز مشکل لگے تو فوراً مجھ سے پوچھ لو!',
-    'ارے دوست! جو ابھی پڑھا ہے اس کا ایک فوری کوئز یا وائیوا ٹرائی کریں؟ پکا یاد ہو جائے گا!',
+    'ارے دوست! جو ابھی پڑھا ہے اس کا ایک فوری کوئز یا وائی وا ٹرائی کریں؟ پکا یاد ہو جائے گا!',
     'کمال جا رہے ہو یار! بس تھوڑا سا فوکس اور پھر پورا چیپٹر تمہارے ہاتھ میں!',
     'یار بتاؤ، کیا اس ٹاپک کی کوئی مزے دار دیسی مثال سناؤں یا اگلے سوال پر چلیں؟',
   ],
   sd: [
     'شاباش يار! زبردست پڙهائي پئي هلي — ڪٿي به مونجهارو ٿئي ته فوري مون کان پڇ!',
     'اڙي دوست! جيڪو پڙهيو اٿئي ان جو هڪ ننڍو ٽيسٽ ڪري ڏسون؟ پڪو ياد ٿي ويندو!',
-    'تمام سٺو يار! بس ٿورو وڌيڪ ڌيان ۽ پورو سبق تنهنجي مٺيءَ ۾ هوندو!',
-  ],
-  en: [
-    'Awesome pace buddy! Want me to quiz you on what you just studied so it locks into memory?',
-    'You are doing great! Tap my mic anytime if a formula or concept feels tricky!',
-    'Quick reminder bestie: five focused minutes beat an hour of distracted reading — keep rolling!',
-  ],
-  'ur-latn': [
-    'Shabash yaar! Zabardast parhai chal rahi hai — kuch bhi mushkil lage to turant mic daba kar pooch!',
-    'Arre dost! Jo abhi parha hai uska ek quick quiz try karein? Bilkul pakka yaad ho jayega!',
-    'Kamaal ja rahe ho yaar! Bas thoda focus aur, poora chapter tumhara!',
+    'تمام سٺو يار! بس ٿورو وڌيڪ ڌيان ۽ پورو سبق تنهنجي هٿن ۾ هوندو!',
   ],
 };
 
@@ -386,7 +303,28 @@ const EXPRESSION_URDU_LABELS: Record<DetectedExpression, string> = {
   neutral: 'دوستانہ انداز',
 };
 
-function getPageTitle(pathname: string): string {
+function getPageTitle(pathname: string, langCode: LumiSpeechLang = 'ur'): string {
+  const urTitles: Array<{ prefix: string; ur: string; sd: string }> = [
+    { prefix: '/dashboard', ur: 'اسٹوڈنٽ ڈیش بورڈ', sd: 'اسٽوڊنٽ ڊيش بورڊ' },
+    { prefix: '/learn-hub', ur: 'لرن لیب ہب', sd: 'لرن ليب هب' },
+    { prefix: '/ai-chat', ur: 'چیٹ بوٹ لومی', sd: 'چيٽ بوٽ لومي' },
+    { prefix: '/mcqs', ur: 'کوئز کرافٹ اسٹوڈیو', sd: 'سوالن جو اسٽوڊيو' },
+    { prefix: '/explainer', ur: 'ہوم ورک مددگار', sd: 'هوم ورڪ مددگار' },
+    { prefix: '/handwritten-grader', ur: 'پیپر گریڈر', sd: 'پيپر گريڊر' },
+    { prefix: '/viva-examiner', ur: 'زبانی امتحان', sd: 'زباني امتحان' },
+    { prefix: '/quiz-battle', ur: 'مقابلہ روم', sd: 'مقابلي وارو روم' },
+    { prefix: '/mock-exam', ur: 'بورڈ امتحان', sd: 'بورڊ امتحان' },
+    { prefix: '/mind-map', ur: 'مائنڈ میپ اسٹوڈیو', sd: 'مائينڊ ميپ اسٽوڊيو' },
+    { prefix: '/sindhi-voice-explainer', ur: 'سندھی وائس استاد', sd: 'سنڌي آواز استاد' },
+    { prefix: '/subject/biology', ur: 'بایولوجی لیب', sd: 'بائيو لاجي ليبارٽري' },
+    { prefix: '/subject/', ur: 'سائنس لیب اور فارمولا اسٹوڈیو', sd: 'سائنس ليبارٽري' },
+  ];
+  const hit = urTitles.find((r) => pathname.startsWith(r.prefix));
+  if (hit) return langCode === 'sd' ? hit.sd : hit.ur;
+  return langCode === 'sd' ? 'لرن نووا اسٽڊي روم' : 'لرن نووا اسٹڈی روم';
+}
+
+function getApiPageTitle(pathname: string): string {
   const match = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
   return match ? match.title : 'LearNova Study Workspace';
 }
@@ -648,24 +586,27 @@ export default function MiniStudyBuddy() {
 
   const canRenderBuddy = Boolean(user?.uid && profile && !hiddenRoute);
 
-  const [buddyLang, setBuddyLang] = useState<AppLanguage>(() => {
+  const [buddyLang, setBuddyLang] = useState<LumiSpeechLang>(() => {
+    if (appLanguage === 'sd') return 'sd';
     try {
-      const saved = localStorage.getItem(BUDDY_LANG_STORAGE_KEY) as AppLanguage | null;
-      if (saved && LANG_BUTTONS.some((o) => o.code === saved)) return saved;
+      const saved = localStorage.getItem(BUDDY_LANG_STORAGE_KEY);
+      if (saved === 'sd') return 'sd';
     } catch {}
     return 'ur';
   });
 
-  // Sync Lumi's language whenever the user actively changes the global Header/Settings language
+  // Sync Lumi strictly to Urdu or Sindhi when user toggles Urdu/Sindhi in app header
   const prevAppLangRef = useRef<AppLanguage>(appLanguage);
   useEffect(() => {
     if (prevAppLangRef.current !== appLanguage) {
       prevAppLangRef.current = appLanguage;
-      setBuddyLang(appLanguage);
-      routeLastSpokenAtRef.current.clear();
-      try {
-        localStorage.setItem(BUDDY_LANG_STORAGE_KEY, appLanguage);
-      } catch {}
+      if (appLanguage === 'sd' || appLanguage === 'ur') {
+        setBuddyLang(appLanguage);
+        routeLastSpokenAtRef.current.clear();
+        try {
+          localStorage.setItem(BUDDY_LANG_STORAGE_KEY, appLanguage);
+        } catch {}
+      }
     }
   }, [appLanguage]);
 
@@ -749,13 +690,11 @@ export default function MiniStudyBuddy() {
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const playbackGainRef = useRef<GainNode | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
-  const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const ttsRequestSeqRef = useRef(0);
   const isFetchingTtsRef = useRef(false);
   const pendingAutoSpeakRef = useRef<{
     text: string;
-    lang: AppLanguage;
+    lang: LumiSpeechLang;
     audioDataUrl?: string;
     provider?: string;
     onDone?: () => void;
@@ -809,24 +748,7 @@ export default function MiniStudyBuddy() {
     }
   }, [autoSpeak, ttsVolume]);
 
-  const isRtl = buddyLang === 'ur' || buddyLang === 'sd';
-
-  // Keep speechSynthesis voice list warmed
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const syncVoices = () => {
-      try {
-        cachedVoicesRef.current = window.speechSynthesis.getVoices() || [];
-      } catch {}
-    };
-    syncVoices();
-    window.speechSynthesis.onvoiceschanged = syncVoices;
-    return () => {
-      if (window.speechSynthesis.onvoiceschanged === syncVoices) {
-        window.speechSynthesis.onvoiceschanged = null;
-      }
-    };
-  }, []);
+  const isRtl = true;
 
   const unlockAudio = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -847,11 +769,6 @@ export default function MiniStudyBuddy() {
         if (playbackAudioCtxRef.current.state === 'suspended') {
           void playbackAudioCtxRef.current.resume().catch(() => {});
         }
-      }
-    } catch {}
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.resume();
       }
     } catch {}
   }, []);
@@ -962,12 +879,6 @@ export default function MiniStudyBuddy() {
         } catch {}
       }
     }
-    activeUtterRef.current = null;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {}
-    }
     setIsSpeaking(false);
   }, []);
 
@@ -1001,131 +912,11 @@ export default function MiniStudyBuddy() {
     }
   }, [cameraOn, isOpen]);
 
-  const speakBrowserFallback = useCallback(
-    (
-      text: string,
-      langCode: AppLanguage,
-      queueIfBlocked = false,
-      onDone?: () => void,
-      onAudioStart?: () => void
-    ) => {
-      let startNotified = false;
-      const notifyAudioStart = () => {
-        if (startNotified) return;
-        startNotified = true;
-        onAudioStart?.();
-      };
-
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        notifyAudioStart();
-        setIsSpeaking(false);
-        onDone?.();
-        return;
-      }
-
-      const startUtterance = () => {
-        try {
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.resume();
-
-          const voices =
-            cachedVoicesRef.current.length > 0
-              ? cachedVoicesRef.current
-              : window.speechSynthesis.getVoices?.() || [];
-          if (voices.length > 0) cachedVoicesRef.current = voices;
-
-          const voiceGroup: 'en' | 'ur' | 'sd' =
-            langCode === 'en' ? 'en' : langCode === 'sd' ? 'sd' : 'ur';
-          const chosenVoice = pickLockedLumiBrowserVoice(voices, voiceGroup);
-          const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(text, langCode));
-          activeUtterRef.current = utter;
-          if (chosenVoice) {
-            utter.voice = chosenVoice;
-            utter.lang = chosenVoice.lang;
-          } else {
-            utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
-          }
-          utter.rate = 1.02;
-          utter.pitch = 1.05;
-          utter.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
-
-          const startFallbackTimer = window.setTimeout(() => {
-            notifyAudioStart();
-          }, 220);
-
-          const watchdogTimer = window.setTimeout(() => {
-            if (activeUtterRef.current === utter) {
-              activeUtterRef.current = null;
-              setIsSpeaking(false);
-              setWaitingAudioGesture(false);
-              onDone?.();
-            }
-          }, 35000);
-
-          utter.onstart = () => {
-            window.clearTimeout(startFallbackTimer);
-            setIsSpeaking(true);
-            setWaitingAudioGesture(false);
-            notifyAudioStart();
-          };
-          utter.onend = () => {
-            window.clearTimeout(startFallbackTimer);
-            window.clearTimeout(watchdogTimer);
-            notifyAudioStart();
-            activeUtterRef.current = null;
-            setIsSpeaking(false);
-            setWaitingAudioGesture(false);
-            onDone?.();
-          };
-          utter.onerror = (ev: any) => {
-            window.clearTimeout(startFallbackTimer);
-            window.clearTimeout(watchdogTimer);
-            activeUtterRef.current = null;
-            if (queueIfBlocked && (ev?.error === 'not-allowed' || ev?.error === 'interrupted')) {
-              pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
-              setWaitingAudioGesture(true);
-              setIsSpeaking(false);
-              notifyAudioStart();
-              return;
-            }
-            notifyAudioStart();
-            setIsSpeaking(false);
-            onDone?.();
-          };
-
-          window.speechSynthesis.speak(utter);
-        } catch {
-          notifyAudioStart();
-          setIsSpeaking(false);
-          onDone?.();
-        }
-      };
-
-      const availableNow =
-        cachedVoicesRef.current.length > 0
-          ? cachedVoicesRef.current
-          : window.speechSynthesis.getVoices?.() || [];
-      if (availableNow.length === 0) {
-        // Wait briefly once so first utterance uses the exact same voice as all later utterances
-        let launched = false;
-        const launchOnce = () => {
-          if (launched) return;
-          launched = true;
-          startUtterance();
-        };
-        window.setTimeout(launchOnce, 140);
-        return;
-      }
-      startUtterance();
-    },
-    []
-  );
-
   const playCachedAudioUrl = useCallback(
     async (
       audioDataUrl: string,
       preparedText: string,
-      langCode: AppLanguage,
+      langCode: LumiSpeechLang,
       queueIfBlocked: boolean,
       requestSeq: number,
       onDone?: () => void,
@@ -1162,16 +953,91 @@ export default function MiniStudyBuddy() {
         }
       }
 
-      const playbackRate = provider === 'google-translate-tts' ? 1.06 : 1.0;
+      const isEdge = typeof provider === 'string' && provider.startsWith('edge-tts-');
+      const htmlPlaybackRate = isEdge ? 1.05 : provider === 'google-translate-tts' ? 1.12 : 1.1;
+      const webAudioRate = isEdge ? 1.04 : provider === 'google-translate-tts' ? 1.08 : 1.07;
       const effectiveVol = autoSpeakRef.current ? ttsVolumeRef.current : 0;
 
-      // Primary path: play via unlocked Web AudioContext (immune to async fetch gesture-expiry NotAllowedError)
+      // Primary path: HTMLAudioElement with preservesPitch=true for crisp, energetic 14y speed without squeaking
+      const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
+      const audio = new Audio(playableUrl);
+      audio.preload = 'auto';
+      audio.playbackRate = htmlPlaybackRate;
+      audio.preservesPitch = true;
+      audio.volume = effectiveVol;
+      audioElRef.current = audio;
+      if (isBlob) {
+        activeAudioUrlRef.current = playableUrl;
+      }
+
+      const cleanupCurrentAudio = () => {
+        if (audioElRef.current === audio) {
+          audioElRef.current = null;
+        }
+        try {
+          audio.onended = null;
+          audio.onerror = null;
+        } catch {}
+        if (isBlob) {
+          if (activeAudioUrlRef.current === playableUrl) {
+            activeAudioUrlRef.current = null;
+          }
+          try {
+            URL.revokeObjectURL(playableUrl);
+          } catch {}
+        }
+      };
+
+      let htmlAudioFailed = false;
+      audio.onended = () => {
+        cleanupCurrentAudio();
+        lastLumiSpokeAtRef.current = Date.now();
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        setIsSpeaking(false);
+        setWaitingAudioGesture(false);
+        onDone?.();
+      };
+      audio.onerror = () => {
+        if (htmlAudioFailed) return;
+        htmlAudioFailed = true;
+        cleanupCurrentAudio();
+        lastLumiSpokeAtRef.current = Date.now();
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        setIsSpeaking(false);
+        onAudioStart?.();
+        onDone?.();
+      };
+
+      try {
+        await audio.play();
+        if (requestSeq !== ttsRequestSeqRef.current) {
+          cleanupCurrentAudio();
+          audio.pause();
+          return;
+        }
+        lastLumiSpokeAtRef.current = Date.now();
+        setIsSpeaking(true);
+        pendingAutoSpeakRef.current = null;
+        setWaitingAudioGesture(false);
+        onAudioStart?.();
+        return;
+      } catch (err: any) {
+        cleanupCurrentAudio();
+        try {
+          audio.pause();
+        } catch {}
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        const errName = String(err?.name || '');
+        if (errName === 'AbortError') return;
+      }
+
+      // Secondary path: unlocked Web AudioContext (works seamlessly after async fetch without gesture expiry)
       try {
         const ctx = playbackAudioCtxRef.current;
         if (ctx && ctx.state === 'suspended') {
           await Promise.race([
             ctx.resume().catch(() => {}),
-            new Promise<void>((resolve) => window.setTimeout(resolve, 80)),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 90)),
           ]);
         }
         if (requestSeq !== ttsRequestSeqRef.current) return;
@@ -1196,7 +1062,7 @@ export default function MiniStudyBuddy() {
 
             const source = ctx.createBufferSource();
             source.buffer = decoded;
-            source.playbackRate.value = playbackRate;
+            source.playbackRate.value = webAudioRate;
             source.connect(gainNode);
             playbackSourceRef.current = source;
 
@@ -1224,92 +1090,28 @@ export default function MiniStudyBuddy() {
           }
         }
       } catch {
-        // Fall through to HTMLAudioElement if WebAudio decode/start unavailable
+        // Ignore and queue gesture below if blocked
       }
 
       if (requestSeq !== ttsRequestSeqRef.current) return;
-
-      const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
-      const audio = new Audio(playableUrl);
-      audio.preload = 'auto';
-      audio.playbackRate = playbackRate;
-      audio.preservesPitch = true;
-      audio.volume = effectiveVol;
-      audioElRef.current = audio;
-      if (isBlob) {
-        activeAudioUrlRef.current = playableUrl;
-      }
-
-      const cleanupCurrentAudio = () => {
-        if (audioElRef.current === audio) {
-          audioElRef.current = null;
-        }
-        try {
-          audio.onended = null;
-          audio.onerror = null;
-        } catch {}
-        if (isBlob) {
-          if (activeAudioUrlRef.current === playableUrl) {
-            activeAudioUrlRef.current = null;
-          }
-          try {
-            URL.revokeObjectURL(playableUrl);
-          } catch {}
-        }
-      };
-
-      audio.onended = () => {
-        cleanupCurrentAudio();
-        lastLumiSpokeAtRef.current = Date.now();
-        if (requestSeq !== ttsRequestSeqRef.current) return;
+      if (queueIfBlocked) {
         setIsSpeaking(false);
-        setWaitingAudioGesture(false);
-        onDone?.();
-      };
-      audio.onerror = () => {
-        cleanupCurrentAudio();
-        if (requestSeq !== ttsRequestSeqRef.current) return;
-        speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone, onAudioStart);
-      };
-
-      try {
-        await audio.play();
-        if (requestSeq !== ttsRequestSeqRef.current) {
-          cleanupCurrentAudio();
-          audio.pause();
-          return;
-        }
-        lastLumiSpokeAtRef.current = Date.now();
-        setIsSpeaking(true);
-        pendingAutoSpeakRef.current = null;
-        setWaitingAudioGesture(false);
+        pendingAutoSpeakRef.current = {
+          text: preparedText,
+          lang: langCode,
+          audioDataUrl,
+          provider,
+          onDone,
+        };
+        setWaitingAudioGesture(true);
         onAudioStart?.();
-      } catch (err: any) {
-        cleanupCurrentAudio();
-        try {
-          audio.pause();
-        } catch {}
-        if (requestSeq !== ttsRequestSeqRef.current) return;
-        const errName = String(err?.name || '');
-        if (errName === 'AbortError') return;
-        const isNotAllowed = errName === 'NotAllowedError';
-        if (queueIfBlocked && isNotAllowed) {
-          setIsSpeaking(false);
-          pendingAutoSpeakRef.current = {
-            text: preparedText,
-            lang: langCode,
-            audioDataUrl,
-            provider,
-            onDone,
-          };
-          setWaitingAudioGesture(true);
-          onAudioStart?.();
-        } else {
-          speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone, onAudioStart);
-        }
+      } else {
+        setIsSpeaking(false);
+        onAudioStart?.();
+        onDone?.();
       }
     },
-    [speakBrowserFallback]
+    []
   );
 
   const speakText = useCallback(
@@ -1321,7 +1123,8 @@ export default function MiniStudyBuddy() {
       preloadedAudio?: string | LumiAudioEntry,
       onAudioStart?: () => void
     ) => {
-      const prepared = sanitizeForSpeech(text.trim(), langCode);
+      const targetSpeechLang: LumiSpeechLang = langCode === 'sd' ? 'sd' : 'ur';
+      const prepared = sanitizeForSpeech(text.trim(), targetSpeechLang);
       if (!prepared) {
         onAudioStart?.();
         onDone?.();
@@ -1329,18 +1132,21 @@ export default function MiniStudyBuddy() {
       }
       stopSpeaking();
       const mySeq = ttsRequestSeqRef.current;
-      const cacheKey = prepared.slice(0, 650);
+      const cacheKey = `${targetSpeechLang}::${prepared.slice(0, 650)}`;
       const preloadedEntry: LumiAudioEntry | undefined =
         typeof preloadedAudio === 'string'
           ? { dataUrl: preloadedAudio, provider: getCachedLumiAudioEntry(cacheKey)?.provider }
           : preloadedAudio;
-      const cachedEntry = preloadedEntry || getCachedLumiAudioEntry(cacheKey);
+      const cachedEntry =
+        preloadedEntry ||
+        getCachedLumiAudioEntry(cacheKey) ||
+        getCachedLumiAudioEntry(prepared.slice(0, 650));
 
       if (cachedEntry?.dataUrl) {
         await playCachedAudioUrl(
           cachedEntry.dataUrl,
           prepared,
-          langCode,
+          targetSpeechLang,
           queueIfBlocked,
           mySeq,
           onDone,
@@ -1352,7 +1158,7 @@ export default function MiniStudyBuddy() {
 
       isFetchingTtsRef.current = true;
       try {
-        const audioEntry = await fetchLumiAudioEntry(prepared.slice(0, 650), langCode);
+        const audioEntry = await fetchLumiAudioEntry(prepared.slice(0, 650), targetSpeechLang);
         if (mySeq === ttsRequestSeqRef.current) {
           isFetchingTtsRef.current = false;
         }
@@ -1360,14 +1166,16 @@ export default function MiniStudyBuddy() {
         if (mySeq !== ttsRequestSeqRef.current) return;
 
         if (!audioEntry?.dataUrl) {
-          speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone, onAudioStart);
+          setIsSpeaking(false);
+          onAudioStart?.();
+          onDone?.();
           return;
         }
 
         await playCachedAudioUrl(
           audioEntry.dataUrl,
           prepared,
-          langCode,
+          targetSpeechLang,
           queueIfBlocked,
           mySeq,
           onDone,
@@ -1377,12 +1185,13 @@ export default function MiniStudyBuddy() {
       } catch {
         if (mySeq === ttsRequestSeqRef.current) {
           isFetchingTtsRef.current = false;
+          setIsSpeaking(false);
+          onAudioStart?.();
+          onDone?.();
         }
-        if (mySeq !== ttsRequestSeqRef.current) return;
-        speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone, onAudioStart);
       }
     },
-    [playCachedAudioUrl, speakBrowserFallback, stopSpeaking]
+    [playCachedAudioUrl, stopSpeaking]
   );
 
   const speakTextRef = useRef(speakText);
@@ -1460,14 +1269,9 @@ export default function MiniStudyBuddy() {
         return;
       }
 
-      const langNow = buddyLangRef.current;
-      const checkInPool = ACTIVE_STUDY_CHECKINS[langNow] || ACTIVE_STUDY_CHECKINS.en;
-      const jokePool =
-        langNow === 'sd'
-          ? SINDHI_INTERACTIVE_JOKES
-          : langNow === 'en'
-            ? ENGLISH_INTERACTIVE_JOKES
-            : URDU_INTERACTIVE_JOKES;
+      const langNow: LumiSpeechLang = buddyLangRef.current === 'sd' ? 'sd' : 'ur';
+      const checkInPool = ACTIVE_STUDY_CHECKINS[langNow];
+      const jokePool = langNow === 'sd' ? SINDHI_INTERACTIVE_JOKES : URDU_INTERACTIVE_JOKES;
 
       const idx = proactiveCheckInIndexRef.current;
       proactiveCheckInIndexRef.current += 1;
@@ -1475,13 +1279,8 @@ export default function MiniStudyBuddy() {
       const displayLine = useJoke
         ? jokePool[Math.floor(idx / 3) % jokePool.length]
         : checkInPool[idx % checkInPool.length];
-      const speechLang: AppLanguage = langNow === 'ur-latn' ? 'ur' : langNow;
-      const speechLine =
-        langNow === 'ur-latn' && useJoke
-          ? URDU_INTERACTIVE_JOKES[Math.floor(idx / 3) % URDU_INTERACTIVE_JOKES.length]
-          : langNow === 'ur-latn'
-            ? ACTIVE_STUDY_CHECKINS.ur[idx % ACTIVE_STUDY_CHECKINS.ur.length]
-            : displayLine;
+      const speechLang: LumiSpeechLang = langNow;
+      const speechLine = displayLine;
 
       lastLumiSpokeAtRef.current = Date.now();
 
@@ -1562,9 +1361,9 @@ export default function MiniStudyBuddy() {
         return;
       }
 
-      const langNow = buddyLangRef.current;
-      const displayPool = IDLE_STUDY_NUDGE_DISPLAY[langNow] || IDLE_STUDY_NUDGE_DISPLAY.en;
-      const speechPool = IDLE_STUDY_NUDGE_SPEECH[langNow] || IDLE_STUDY_NUDGE_SPEECH.ur;
+      const langNow: LumiSpeechLang = buddyLangRef.current === 'sd' ? 'sd' : 'ur';
+      const displayPool = IDLE_STUDY_NUDGE_DISPLAY[langNow];
+      const speechPool = IDLE_STUDY_NUDGE_SPEECH[langNow];
       const idx = idleCheckCountRef.current;
       const displayLine = displayPool[idx % displayPool.length];
       const speechLine = speechPool[idx % speechPool.length];
@@ -1593,10 +1392,9 @@ export default function MiniStudyBuddy() {
       };
 
       if (autoSpeakRef.current) {
-        const speechLang: AppLanguage = langNow === 'ur-latn' ? 'ur' : langNow;
         void speakTextRef.current(
           speechLine,
-          speechLang,
+          langNow,
           true,
           () => {
             scheduleInactivityCheck();
@@ -1832,12 +1630,8 @@ export default function MiniStudyBuddy() {
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
       hasToldInteractionJokeRef.current = true;
-      const pool =
-        buddyLang === 'sd'
-          ? SINDHI_INTERACTIVE_JOKES
-          : buddyLang === 'en'
-            ? ENGLISH_INTERACTIVE_JOKES
-            : URDU_INTERACTIVE_JOKES;
+      const activeLang: LumiSpeechLang = buddyLang === 'sd' ? 'sd' : 'ur';
+      const pool = activeLang === 'sd' ? SINDHI_INTERACTIVE_JOKES : URDU_INTERACTIVE_JOKES;
 
       const idx = jokeIndexRef.current % pool.length;
       jokeIndexRef.current += 1;
@@ -1853,11 +1647,9 @@ export default function MiniStudyBuddy() {
             role: 'assistant',
             text: jokeText,
             quickTip:
-              buddyLang === 'ur'
-                ? 'مسکراتے رہیں — سیکھنے کا مزہ تبھی ہے!'
-                : buddyLang === 'sd'
-                  ? 'کلندا رهو — سکڻ جو مزو تڏهن ئي آهي!'
-                  : 'Keep smiling — learning is always better with a laugh!',
+              activeLang === 'sd'
+                ? 'کلندا رهو — سکڻ جو مزو تڏهن ئي آهي!'
+                : 'مسکراتے رہیں — سیکھنے کا مزہ تبھی ہے!',
           },
         ]);
 
@@ -1869,7 +1661,7 @@ export default function MiniStudyBuddy() {
       if (autoSpeak) {
         void speakText(
           jokeText,
-          buddyLang === 'ur-latn' ? 'ur' : buddyLang,
+          activeLang,
           false,
           () => scheduleInactivityCheck(),
           undefined,
@@ -1983,25 +1775,21 @@ export default function MiniStudyBuddy() {
         return;
       }
 
-      const displayLang = buddyLangRef.current;
-      const speechLang: AppLanguage = displayLang === 'ur-latn' ? 'ur' : displayLang;
+      const activeLang: LumiSpeechLang = buddyLangRef.current === 'sd' ? 'sd' : 'ur';
       const proactiveText = buildRouteProactiveMessage(
         currentPath,
-        displayLang,
+        activeLang,
         displayNameRef.current
       );
       if (!proactiveText) return;
 
-      const speechStudentName =
-        (speechLang === 'ur' || speechLang === 'sd') && /[A-Za-z]/.test(displayNameRef.current)
-          ? ''
-          : displayNameRef.current;
+      const speechStudentName = /[A-Za-z]/.test(displayNameRef.current)
+        ? ''
+        : displayNameRef.current;
       const spokenText =
-        displayLang === 'ur-latn'
-          ? buildRouteProactiveMessage(currentPath, 'ur', speechStudentName) || proactiveText
-          : speechStudentName === displayNameRef.current
-            ? proactiveText
-            : buildRouteProactiveMessage(currentPath, speechLang, speechStudentName) || proactiveText;
+        speechStudentName === displayNameRef.current
+          ? proactiveText
+          : buildRouteProactiveMessage(currentPath, activeLang, speechStudentName) || proactiveText;
 
       const revealRouteIntro = () => {
         if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
@@ -2021,7 +1809,7 @@ export default function MiniStudyBuddy() {
       if (autoSpeakRef.current) {
         void speakTextRef.current(
           spokenText,
-          speechLang,
+          activeLang,
           true,
           () => {
             scheduleInactivityCheck();
@@ -2130,7 +1918,7 @@ export default function MiniStudyBuddy() {
           audioBase64: audioPayload?.base64,
           audioMimeType: audioPayload?.mimeType,
           currentRoute: location.pathname,
-          pageTitle: getPageTitle(location.pathname),
+          pageTitle: getApiPageTitle(location.pathname),
           studentName: displayName || undefined,
           language: buddyLang,
           history: recentHistory,
@@ -2358,16 +2146,20 @@ export default function MiniStudyBuddy() {
           voiceSessionActiveRef.current = false;
           stopMicCleanup();
           setStatusError(
-            buddyLang === 'ur'
-              ? 'آواز سنائی نہیں دی — مائیک دبا کر صاف بولیں یا میسج لکھیں۔'
-              : 'No voice detected — tap the mic and speak closer, or type below.'
+            buddyLang === 'sd'
+              ? 'آواز نه ٻڌو ويو — مائيڪ دٻائي صاف ڳالهاءِ يا هيٺ لک.'
+              : 'آواز سنائی نہیں دی — مائیک دبا کر صاف بولیں یا میسج لکھیں۔'
           );
         }
       }, 120);
     } catch {
       voiceSessionActiveRef.current = false;
       stopMicCleanup();
-      setStatusError('Microphone permission was denied. Enable mic access or type your message below.');
+      setStatusError(
+        buddyLang === 'sd'
+          ? 'مائيڪ جي اجازت بند آهي — مائيڪ آن ڪر يا هيٺ پنهنجو سوال لک.'
+          : 'مائیک کی اجازت بند ہے — مائیک آن کریں یا نیچے اپنا سوال لکھیں۔'
+      );
     }
   }, [buddyLang, stopMicCleanup, stopWavAndSend]);
 
@@ -2391,7 +2183,7 @@ export default function MiniStudyBuddy() {
     void startWavVoiceRecorder();
   };
 
-  const handleLanguageChange = (nextLang: AppLanguage) => {
+  const handleLanguageChange = (nextLang: LumiSpeechLang) => {
     unlockAudio();
     lastInteractionAtRef.current = Date.now();
     routeLastSpokenAtRef.current.clear();
@@ -2401,17 +2193,9 @@ export default function MiniStudyBuddy() {
     } catch {}
     setStatusError(null);
     const nextGreeting = buildGreeting(nextLang, displayName);
-    const speechLang: AppLanguage = nextLang === 'ur-latn' ? 'ur' : nextLang;
-    const speechStudentName =
-      (speechLang === 'ur' || speechLang === 'sd') && /[A-Za-z]/.test(displayName)
-        ? ''
-        : displayName;
+    const speechStudentName = /[A-Za-z]/.test(displayName) ? '' : displayName;
     const spokenGreeting =
-      nextLang === 'ur-latn'
-        ? buildGreeting('ur', speechStudentName)
-        : speechStudentName === displayName
-          ? nextGreeting
-          : buildGreeting(speechLang, speechStudentName);
+      speechStudentName === displayName ? nextGreeting : buildGreeting(nextLang, speechStudentName);
     const revealLangGreeting = () => {
       setMessages((prev) => [
         ...prev.slice(-12),
@@ -2424,7 +2208,7 @@ export default function MiniStudyBuddy() {
       setRobotMood('happy');
     };
     if (autoSpeak) {
-      void speakText(spokenGreeting, speechLang, false, undefined, undefined, revealLangGreeting);
+      void speakText(spokenGreeting, nextLang, false, undefined, undefined, revealLangGreeting);
     } else {
       revealLangGreeting();
     }
@@ -2442,29 +2226,7 @@ export default function MiniStudyBuddy() {
   };
 
   const quickPrompts = useMemo(() => {
-    const pageTitle = getPageTitle(location.pathname);
-    if (buddyLang === 'ur') {
-      return [
-        {
-          id: 'joke',
-          label: 'لطیفہ سناؤ',
-          icon: Laugh,
-          prompt: 'مجھے ایک مزے دار، صاف ستھرا اور ہنسانے والا اردو لطیفہ سنائیں!',
-        },
-        {
-          id: 'chat',
-          label: 'گپ شپ کریں',
-          icon: MessageCircleHeart,
-          prompt: 'سلام لومی! آج میرا موڈ اچھا کرنے کے لیے دوستانہ گپ شپ کریں۔',
-        },
-        {
-          id: 'guide',
-          label: 'پڑھائی میں مدد',
-          icon: Sparkles,
-          prompt: `مجھے آسان اردو میں بتائیں کہ ${pageTitle} پر کیسے پڑھیں؟`,
-        },
-      ];
-    }
+    const pageTitle = getPageTitle(location.pathname, buddyLang);
     if (buddyLang === 'sd') {
       return [
         {
@@ -2490,21 +2252,21 @@ export default function MiniStudyBuddy() {
     return [
       {
         id: 'joke',
-        label: 'Tell a joke',
+        label: 'لطیفہ سناؤ',
         icon: Laugh,
-        prompt: 'Tell me a funny, clean student or science joke to make me smile!',
+        prompt: 'مجھے ایک مزے دار، صاف ستھرا اور ہنسانے والا اردو لطیفہ سنائیں!',
       },
       {
         id: 'chat',
-        label: 'Chat with me',
+        label: 'گپ شپ کریں',
         icon: MessageCircleHeart,
-        prompt: 'Hey Lumi! Let us have a quick friendly chat and boost my energy.',
+        prompt: 'سلام لومی! آج میرا موڈ اچھا کرنے کے لیے دوستانہ گپ شپ کریں۔',
       },
       {
         id: 'guide',
-        label: 'Guide me here',
+        label: 'پڑھائی میں مدد',
         icon: Sparkles,
-        prompt: `Guide me simply on how to use ${pageTitle}.`,
+        prompt: `مجھے آسان اردو میں بتائیں کہ ${pageTitle} پر کیسے پڑھیں؟`,
       },
     ];
   }, [buddyLang, location.pathname]);
@@ -2552,7 +2314,7 @@ export default function MiniStudyBuddy() {
                   )}
                 />
                 <span className="text-[10.5px] font-bold tracking-wide text-sky-200">
-                  {buddyLang === 'ur' ? 'لومی · تمہارا بیسٹ فرینڈ' : 'Lumi · Teen Study Buddy'}
+                  {buddyLang === 'sd' ? 'لومي · تنهنجو پڪو دوست' : 'لومی · تمہارا بیسٹ فرینڈ'}
                 </span>
               </div>
               <button
@@ -2580,16 +2342,16 @@ export default function MiniStudyBuddy() {
             <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
               <span className="text-[10.5px] font-medium text-sky-200/80 truncate">
                 {isSpeaking
-                  ? buddyLang === 'ur'
-                    ? 'لومی بول رہا ہے...'
-                    : 'Speaking...'
+                  ? buddyLang === 'sd'
+                    ? 'لومي ڳالهائي رهيو آهي...'
+                    : 'لومی بول رہا ہے...'
                   : waitingAudioGesture
-                    ? buddyLang === 'ur'
-                      ? 'آواز کے لیے کلک کریں'
-                      : 'Tap anywhere for voice'
-                    : buddyLang === 'ur'
-                      ? 'لائیو دوستی موڈ آن'
-                      : 'Buddy voice ready'}
+                    ? buddyLang === 'sd'
+                      ? 'آواز لاءِ ڪلڪ ڪر'
+                      : 'آواز کے لیے کلک کریں'
+                    : buddyLang === 'sd'
+                      ? 'لائيو دوستي موڊ آن'
+                      : 'لائیو دوستی موڈ آن'}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -2598,7 +2360,7 @@ export default function MiniStudyBuddy() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/18 border border-amber-400/35 text-[11px] font-bold text-amber-300 hover:bg-amber-500/28 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Laugh size={11.5} />
-                  <span>{buddyLang === 'ur' ? 'لطیفہ' : 'Joke'}</span>
+                  <span>{buddyLang === 'sd' ? 'لطيفو' : 'لطیفہ'}</span>
                 </button>
                 <button
                   type="button"
@@ -2609,7 +2371,7 @@ export default function MiniStudyBuddy() {
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer shadow-sm"
                 >
-                  <span>{buddyLang === 'ur' ? 'بات کریں' : 'Chat'}</span>
+                  <span>{buddyLang === 'sd' ? 'ڳالهاءِ' : 'بات کریں'}</span>
                   <ChevronRight size={12} />
                 </button>
               </div>
@@ -2672,7 +2434,7 @@ export default function MiniStudyBuddy() {
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     <h3 className="text-[14.5px] font-extrabold tracking-tight text-white truncate">
-                      Lumi · {buddyLang === 'ur' ? 'آپ کا یار' : 'Study Buddy'}
+                      {buddyLang === 'sd' ? 'لومي · تنهنجو يار' : 'لومی · تمہارا یار'}
                     </h3>
                     <span className="px-2 py-0.5 rounded-full bg-sky-400/18 border border-sky-400/30 text-[10px] font-bold text-sky-300 shrink-0">
                       14y
@@ -2693,18 +2455,20 @@ export default function MiniStudyBuddy() {
                     />
                     <span className="truncate">
                       {listening
-                        ? `Listening (${recordSeconds}s)...`
+                        ? buddyLang === 'sd'
+                          ? `ٻڌي رهيو آهي (${recordSeconds}s)...`
+                          : `سن رہا ہے (${recordSeconds}s)...`
                         : isSpeaking
-                          ? buddyLang === 'ur'
-                            ? 'بول رہا ہے...'
-                            : 'Speaking aloud...'
+                          ? buddyLang === 'sd'
+                            ? 'ڳالهائي رهيو آهي...'
+                            : 'بول رہا ہے...'
                           : isThinking
-                            ? buddyLang === 'ur'
-                              ? 'سوچ رہا ہے...'
-                              : 'Thinking...'
+                            ? buddyLang === 'sd'
+                              ? 'سوچي رهيو آهي...'
+                              : 'سوچ رہا ہے...'
                             : cameraOn
                               ? `${EXPRESSION_LABELS[expression]} · ${EXPRESSION_URDU_LABELS[expression]}`
-                              : getPageTitle(location.pathname)}
+                              : getPageTitle(location.pathname, buddyLang)}
                     </span>
                   </div>
                 </div>
@@ -2934,7 +2698,13 @@ export default function MiniStudyBuddy() {
                   >
                     <div className={cn('flex items-center gap-1.5 px-1', isUser ? 'flex-row-reverse' : 'flex-row')}>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {isUser ? (buddyLang === 'ur' ? 'آپ' : 'You') : buddyLang === 'ur' ? 'لومی' : 'Lumi'}
+                        {isUser
+                          ? buddyLang === 'sd'
+                            ? 'توهان'
+                            : 'آپ'
+                          : buddyLang === 'sd'
+                            ? 'لومي'
+                            : 'لومی'}
                       </span>
                       {!isUser && (
                         <button
@@ -2974,7 +2744,7 @@ export default function MiniStudyBuddy() {
                             onClick={() => navigate(msg.suggestedRoute!)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 text-[10.5px] font-bold text-sky-600 dark:text-sky-300 transition-colors cursor-pointer"
                           >
-                            <span>{buddyLang === 'ur' ? 'ٹول کھولیں' : 'Open Tool'}</span>
+                            <span>{buddyLang === 'sd' ? 'ٽول کوليو' : 'ٹول کھولیں'}</span>
                             <ChevronRight size={12} />
                           </button>
                         </div>
@@ -2987,7 +2757,7 @@ export default function MiniStudyBuddy() {
               {isThinking && (
                 <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-sky-500/8 border border-sky-500/20 w-fit text-xs font-medium text-sky-600 dark:text-sky-300">
                   <Sparkles size={13} className="animate-spin" />
-                  <span>{buddyLang === 'ur' ? 'لومی سوچ رہا ہے...' : 'Lumi is thinking...'}</span>
+                  <span>{buddyLang === 'sd' ? 'لومي سوچي رهيو آهي...' : 'لومی سوچ رہا ہے...'}</span>
                 </div>
               )}
               <div ref={chatEndRef} />
@@ -3073,12 +2843,12 @@ export default function MiniStudyBuddy() {
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={
                   listening
-                    ? 'Speak clearly — auto-sends when you pause...'
-                    : buddyLang === 'ur'
-                      ? 'لومی یار سے بات کریں یا لطیفہ سنیں...'
-                      : buddyLang === 'sd'
-                        ? 'لومي يار سان ڳالهاءِ يا لطيفو ٻڌ...'
-                        : 'Talk to Lumi or ask for a joke...'
+                    ? buddyLang === 'sd'
+                      ? 'صاف ڳالهاءِ — خودڪار موڪليندس...'
+                      : 'صاف بولیں — خاموش ہونے پر خود بھیج دوں گا...'
+                    : buddyLang === 'sd'
+                      ? 'لومي يار سان ڳالهاءِ يا لطيفو ٻڌ...'
+                      : 'لومی یار سے بات کریں یا لطیفہ سنیں...'
                 }
                 className="flex-1 min-w-0 px-3.5 py-2 bg-muted/50 border border-border rounded-full text-xs text-foreground outline-none focus:ring-2 focus:ring-sky-500/40"
               />

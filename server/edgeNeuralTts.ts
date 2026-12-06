@@ -331,7 +331,29 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(/(^|\s)جی(?=\s|$|[.!?،؟])/g, '$1جے')
     .replace(/(^|\s)تی(?=\s|$|[.!?،؟])/g, '$1تے')
     .replace(new RegExp(`(^|\\s)ب${H}(?=\\s|$|[.!?،؟])`, 'g'), '$1بِہ')
-    .replace(new RegExp(`(^|\\s)ت${H}(?=\\s|$|[.!?،؟])`, 'g'), '$1تَہ');
+    .replace(new RegExp(`(^|\\s)ت[${H}${ASP}](?=\\s|$|[.!?،؟])`, 'g'), '$1تَہ')
+    .replace(new RegExp(`گال${H}{1,2}`, 'g'), `گال${ASP}`)
+    .replace(new RegExp(`بول${H}{1,2}`, 'g'), `بُول${ASP}`)
+    .replace(new RegExp(`سا${H}{1,2}(?=\\s|$|[.!?،؟])`, 'g'), `سا${H}`)
+    .replace(new RegExp(`([\\u0621-\\u06D2])${H}${H}(?=\\s|$|[.!?،؟])`, 'g'), `$1${ASP}`)
+    .replace(new RegExp(`بُ?د${ASP}`, 'g'), `بُد${ASP}`)
+    .replace(new RegExp(`بُ?د${ASP}اءِ?`, 'g'), `بُد${ASP}اءِ`)
+    .replace(new RegExp(`${K}وئز`, 'g'), `${K}ُوئز`)
+    .replace(new RegExp(`مٹ${ASP}ی`, 'g'), `مِٹ${ASP}ی`)
+    .replace(/سولی/g, 'سَولی')
+    .replace(/سولو/g, 'سَولو')
+    .replace(/سولائی/g, 'سَولائی')
+    .replace(new RegExp(`پ${K}و`, 'g'), `پَ${K}و`)
+    .replace(new RegExp(`پ${K}ی`, 'g'), `پَ${K}ی`)
+    .replace(/امتحان/g, 'اِمتحان')
+    .replace(new RegExp(`فز${K}س`, 'g'), `فِزِ${K}س`)
+    .replace(new RegExp(`${K}یمسٹری`, 'g'), `${K}یمِسٹری`)
+    .replace(/بائیو\s*لاجی/g, 'بائیو لوجی')
+    .replace(new RegExp(`مائ[یِ]?${K}`, 'g'), `مائِی${K}`)
+    .replace(new RegExp(`ود${ASP}ی${K}`, 'g'), `وَد${ASP}یک`)
+    .replace(new RegExp(`ننڊ${ASP}و|ننڈ${ASP}و`, 'g'), `نَنڈ${ASP}و`)
+    .replace(/تجربا/g, 'تَجرِبا')
+    .replace(/سائین/g, 'سائِیں');
 
   // Step 3: Materialize final Urdu characters cleanly
   return s
@@ -339,6 +361,61 @@ export function sindhiToUrduPhonetic(raw: string): string {
     .replace(new RegExp(KH, 'g'), 'کھ')
     .replace(new RegExp(H, 'g'), 'ہ')
     .replace(new RegExp(ASP, 'g'), 'ھ');
+}
+
+/**
+ * Normalizes stray English STEM/app words, chemical formulas, symbols, and punctuation
+ * into pure Urdu or Sindhi script so TTS pronounces every word naturally without accent shifts.
+ */
+export function normalizeSouthAsianTtsText(raw: string, isSindhi: boolean): string {
+  let out = raw
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+    .replace(/[*_`#>|~]+/g, ' ')
+    .replace(/\s*[—–·•]+\s*/g, '، ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const commonMap: Array<[RegExp, string]> = [
+    [/\bLearNova\b/gi, isSindhi ? 'لرن نووا' : 'لرن نووا'],
+    [/\bLumi\b/gi, isSindhi ? 'لومي' : 'لومی'],
+    [/\bPhysics\b/gi, isSindhi ? 'فزڪس' : 'فزکس'],
+    [/\bChemistry\b/gi, isSindhi ? 'ڪيمسٽري' : 'کیمسٹری'],
+    [/\bBiology\b/gi, isSindhi ? 'بائيو لاجي' : 'بایولوجی'],
+    [/\bMath(?:ematics)?\b/gi, 'ریاضی'],
+    [/\bComputer Science\b/gi, isSindhi ? 'ڪمپيوٽر سائنس' : 'کمپیوٹر سائنس'],
+    [/\bScience\b/gi, isSindhi ? 'سائنس' : 'سائنس'],
+    [/\bNewton\b/gi, isSindhi ? 'نيوٽن' : 'نیوٹن'],
+    [/\bGravity\b/gi, isSindhi ? 'گريوٽي' : 'گریوٹی'],
+    [/\bQuiz\b/gi, isSindhi ? 'ڪوئز' : 'کوئز'],
+    [/\bMCQs\b/gi, isSindhi ? 'ايم سي ڪيوز' : 'ایم سی کیوز'],
+    [/\bMCQ\b/gi, isSindhi ? 'ايم سي ڪيو' : 'ایم سی کیو'],
+    [/\bPDF\b/gi, isSindhi ? 'پي ڊي ايف' : 'پی ڈی ایف'],
+    [/\bXP\b/g, isSindhi ? 'پوائنٽس' : 'پوائنٹس'],
+    [/\bpH\b/g, isSindhi ? 'پي ايچ' : 'پی ایچ'],
+    [/\b3D\b/gi, isSindhi ? 'ٿري ڊي' : 'تھری ڈی'],
+    [/\bAI\b/g, isSindhi ? 'اي آءِ' : 'اے آئی'],
+    [/\bH2O\b/g, isSindhi ? 'ايڇ ٽو او' : 'ایچ ٹو او'],
+    [/\bCO2\b/g, isSindhi ? 'ڪاربان ڊاءِ آڪسائيڊ' : 'کاربن ڈائی آکسائیڈ'],
+    [/\bO2\b/g, isSindhi ? 'آڪسيجن' : 'آکسیجن'],
+    [/\bNaCl\b/g, isSindhi ? 'سوڊيم ڪلورائيڊ' : 'سوڈیم کلورائیڈ'],
+    [/\bFormula Studio\b/gi, isSindhi ? 'فارمولا روم' : 'فارمولا اسٹوڈیو'],
+    [/\bDashboard\b/gi, isSindhi ? 'ڊيش بورڊ' : 'ڈیش بورڈ'],
+    [/\bViva\b/gi, isSindhi ? 'زباني امتحان' : 'وائی وا'],
+    [/\bMic\b/gi, isSindhi ? 'مائيڪ' : 'مائیک'],
+    [/\bOK\b/gi, isSindhi ? 'ٺيڪ آهي' : 'ٹھیک ہے'],
+    [/\bHello\b/gi, isSindhi ? 'سلام' : 'ہیلو'],
+    [/\bHi\b/gi, isSindhi ? 'سلام' : 'ہائے'],
+    [/\bYaar\b/gi, isSindhi ? 'يار' : 'یار'],
+    [/\bShabash\b/gi, 'شاباش'],
+    [/(\d+)\s*%/g, isSindhi ? '$1 فيصد' : '$1 فیصد'],
+    [/ہاہاہا|هاهاها/g, isSindhi ? 'ها ها ها!' : 'ہا ہا ہا!'],
+  ];
+
+  for (const [pattern, replacement] of commonMap) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 const ROMAN_URDU_MAP: Record<string, string> = {
@@ -751,22 +828,20 @@ export async function synthesizeEdgeNeuralTts(options: {
   const xmlLang = isSouthAsian ? 'ur-IN' : 'en-US';
 
   const pitch = isLumiVoice
-    ? '+8Hz'
+    ? '+18Hz'
     : voiceName === 'Charon'
       ? '-2Hz'
       : voiceName === 'Fenrir'
-        ? '+2Hz'
-        : '+4Hz';
+        ? '+4Hz'
+        : '+8Hz';
   const rate = isLumiVoice
     ? isSindhi
-      ? '+4%'
-      : isSouthAsian
-        ? '+6%'
-        : '+5%'
+      ? '+13%'
+      : '+16%'
     : isSindhi
-      ? '+2%'
-      : '+4%';
-  const volume = isLumiVoice ? '+6%' : '+4%';
+      ? '+6%'
+      : '+8%';
+  const volume = isLumiVoice ? '+10%' : '+6%';
 
   const chunks = splitTextIntoChunks(spokenText, 1200);
   if (chunks.length === 0) return null;
@@ -781,7 +856,14 @@ export async function synthesizeEdgeNeuralTts(options: {
     for (let i = 0; i < chunks.length; i += 2) {
       const batch = chunks.slice(i, i + 2);
       const batchBufs = await Promise.all(
-        batch.map((chunk) => synthesizeEdgeChunk(edgeVoice, voiceLang, pitch, rate, volume, chunk, 7500))
+        batch.map(async (chunk) => {
+          try {
+            return await synthesizeEdgeChunk(edgeVoice, voiceLang, pitch, rate, volume, chunk, 7000);
+          } catch {
+            // Automatic single fast retry on transient Edge WS 1006 / 403 skew update
+            return await synthesizeEdgeChunk(edgeVoice, voiceLang, pitch, rate, volume, chunk, 7000);
+          }
+        })
       );
       buffers.push(...batchBufs);
     }
@@ -794,8 +876,18 @@ export async function synthesizeEdgeNeuralTts(options: {
     mp3 = await synthesizeAllWithVoice(primaryVoice);
   } catch (primaryErr) {
     if (fallbackVoice !== primaryVoice) {
-      mp3 = await synthesizeAllWithVoice(fallbackVoice);
-      usedVoice = fallbackVoice;
+      try {
+        mp3 = await synthesizeAllWithVoice(fallbackVoice);
+        usedVoice = fallbackVoice;
+      } catch {
+        if (isSouthAsian) {
+          const thirdVoice = 'Microsoft Server Speech Text to Speech Voice (ur-IN, GulNeural)';
+          mp3 = await synthesizeAllWithVoice(thirdVoice);
+          usedVoice = thirdVoice;
+        } else {
+          throw primaryErr;
+        }
+      }
     } else {
       throw primaryErr;
     }

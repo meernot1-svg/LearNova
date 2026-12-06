@@ -14,7 +14,7 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v9';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v10';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
@@ -101,11 +101,23 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
       [/\bPhysics\b/gi, 'فزڪس'],
       [/\bChemistry\b/gi, 'ڪيمسٽري'],
       [/\bBiology\b/gi, 'بائيو لاجي'],
+      [/\bMath(?:ematics)?\b/gi, 'رياضي'],
+      [/\bComputer Science\b/gi, 'ڪمپيوٽر سائنس'],
+      [/\bNewton\b/gi, 'نيوٽن'],
+      [/\bGravity\b/gi, 'گريوٽي'],
+      [/\bOhm(?:'s)?\s*law\b/gi, 'اوهم جو قانون'],
+      [/\bQuiz\b/gi, 'ڪوئز'],
+      [/\bLab\b/gi, 'ليبارٽري'],
+      [/\bH2O\b/g, 'پاڻي يعني ايڇ ٽو او'],
+      [/\bCO2\b/g, 'ڪاربان ڊاءِ آڪسائيڊ'],
+      [/\bO2\b/g, 'آڪسيجن'],
+      [/\bNaCl\b/g, 'لوڻ'],
       [/\bPDF\b/gi, 'پي ڊي ايف'],
       [/\bXP\b/g, 'پوائنٽس'],
       [/\bpH\b/g, 'پي ايچ'],
       [/\b3D\b/gi, 'ٿري ڊي'],
       [/\bAI\b/g, 'اي آءِ'],
+      [/\b1v1\b/gi, 'هڪ بمقابله هڪ'],
       [/هينڊ\s*رٽن/g, 'هٿ سان لکيل'],
       [/ايڪسپل[يِ]*نر/g, 'وائس استاد'],
       [/انٽرايڪٽو/g, 'لائيو'],
@@ -122,7 +134,7 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
       [/سلائيڊر/g, 'بٽڻ'],
       [/\b60s\b/gi, 'سٺ سيڪنڊ'],
       [/\b60\b/g, 'سٺ'],
-      [/هاهاها/g, 'هاهاها!'],
+      [/هاهاها/g, 'ها ها ها!'],
     ];
 
     let out = cleaned;
@@ -173,6 +185,19 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/\bMathematics\b/gi, 'ریاضی'],
     [/\bMath\b/gi, 'ریاضی'],
     [/\bComputer Science\b/gi, 'کمپیوٹر سائنس'],
+    [/\bElectrical Engineering\b/gi, 'الیکٹریکل انجینئرنگ'],
+    [/\bNewton\b/gi, 'نیوٹن'],
+    [/\bGravity\b/gi, 'گریوٹی'],
+    [/\bOhm(?:'s)?\s*law\b/gi, 'اوہم کا قانون'],
+    [/\bH2O\b/g, 'پانی یعنی ایچ ٹو او'],
+    [/\bCO2\b/g, 'کاربن ڈائی آکسائیڈ'],
+    [/\bO2\b/g, 'آکسیجن'],
+    [/\bNaCl\b/g, 'نمک'],
+    [/\bQuiz\b/gi, 'کوئز'],
+    [/\bLab\b/gi, 'لیب'],
+    [/\bMic\b/gi, 'مائیک'],
+    [/\bOK\b/gi, 'ٹھیک ہے'],
+    [/\b1v1\b/gi, 'ون آن ون'],
     [/\bStudy Planner\b/gi, 'اسٹڈی پلانر'],
     [/\bMind-Map\b/gi, 'مائنڈ میپ'],
     [/\bLearnLab\b/gi, 'لرن لیب'],
@@ -205,6 +230,7 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/اینگلز/g, 'زاویے'],
     [/اسٹیپ بائی اسٹیپ/g, 'قدم بہ قدم'],
     [/اسٹڈی بیسٹ فرینڈ/g, 'پکا اسٹڈی دوست'],
+    [/ہاہاہا/g, 'ہا ہا ہا!'],
   ];
 
   let out = cleaned;
@@ -235,10 +261,11 @@ export async function fetchLumiAudioEntry(
   text: string,
   langCode?: string
 ): Promise<LumiAudioEntry | null> {
+  const normalizedLang = langCode === 'sd' ? 'sd' : langCode === 'en' ? 'en' : 'ur';
   const snippet = text.trim().slice(0, 650);
   if (!snippet) return null;
 
-  const cacheKey = `${langCode || 'auto'}::${snippet}`;
+  const cacheKey = `${normalizedLang}::${snippet}`;
   const cached = audioCache.get(cacheKey) || audioCache.get(snippet);
   if (cached) return cached;
 
@@ -260,20 +287,25 @@ export async function fetchLumiAudioEntry(
       }
 
       const styleHint =
-        langCode === 'sd'
-          ? 'Warm, cheerful, fluent Pakistani Sindhi study friend speaking clear, authentic, natural Sindhi with expressive balanced pacing.'
-          : langCode === 'ur-latn'
-            ? 'Warm, cheerful, fluent Pakistani teenage study friend speaking natural conversational Roman Urdu with clear pronunciation and smooth pacing.'
-            : langCode === 'en'
-              ? 'Warm, cheerful, fluent teenage study bestie speaking natural conversational English with crisp articulation and balanced phrasing.'
-              : 'Warm, cheerful, fluent Pakistani teenage best friend speaking natural conversational Urdu with clear pronunciation and smooth pacing.';
+        normalizedLang === 'sd'
+          ? 'Super energetic, enthusiastic, joyful 14-year-old Pakistani Sindhi boy best friend speaking playful, child-friendly Sindhi dialogue with bright tone and lively pacing!'
+          : normalizedLang === 'en'
+            ? 'Warm, cheerful, fluent teenage study bestie speaking natural conversational English.'
+            : 'Super energetic, enthusiastic, joyful 14-year-old Pakistani boy best friend speaking playful, child-friendly Pakistani Urdu dialogue with bright tone and lively pacing!';
 
-      const res = await aiService.synthesizeVoice({
-        text: snippet,
-        voiceName: 'Puck',
-        style: styleHint,
-        language: langCode,
-      });
+      const requestVoice = async () =>
+        aiService.synthesizeVoice({
+          text: snippet,
+          voiceName: 'Puck',
+          style: styleHint,
+          language: normalizedLang,
+        });
+
+      let res = await requestVoice();
+      if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
+        await new Promise((r) => setTimeout(r, 350));
+        res = await requestVoice();
+      }
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
         cloudTtsCooldownUntil = Date.now() + 2 * 1000;
         return null;
