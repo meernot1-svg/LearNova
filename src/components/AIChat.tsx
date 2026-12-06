@@ -218,14 +218,24 @@ export default function AIChat() {
     } else {
       utter.lang = isUrduOrSindhi ? 'ur-PK' : 'en-US';
     }
-    utter.rate = 1.03;
-    utter.pitch = 1.12;
+    utter.rate = 1.02;
+    utter.pitch = 1.05;
     utter.volume = getGlobalTtsVolume();
+
+    const safetyTimeout = window.setTimeout(() => {
+      if (utterRef.current === utter) {
+        utterRef.current = null;
+        setSpeakingIdx(null);
+      }
+    }, 35000);
+
     utter.onend = () => {
+      window.clearTimeout(safetyTimeout);
       utterRef.current = null;
       setSpeakingIdx(null);
     };
     utter.onerror = () => {
+      window.clearTimeout(safetyTimeout);
       utterRef.current = null;
       setSpeakingIdx(null);
     };
@@ -240,14 +250,26 @@ export default function AIChat() {
 
     stopChatAudio();
     const mySeq = ttsSeqRef.current;
-    const cleaned = rawText.replace(/[#*`>$_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleaned = rawText
+      .replace(/[#*`>$_~|]+/g, ' ')
+      .replace(/\s*[—–]+\s*/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!cleaned) return;
 
     const snippet = cleaned.slice(0, 650);
     setSpeakingIdx(idx);
 
     try {
-      const dataUrl = await fetchLumiAudioDataUrl(snippet);
+      const hasArabic = /[\u0600-\u06FF]/.test(snippet);
+      const inferredLang = hasArabic
+        ? language === 'sd'
+          ? 'sd'
+          : 'ur'
+        : language === 'ur-latn'
+          ? 'ur-latn'
+          : 'en';
+      const dataUrl = await fetchLumiAudioDataUrl(snippet, inferredLang);
       if (mySeq !== ttsSeqRef.current) return;
       if (!dataUrl) {
         speakBrowserConsistent(cleaned, idx);
@@ -256,6 +278,8 @@ export default function AIChat() {
       const audio = audioElRef.current || new Audio();
       audioElRef.current = audio;
       audio.src = dataUrl;
+      audio.playbackRate = 1.0;
+      audio.preservesPitch = true;
       audio.volume = getGlobalTtsVolume();
       audio.onended = () => {
         if (mySeq === ttsSeqRef.current) setSpeakingIdx(null);
@@ -265,8 +289,9 @@ export default function AIChat() {
       };
       try {
         await audio.play();
-      } catch {
-        if (mySeq === ttsSeqRef.current) speakBrowserConsistent(cleaned, idx);
+      } catch (err: any) {
+        if (mySeq !== ttsSeqRef.current || String(err?.name || '') === 'AbortError') return;
+        speakBrowserConsistent(cleaned, idx);
       }
     } catch {
       if (mySeq === ttsSeqRef.current) {

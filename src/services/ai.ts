@@ -267,6 +267,7 @@ export const aiService = {
     text: string;
     voiceName?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
     style?: string;
+    language?: string;
   }): Promise<{
     audioBase64: string;
     mimeType: string;

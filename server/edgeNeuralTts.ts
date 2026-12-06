@@ -524,6 +524,22 @@ const ROMAN_URDU_MAP: Record<string, string> = {
   pyari: 'پیاری',
   khamosh: 'خاموش',
   ghaib: 'غائب',
+  tension: 'ٹینشن',
+  masla: 'مسئلہ',
+  matlab: 'مطلب',
+  samjha: 'سمجھا',
+  bhaijaan: 'بھائی جان',
+  shabash: 'شاباش',
+  waah: 'واہ',
+  chalein: 'چلیں',
+  nikal: 'نکل',
+  phor: 'پھوڑ',
+  denge: 'دیں گے',
+  lenge: 'لیں گے',
+  doston: 'دوستوں',
+  yehi: 'یہی',
+  wahi: 'وہی',
+  kaisee: 'کیسی',
 };
 
 /**
@@ -531,10 +547,12 @@ const ROMAN_URDU_MAP: Record<string, string> = {
  * read Roman Urdu authentically instead of with an English pronunciation.
  */
 export function romanUrduToUrduPhonetic(raw: string): string {
-  return raw.replace(/\b[A-Za-z]+\b/g, (word) => {
-    const mapped = ROMAN_URDU_MAP[word.toLowerCase()];
-    return mapped || word;
-  });
+  return raw
+    .replace(/\s*[—–]+\s*/g, '، ')
+    .replace(/\b[A-Za-z]+\b/g, (word) => {
+      const mapped = ROMAN_URDU_MAP[word.toLowerCase()];
+      return mapped || word;
+    });
 }
 
 let clockSkewSeconds = 0;
@@ -570,11 +588,12 @@ function splitTextIntoChunks(text: string, maxLen = 1400): string[] {
 
 async function synthesizeEdgeChunk(
   voice: string,
+  xmlLang: string,
   pitch: string,
   rate: string,
   volume: string,
   text: string,
-  timeoutMs = 6500
+  timeoutMs = 7500
 ): Promise<Buffer> {
   const connId = crypto.randomUUID().replace(/-/g, '');
   const reqId = crypto.randomUUID().replace(/-/g, '');
@@ -625,7 +644,7 @@ async function synthesizeEdgeChunk(
           `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"true","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`
       );
       const ssml =
-        `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>` +
+        `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${xmlLang}'>` +
         `<voice name='${voice}'>` +
         `<prosody pitch='${pitch}' rate='${rate}' volume='${volume}'>${escapeXmlText(text)}</prosody>` +
         `</voice></speak>`;
@@ -701,7 +720,10 @@ export async function synthesizeEdgeNeuralTts(options: {
   const { text, voiceName, isSindhi, isUrdu, isRomanUrdu } = options;
   const isSouthAsian = isSindhi || isUrdu || isRomanUrdu;
 
-  let spokenText = text.replace(/\s+/g, ' ').trim();
+  let spokenText = text
+    .replace(/\s*[—–]+\s*/g, isSouthAsian ? '، ' : ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (isSindhi) {
     spokenText = sindhiToUrduPhonetic(spokenText);
   } else if (isRomanUrdu && !/[\u0600-\u06FF]/.test(spokenText)) {
@@ -712,7 +734,7 @@ export async function synthesizeEdgeNeuralTts(options: {
   const isLumiVoice = voiceName === 'Puck';
   const isFemaleVoice = voiceName === 'Kore' || voiceName === 'Zephyr';
 
-  const primaryVoice = isSouthAsian
+  const primaryVoice: string = isSouthAsian
     ? isFemaleVoice
       ? 'Microsoft Server Speech Text to Speech Voice (ur-IN, GulNeural)'
       : 'Microsoft Server Speech Text to Speech Voice (ur-IN, SalmanNeural)'
@@ -720,35 +742,46 @@ export async function synthesizeEdgeNeuralTts(options: {
       ? 'Microsoft Server Speech Text to Speech Voice (en-US, AvaMultilingualNeural)'
       : 'Microsoft Server Speech Text to Speech Voice (en-US, GuyNeural)';
 
-  const fallbackVoice = isSouthAsian
-    ? 'Microsoft Server Speech Text to Speech Voice (ur-IN, SalmanNeural)'
-    : 'Microsoft Server Speech Text to Speech Voice (en-US, GuyNeural)';
+  const fallbackVoice: string = isSouthAsian
+    ? isFemaleVoice
+      ? 'Microsoft Server Speech Text to Speech Voice (ur-PK, UzmaNeural)'
+      : 'Microsoft Server Speech Text to Speech Voice (ur-PK, AsadNeural)'
+    : 'Microsoft Server Speech Text to Speech Voice (en-US, AndrewMultilingualNeural)';
+
+  const xmlLang = isSouthAsian ? 'ur-IN' : 'en-US';
 
   const pitch = isLumiVoice
-    ? '+22Hz'
+    ? '+8Hz'
     : voiceName === 'Charon'
       ? '-2Hz'
       : voiceName === 'Fenrir'
-        ? '+6Hz'
-        : '+12Hz';
+        ? '+2Hz'
+        : '+4Hz';
   const rate = isLumiVoice
     ? isSindhi
-      ? '+18%'
-      : '+22%'
+      ? '+4%'
+      : isSouthAsian
+        ? '+6%'
+        : '+5%'
     : isSindhi
-      ? '+14%'
-      : '+15%';
-  const volume = isLumiVoice ? '+12%' : '+10%';
+      ? '+2%'
+      : '+4%';
+  const volume = isLumiVoice ? '+6%' : '+4%';
 
   const chunks = splitTextIntoChunks(spokenText, 1200);
   if (chunks.length === 0) return null;
 
   const synthesizeAllWithVoice = async (edgeVoice: string): Promise<Buffer> => {
+    const voiceLang = edgeVoice.includes('(ur-IN,')
+      ? 'ur-IN'
+      : edgeVoice.includes('(ur-PK,')
+        ? 'ur-PK'
+        : xmlLang;
     const buffers: Buffer[] = [];
     for (let i = 0; i < chunks.length; i += 2) {
       const batch = chunks.slice(i, i + 2);
       const batchBufs = await Promise.all(
-        batch.map((chunk) => synthesizeEdgeChunk(edgeVoice, pitch, rate, volume, chunk, 6500))
+        batch.map((chunk) => synthesizeEdgeChunk(edgeVoice, voiceLang, pitch, rate, volume, chunk, 7500))
       );
       buffers.push(...batchBufs);
     }
@@ -769,13 +802,19 @@ export async function synthesizeEdgeNeuralTts(options: {
   }
 
   if (mp3.length < 128) return null;
-  const shortTag = usedVoice.includes('SalmanNeural')
-    ? 'edge-tts-salman'
-    : usedVoice.includes('GulNeural')
-      ? 'edge-tts-gul'
-      : usedVoice.includes('AvaMultilingualNeural')
-        ? 'edge-tts-ava'
-        : 'edge-tts-guy';
+  const shortTag = usedVoice.includes('AsadNeural')
+    ? 'edge-tts-asad'
+    : usedVoice.includes('UzmaNeural')
+      ? 'edge-tts-uzma'
+      : usedVoice.includes('SalmanNeural')
+        ? 'edge-tts-salman'
+        : usedVoice.includes('GulNeural')
+          ? 'edge-tts-gul'
+          : usedVoice.includes('AndrewMultilingualNeural')
+            ? 'edge-tts-andrew'
+            : usedVoice.includes('AvaMultilingualNeural')
+              ? 'edge-tts-ava'
+              : 'edge-tts-guy';
 
   return {
     audioBase64: mp3.toString('base64'),

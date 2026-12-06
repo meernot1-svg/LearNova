@@ -894,7 +894,7 @@ export function createApiApp(): express.Express {
     const hasGemini = Boolean(getGeminiKey());
     res.json({
       configured: hasOpenRouter || hasGemini,
-      provider: hasOpenRouter ? 'openrouter' : hasGemini ? 'gemini' : 'none',
+      provider: hasGemini ? 'gemini' : hasOpenRouter ? 'openrouter' : 'none',
       providers: {
         openrouter: hasOpenRouter,
         gemini: hasGemini,
@@ -1550,8 +1550,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       const voiceName = allowedVoices.has(requestedVoice) ? requestedVoice : 'Kore';
       const style =
         typeof req.body?.style === 'string' && req.body.style.trim()
-          ? req.body.style.trim().slice(0, 200)
+          ? req.body.style.trim().slice(0, 220)
           : 'Warm, clear, patient Sindhi STEM teacher explaining a complete topic aloud to a student.';
+      const requestedLang = typeof req.body?.language === 'string' ? req.body.language.trim().toLowerCase() : '';
 
       const geminiKey = getGeminiKey();
       const openRouterKey = getOpenRouterKey();
@@ -1563,7 +1564,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         const lower = mime.toLowerCase();
         const rawBuf = Buffer.from(base64Data, 'base64');
 
-        // Trim dead leading/trailing silence + apply soft-knee RMS loudness maximizer so speech starts instantly and sounds punchy
+        // Gently trim only dead silence while keeping natural breath/consonant onsets and balanced loudness
         const boostWavPcm = (wavBuf: Buffer): Buffer => {
           if (wavBuf.length <= 44 || wavBuf.subarray(0, 4).toString('ascii') !== 'RIFF') return wavBuf;
           const audioFormat = wavBuf.readUInt16LE(20);
@@ -1574,7 +1575,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           const totalSamples = Math.floor((wavBuf.length - 44) / 2);
           if (totalSamples < 100) return wavBuf;
 
-          const silenceThreshold = Math.round(0.008 * 32768);
+          const silenceThreshold = Math.round(0.002 * 32768);
           let firstActive = 0;
           while (firstActive < totalSamples && Math.abs(wavBuf.readInt16LE(44 + firstActive * 2)) < silenceThreshold) {
             firstActive++;
@@ -1583,7 +1584,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           while (lastActive > firstActive && Math.abs(wavBuf.readInt16LE(44 + lastActive * 2)) < silenceThreshold) {
             lastActive--;
           }
-          const padSamples = Math.round(sampleRate * 0.03); // 30ms crisp lead-in/out
+          const padSamples = Math.round(sampleRate * 0.075); // 75ms natural onset & release buffer
           const trimStart = firstActive < lastActive ? Math.max(0, firstActive - padSamples) : 0;
           const trimEnd = firstActive < lastActive ? Math.min(totalSamples - 1, lastActive + padSamples) : totalSamples - 1;
           const keptSamples = Math.max(100, trimEnd - trimStart + 1);
@@ -1594,7 +1595,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             sumSq += s * s;
           }
           const rms = Math.sqrt(sumSq / keptSamples);
-          const gain = rms >= 0.012 && rms < 0.27 ? Math.min(2.8, 0.28 / rms) : 1;
+          const gain = rms >= 0.012 && rms < 0.21 ? Math.min(1.9, 0.21 / rms) : 1;
 
           const pcmByteLen = keptSamples * 2;
           const out = Buffer.alloc(44 + pcmByteLen);
@@ -1652,7 +1653,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v8::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v9::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1670,21 +1671,24 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const hasArabicScript = /[\u0600-\u06FF]/.test(text);
       const isSindhiText =
-        hasArabicScript &&
-        (/[ڇڄڳٻڏٺڻڦڪ۽ڙڃڱڀٿڌڍ]/.test(text) ||
-          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي|اسان|توهان)/.test(
-            text
-          ));
-      const isRomanUrduStyle = /roman urdu/i.test(style) && !hasArabicScript;
-      const isUrduText = hasArabicScript && !isSindhiText;
+        requestedLang === 'sd' ||
+        (hasArabicScript &&
+          (/[ڇڄڳٻڏٺڻڦڪ۽ڙڃڱڀٿڌڍ]/.test(text) ||
+            /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي|اسان|توهان)/.test(
+              text
+            )));
+      const isRomanUrduStyle =
+        !hasArabicScript &&
+        (requestedLang === 'ur-latn' || /roman urdu|ur-latn/i.test(style));
+      const isUrduText = !isSindhiText && (hasArabicScript || requestedLang === 'ur');
       const effectiveStyle = isSindhiText
-        ? 'Extremely energetic, cheerful, fast-talking young Sindhi friend from Sindh speaking pure authentic Sindhi (سنڌي, NOT Urdu or Arabic). Pronounce every Sindhi consonant and vowel crisply at a brisk, lively, joyful pace with high excitement!'
+        ? 'Warm, cheerful, fluent Pakistani Sindhi friend speaking authentic natural Sindhi with clear consonants, expressive phrasing, and balanced conversational pacing.'
         : isUrduText
-          ? 'Extremely energetic, fast-talking, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright youthful pitch, joyful inflection, and zero slow pauses!'
+          ? 'Warm, cheerful, energetic 14-year-old Pakistani study bestie speaking fluent, natural conversational Urdu with clear pronunciation and smooth phrasing.'
           : isRomanUrduStyle
-            ? 'Extremely energetic, fast-talking, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright youthful pitch and zero slow pauses!'
+            ? 'Warm, cheerful, energetic 14-year-old Pakistani study bestie speaking fluent conversational Urdu/Roman Urdu with clear pronunciation and smooth phrasing.'
             : voiceName === 'Puck'
-              ? 'Extremely energetic, fast-talking, hyped teenage cartoon study bestie speaking at a brisk lively pace with bright excited inflection and zero slow pauses!'
+              ? 'Warm, cheerful, articulate 14-year-old study bestie speaking fluent natural English with expressive intonation and smooth balanced pacing.'
               : style;
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {

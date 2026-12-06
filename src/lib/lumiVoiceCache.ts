@@ -14,16 +14,19 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v8';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v9';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
-  return provider.startsWith('gemini-') || provider.startsWith('openrouter-');
+  return (
+    provider.startsWith('gemini-') ||
+    provider.startsWith('openrouter-') ||
+    provider.startsWith('edge-tts-')
+  );
 }
 
 function isSessionCacheableProvider(provider?: string): boolean {
-  if (!provider) return false;
-  return isHighQualityCloudProvider(provider) || provider.startsWith('edge-tts-');
+  return isHighQualityCloudProvider(provider);
 }
 
 function makeAudioStorageUrl(snippet: string): string {
@@ -74,7 +77,14 @@ async function writePersistentAudioCache(snippet: string, entry: LumiAudioEntry)
 }
 
 export function sanitizeLumiSpeechText(text: string, langCode: string): string {
-  const cleaned = text.replace(/[*_`#]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = text
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+    .replace(/[*_`#>|~]+/g, ' ')
+    .replace(/\s*[—–·•]+\s*/g, langCode === 'ur' || langCode === 'sd' ? '، ' : ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   if (langCode === 'sd') {
     const sdReplacements: Array<[RegExp, string]> = [
       [/\bLearNova\b/gi, 'لرن نووا'],
@@ -122,6 +132,18 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     return out.replace(/\s+/g, ' ').trim();
   }
 
+  if (langCode === 'en') {
+    return cleaned
+      .replace(/\b1v1\b/gi, 'one versus one')
+      .replace(/\bMCQs\b/g, 'M C Qs')
+      .replace(/\bMCQ\b/g, 'M C Q')
+      .replace(/\bPDF\b/g, 'P D F')
+      .replace(/\bpH\b/g, 'p H')
+      .replace(/\bXP\b/g, 'X P')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   if (langCode !== 'ur' && langCode !== 'ur-latn') return cleaned;
 
   const replacements: Array<[RegExp, string]> = [
@@ -163,7 +185,6 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/\bMistake Vault\b/gi, 'غلطیوں کا ریکارڈ'],
     [/\b60s\b/gi, 'ساٹھ سیکنڈ'],
     [/\b60\b/g, 'ساٹھ'],
-    // Replace tricky Urdu/English loanwords & choppy letter commas so TTS pronounces crisply with fast flow
     [/ایم،\s*سی،\s*کیوز/g, 'ایم سی کیوز'],
     [/ایم،\s*سی،\s*کیو/g, 'ایم سی کیو'],
     [/پی،\s*ڈی،\s*ایف/g, 'پی ڈی ایف'],
@@ -217,16 +238,19 @@ export async function fetchLumiAudioEntry(
   const snippet = text.trim().slice(0, 650);
   if (!snippet) return null;
 
-  const cached = audioCache.get(snippet);
+  const cacheKey = `${langCode || 'auto'}::${snippet}`;
+  const cached = audioCache.get(cacheKey) || audioCache.get(snippet);
   if (cached) return cached;
 
-  const existing = inFlightRequests.get(snippet);
+  const existing = inFlightRequests.get(cacheKey);
   if (existing) return existing;
 
   const pending = (async (): Promise<LumiAudioEntry | null> => {
     try {
-      const diskHit = await readPersistentAudioCache(snippet);
+      const diskHit =
+        (await readPersistentAudioCache(cacheKey)) || (await readPersistentAudioCache(snippet));
       if (diskHit) {
+        setCachedLumiAudio(cacheKey, diskHit.dataUrl, diskHit.provider);
         setCachedLumiAudio(snippet, diskHit.dataUrl, diskHit.provider);
         return diskHit;
       }
@@ -237,17 +261,18 @@ export async function fetchLumiAudioEntry(
 
       const styleHint =
         langCode === 'sd'
-          ? 'Ultra-energetic, cheerful, fast-paced youthful Pakistani Sindhi friend speaking authentic natural Sindhi with bright excitement!'
+          ? 'Warm, cheerful, fluent Pakistani Sindhi study friend speaking clear, authentic, natural Sindhi with expressive balanced pacing.'
           : langCode === 'ur-latn'
-            ? 'Ultra-energetic, upbeat, enthusiastic teenage Pakistani friend speaking lively Urdu crisply at a brisk happy pace!'
+            ? 'Warm, cheerful, fluent Pakistani teenage study friend speaking natural conversational Roman Urdu with clear pronunciation and smooth pacing.'
             : langCode === 'en'
-              ? 'Ultra-energetic, upbeat, cheerful teenage study bestie speaking with crisp bright excitement and brisk tempo!'
-              : 'Ultra-energetic, upbeat, cheerful teenage Pakistani best friend speaking lively Urdu with bright excitement and brisk tempo!';
+              ? 'Warm, cheerful, fluent teenage study bestie speaking natural conversational English with crisp articulation and balanced phrasing.'
+              : 'Warm, cheerful, fluent Pakistani teenage best friend speaking natural conversational Urdu with clear pronunciation and smooth pacing.';
 
       const res = await aiService.synthesizeVoice({
         text: snippet,
         voiceName: 'Puck',
         style: styleHint,
+        language: langCode,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
         cloudTtsCooldownUntil = Date.now() + 2 * 1000;
@@ -256,20 +281,21 @@ export async function fetchLumiAudioEntry(
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
       const entry: LumiAudioEntry = { dataUrl, provider: res.provider };
       if (isSessionCacheableProvider(res.provider)) {
+        setCachedLumiAudio(cacheKey, dataUrl, res.provider);
         setCachedLumiAudio(snippet, dataUrl, res.provider);
       }
       if (isHighQualityCloudProvider(res.provider)) {
-        void writePersistentAudioCache(snippet, entry);
+        void writePersistentAudioCache(cacheKey, entry);
       }
       return entry;
     } catch {
       return null;
     } finally {
-      inFlightRequests.delete(snippet);
+      inFlightRequests.delete(cacheKey);
     }
   })();
 
-  inFlightRequests.set(snippet, pending);
+  inFlightRequests.set(cacheKey, pending);
   return pending;
 }
 
