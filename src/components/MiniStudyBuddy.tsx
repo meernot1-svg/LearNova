@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { type AppLanguage } from '../hooks/useLanguage';
+import { type AppLanguage, useLanguage } from '../hooks/useLanguage';
 import { aiService, type BuddyCoachResult } from '../services/ai';
 import {
   LUMI_IDLE_NUDGE_URDU_TEXT,
@@ -93,8 +93,8 @@ const ENGLISH_INTERACTIVE_JOKES = [
 ];
 
 const SINDHI_INTERACTIVE_JOKES = [
-  'يار هڪ شاگرد کان سر پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر آسان هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
-  'مئٿس جي سر پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ يار وراڻيو: سائين موڊ سٺو هجي ته چار، ٽينشن هجي ته پنج! هاهاها!',
+  'يار، هڪ شاگرد کان استاد پڇيو: ٻڌاءِ زمين گول آهي يا چوڪور؟ شاگرد چيو: سائين پيپر سولو هجي ته گول، ڏکيو هجي ته چوڪور! هاهاها!',
+  'حساب جي استاد پڇيو: ٻه ۽ ٻه ڪيترا ٿيندا؟ شاگرد وراڻيو: سائين، موڊ سٺو هجي ته چار، پريشاني هجي ته پنج! هاهاها!',
 ];
 
 function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
@@ -166,126 +166,126 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
       match: (p) => p.startsWith('/mcqs'),
       ur: `${friendUr}، یہ ہمارا ایم سی کیوز جنریٹر ہے! یہاں اپنے نوٹس پیسٹ کرو یا پی ڈی ایف اور تصویر اپلوڈ کرو، یہ فوراً پریکٹس کوئز یا ٹائمر والا امتحان بنا دے گا اور غلطیوں کی وجہ بھی بتائے گا!`,
       en: `Welcome to the MCQs Generator Studio, ${friendEn}! Paste notes or upload a PDF or image to auto-generate practice quizzes or timed exams, use smart hints, and diagnose mistakes.`,
-      sd: `${friendSd}، هي اسان جو ايم سي ڪيوز جنريٽر آهي! هتي پنهنجا نوٽس لکي يا پي ڊي ايف ۽ فوٽو اپلوڊ ڪري فوري پريڪٽس يا ٽائمر وارو امتحان ٺاهي سگهين ٿو!`,
+      sd: `${friendSd}، هي اسان جو سوالن ۽ ٽيسٽن وارو اسٽوڊيو آهي! هتي پنهنجا نوٽس يا ڪتاب جو فوٽو وجهي فوري مشق ۽ امتحان تيار ڪري سگهين ٿو!`,
       roman: `${friendEn}, yeh hamara MCQs Generator Studio hai! Yahan notes paste karke ya PDF/image upload karke turant practice quiz ya timed exam bana sakte ho, hints le sakte ho aur galtiyon ka reason dekh sakte ho!`,
     },
     {
       match: (p) => p.startsWith('/learn-hub'),
       ur: `${friendUr}، یہ لرن لیب ہب ہے، یعنی تمہارا اسمارٹ اسٹڈی سینٹر! یہاں تم اپنی تیاری کا لیول دیکھ سکتے ہو، غلط فہمیاں دور کر سکتے ہو، دیسی سائنس کے تجربے اور آف لائن اسٹڈی پیک استعمال کر سکتے ہو!`,
       en: `Welcome to LearnLab Intelligence Hub, ${friendEn}! Track your AI Learning Twin mastery, catch hidden misconceptions, try local everyday science, and save offline study packs.`,
-      sd: `${friendSd}، هي لرن ليب هب آهي! هتي پنهنجو اي آءِ لرننگ ٽوئن، غلط فهمي سڃاڻپ ٽول، مقامي سائنس ۽ آف لائين اسٽڊي پيڪ استعمال ڪري سگهين ٿو!`,
+      sd: `${friendSd}، هي تنهنجو ذهين پڙهائي سينٽر آهي! هتي پنهنجي تياري جو ليول چڪاسي، غلط فهميون دور ڪري، ۽ گهر جا سائنسي تجربا سکي سگهين ٿو!`,
       roman: `${friendEn}, yeh LearnLab Intelligence Hub hai! Yahan AI Learning Twin mastery, Misconception Detector, Local Science Explorer aur Offline Study Packs sab milte hain!`,
     },
     {
       match: (p) => p.startsWith('/ai-chat'),
       ur: `${friendUr}، یہ چیٹ بوٹ لومی کی پوری کلاس ہے! یہاں کسی بھی کتاب کا مشکل سوال، فارمولا یا کانسیپٹ لکھ کر یا بول کر پوچھو اور اردو، سندھی یا انگریزی میں آسان جواب پاؤ!`,
       en: `You are inside Chatbot Lumi Tutor, ${friendEn}! Ask any tricky concept, formula, or syllabus question in Urdu, Sindhi, or English for instant guided explanations.`,
-      sd: `${friendSd}، هي چيٽ بوٽ لومي جو فل اسڪرين ٽيوٽر آهي! ڪنهن به مضمون جو ڏکيو سوال يا فارمولو هتي پڇي سولو جواب حاصل ڪر!`,
+      sd: `${friendSd}، هي لومي جو پورو ڪلاس روم آهي! هتي ڪنهن به مضمون جو ڏکيو سوال يا فارمولو پڇ، مان سولي سنڌي ۾ سمجهائيندس!`,
       roman: `${friendEn}, yeh Chatbot Lumi full-screen tutor hai! Kisi bhi subject ka mushkil sawal ya formula pooch aur aasan step-by-step jawab pao!`,
     },
     {
       match: (p) => p.startsWith('/explainer'),
       ur: `${friendUr}، یہ ہوم ورک اور اسٹیپ سالور ہے! یہاں کوئی بھی مشکل سوال لکھو یا کتاب کی تصویر ڈالو، یہ تمہیں بالکل آسان قدم بہ قدم طریقہ سمجھائے گا!`,
       en: `This is the Homework & Step Solver, ${friendEn}! Type any problem or drop a question photo to get a clean step-by-step solution you can actually understand.`,
-      sd: `${friendSd}، هي هوم ورڪ ۽ اسٽيپ سالور آهي! ڪو به ڏکيو سوال لک يا تصوير لڳاءِ، هي توکي قدم به قدم سولو حل سمجهائيندو!`,
+      sd: `${friendSd}، هي هوم ورڪ مددگار آهي! ڪو به ڏکيو سوال لک يا فوٽو موڪل، هي توکي قدم به قدم سولو حل سمجهائيندو!`,
       roman: `${friendEn}, yeh Homework & Step Solver hai! Koi bhi mushkil sawal type karo ya photo upload karo, bilkul aasan step-by-step hal mil jayega!`,
     },
     {
       match: (p) => p.startsWith('/handwritten-grader'),
       ur: `${friendUr}، یہ ہینڈ رٹن پیپر گریڈر ہے! اپنے ہاتھ سے لکھے جواب کی تصویر اپلوڈ کرو، یہ فوراً بورڈ امتحان کے حساب سے نمبر دے گا اور بتائے گا کہ کہاں بہتری کرنی ہے!`,
       en: `Welcome to the Handwritten Paper Grader, ${friendEn}! Upload a photo of your handwritten answer sheet for instant board-style rubric marks and line-by-line fixes.`,
-      sd: `${friendSd}، هي هينڊ رٽن پيپر گريڊر آهي! پنهنجي هٿ سان لکيل جواب جو فوٽو اپلوڊ ڪر، هي فوري بورڊ پيٽرن موجب مارڪون ۽ سڌارا ٻڌائيندو!`,
+      sd: `${friendSd}، هتي پنهنجي هٿ سان لکيل جواب جو فوٽو موڪل! هي فوري بورڊ امتحان وانگر نمبر ۽ غلطين جي اصلاح ٻڌائيندو!`,
       roman: `${friendEn}, yeh Handwritten Paper Grader hai! Apne haath se likhe paper ki photo daalo aur turant board-style marks aur line-by-line fixes pao!`,
     },
     {
       match: (p) => p.startsWith('/viva-examiner'),
       ur: `${friendUr}، یہ اے آئی زبانی وائیوا امتحان ہے! یہاں مائیک آن کر کے اصل زبانی امتحان دو — پروفیسر تمہاری آواز سن کر اگلا سوال پوچھے گا اور اعتماد کے ساتھ نمبر بھی دے گا!`,
       en: `Welcome to the AI Viva Voice Examiner, ${friendEn}! Practice real spoken oral exams where the examiner listens to your voice, asks follow-ups, and scores your confidence.`,
-      sd: `${friendSd}، هي اي آءِ زباني وائس امتحان روم آهي! مائيڪ آن ڪري اصل زباني امتحان ڏي، هي تنهنجو آواز ٻڌي فوري نمبر ۽ رهنمائي ڏيندو!`,
+      sd: `${friendSd}، هي زباني امتحان وارو روم آهي! مائيڪ آن ڪري زباني امتحان ڏي، هي تنهنجو آواز ٻڌي فوري نمبر ۽ رهنمائي ڏيندو!`,
       roman: `${friendEn}, yeh AI Viva Voice Examiner hai! Mic on karke real oral viva do — AI tumhari awaaz sun kar follow-up sawal aur marks dega!`,
     },
     {
       match: (p) => p.startsWith('/quiz-battle'),
       ur: `${friendUr}، یہ لائیو مقابلہ ارینا ہے! یہاں تم اپنے دوستوں کے ساتھ روم بنا کر ایم سی کیوز، امتحان یا انٹرویو موڈ میں مقابلہ کر کے جیت سکتے ہو!`,
       en: `This is the Multi-Student Compete Arena, ${friendEn}! Create or join a live room and challenge friends in MCQ Sprint, Exam, or Interview showdown modes.`,
-      sd: `${friendSd}، هي مقابلو ارينا آهي! هتي پنهنجن دوستن سان لائيو روم ٺاهي ايم سي ڪيوز، امتحان يا انٽرويو موڊ ۾ مقابلو ڪري سگهين ٿو!`,
+      sd: `${friendSd}، هي دوستن سان لائيو مقابلي وارو روم آهي! هتي گڏجي سوالن ۽ امتحان جو مزيدار مقابلو ڪري سگهين ٿو!`,
       roman: `${friendEn}, yeh Multi-Student Compete Arena hai! Doston ke saath live room bana kar MCQs, Exam ya Interview mode mein challenge karo!`,
     },
     {
       match: (p) => p.startsWith('/mock-exam'),
       ur: `${friendUr}، یہ بورڈ امتحان سمیلیٹر ہے! یہاں اصل بورڈ پیپر کی طرح ٹائمر کے ساتھ ایم سی کیوز، مختصر اور تفصیلی سوالات حل کرو اور فوراً پورا رزلٹ دیکھو!`,
       en: `Welcome to the Board Exam Simulator, ${friendEn}! Attempt full timed board-style papers with Objective, Short, and Long sections plus instant detailed grading.`,
-      sd: `${friendSd}، هي بورڊ امتحان سميليٽر آهي! اصل بورڊ پيپر وانگر ٽائمر سان پورو امتحان حل ڪر ۽ فوري مارڪون حاصل ڪر!`,
+      sd: `${friendSd}، هي اصل بورڊ امتحان وارو روم آهي! هتي وقت مقرر ڪري سڄو پيپر حل ڪر ۽ فوري نتيجو ڏس!`,
       roman: `${friendEn}, yeh Board Exam Simulator hai! Real board paper ki tarah timed Objective, Short aur Long sections solve karke turant result dekho!`,
     },
     {
       match: (p) => p.startsWith('/mind-map'),
       ur: `${friendUr}، یہ مائنڈ میپ اور لائیو ماڈل اسٹوڈیو ہے! یہاں کوئی بھی چیز لکھو جیسے ہوائی جہاز کیسے اڑتا ہے یا دل کیسے کام کرتا ہے، اور سامنے چلتا ہوا ماڈل دیکھو!`,
       en: `Welcome to Visual Mind-Map Studio, ${friendEn}! Type any concept—like how an airplane flies or how the heart pumps—and explore an interactive diagram and live simulation.`,
-      sd: `${friendSd}، هي مائينڊ ميپ ۽ سموليشن اسٽوڊيو آهي! هتي ڪو به موضوع لک، جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو، ۽ سامهون هلندڙ ماڊل ڏس!`,
+      sd: `${friendSd}، هي تصويري نقشا ۽ هلندڙ سائنسي ماڊل ٺاهڻ جو اسٽوڊيو آهي! ڪو به موضوع لک، جهڙوڪ هوائي جهاز ڪيئن اڏامي ٿو، ۽ سامهون لائيو ماڊل ڏس!`,
       roman: `${friendEn}, yeh Visual Mind-Map Studio hai! Kuch bhi likho jaise airplane kaise urta hai aur saamne interactive mind map aur live simulation dekho!`,
     },
     {
       match: (p) => p.startsWith('/sindhi-voice-explainer'),
       ur: `${friendUr}، یہ سندھی وائس ایکسپلینر ہے! یہاں کوئی بھی ٹاپک لکھو اور میٹھی قدرتی سندھی آواز میں آسان مثالوں کے ساتھ پورا سبق سنو!`,
       en: `Welcome to the Sindhi Voice Explainer, ${friendEn}! Enter any topic to hear clear, natural Sindhi audio explanations with relatable everyday examples.`,
-      sd: `${friendSd}، هي سنڌي وائس ايڪسپلنر آهي! ڪو به موضوع لک ۽ مٺي قدرتي سنڌي آواز ۾ سولي سمجهاڻي ۽ مثال ٻڌ!`,
+      sd: `${friendSd}، هي تنهنجو خاص سنڌي آواز استاد آهي! ڪو به موضوع لک ۽ مٺي قدرتي سنڌي آواز ۾ سولين مثالن سان پورو سبق ٻڌ!`,
       roman: `${friendEn}, yeh Sindhi Voice Explainer hai! Koi bhi topic daalo aur pyari natural Sindhi awaaz mein examples ke saath samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/biology'),
       ur: `${friendUr}، یہ بائیولوجی تھری ڈی لیب ہے! یہاں انسانی اعضاء اور خلیے تھری ڈی میں گھما کر دیکھو، تجربے کرو اور فارمولا اسٹوڈیو استعمال کرو!`,
       en: `Welcome to Biolab Atlas & Wet Lab, ${friendEn}! Spin 3D cells and human organs, dissect interactive layers, and run virtual biology experiments.`,
-      sd: `${friendSd}، هي بايولوجي ٿري ڊي ايٽلس ۽ ليبارٽري آهي! هتي انساني عضوا ۽ سيل ٿري ڊي ۾ گھمائي ڏس ۽ ورچوئل تجربا ڪر!`,
+      sd: `${friendSd}، هي بايولوجي جي ليبارٽري آهي! هتي انساني عضوا ۽ سيل گھمائي ڏس ۽ سائنسي تجربا ڪر!`,
       roman: `${friendEn}, yeh Biology 3D Atlas & Wet Lab hai! 3D human organs aur cells ghooma kar dekho aur live biology experiments chalao!`,
     },
     {
       match: (p) => p.startsWith('/subject/physics'),
       ur: `${friendUr}، یہ فزکس ورچوئل لیب اور فارمولا اسٹوڈیو ہے! یہاں پینڈولم، روشنی اور قوت کے سلائیڈرز چلا کر لائیو تجربے دیکھو اور فارمولے حل کرو!`,
       en: `Welcome to Physics Virtual Lab & Formula Studio, ${friendEn}! Adjust sliders for motion, optics, pendulum, and waves to see live physics simulations and derivations.`,
-      sd: `${friendSd}، هي فزڪس ورچوئل ليبارٽري ۽ فارمولا اسٽوڊيو آهي! هتي سلائيڊر هلائي پينڊولم، روشني ۽ سرڪٽ جا لائيو تجربا ڪر!`,
+      sd: `${friendSd}، هي فزڪس جي ليبارٽري آهي! هتي بٽڻ هلائي پينڊولم، روشني ۽ طاقت جا لائيو تجربا ڪري ڏس!`,
       roman: `${friendEn}, yeh Physics Virtual Lab & Formula Studio hai! Sliders chala kar pendulum, optics aur forces ke live simulations dekho aur formulas solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/chemistry'),
       ur: `${friendUr}، یہ کیمسٹری ورچوئل لیب ہے! یہاں بیکر، ٹائٹریشن، پی ایچ ٹیسٹ اور کیمیائی تجربے بالکل محفوظ طریقے سے اسکرین پر کر کے دیکھو!`,
       en: `Welcome to Chemistry Virtual Lab & Formula Studio, ${friendEn}! Mix reagents, run safe titrations and pH tests, and explore reactions interactively.`,
-      sd: `${friendSd}، هي ڪيمسٽري ورچوئل ليبارٽري آهي! هتي ٽائٽريشن، پي ايچ ٽيسٽ ۽ ڪيميائي عمل محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
+      sd: `${friendSd}، هي ڪيمسٽري جي ليبارٽري آهي! هتي محلول ملائي، رنگن جي تبديلي ۽ کيميائي تجربا محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
       roman: `${friendEn}, yeh Chemistry Virtual Lab hai! Yahan safe virtual titrations, pH tests aur chemical reactions screen par karke dekho!`,
     },
     {
       match: (p) => p.startsWith('/subject/math'),
       ur: `${friendUr}، یہ ریاضی اور گراف لیب ہے! یہاں مساواتوں کے لائیو گراف بناؤ، جیومیٹری اینگلز چیک کرو اور فارمولا اسٹوڈیو میں سوال حل کرو!`,
       en: `Welcome to the Math Studio & Formula Lab, ${friendEn}! Plot live graphs, test geometry angles, and step through equations visually.`,
-      sd: `${friendSd}، هي رياضي اسٽوڊيو ۽ گراف ليبارٽري آهي! هتي لائيو گراف ٺاهي، جاميٽري ۽ فارمولا سولائي سان حل ڪر!`,
+      sd: `${friendSd}، هي رياضي جو اسٽوڊيو آهي! هتي لائيو گراف ٺاهي، جاميٽري ۽ حساب جا سوال سولائي سان حل ڪر!`,
       roman: `${friendEn}, yeh Math Studio & Formula Lab hai! Yahan live graphs plot karo, geometry dekho aur formulas aasani se solve karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/computer'),
       ur: `${friendUr}، یہ کمپیوٹر سائنس لیب ہے! یہاں تم لاجک گیٹس جوڑ کر، بائنری سگنلز ٹیسٹ کر کے اور کوڈ اسٹیپ بائی اسٹیپ چلا کر سیکھ سکتے ہو!`,
       en: `Welcome to the Computer Science Lab, ${friendEn}! Wire up interactive logic gates, flip binary inputs, and trace algorithms live.`,
-      sd: `${friendSd}، هي ڪمپيوٽر سائنس ليبارٽري آهي! هتي لاجڪ گيٽس ۽ بائنري سگنل هلائي عملي سکيا وٺ!`,
+      sd: `${friendSd}، هي ڪمپيوٽر سائنس جي ليبارٽري آهي! هتي لاجڪ گيٽس جوڙي پروگرامنگ ۽ سرڪٽ عملي طور سکي سگهين ٿو!`,
       roman: `${friendEn}, yeh Computer Science Lab hai! Yahan logic gates jor kar binary signals test karo aur algorithms live samjho!`,
     },
     {
       match: (p) => p.startsWith('/subject/electrical'),
       ur: `${friendUr}، یہ الیکٹریکل انجینئرنگ لیب ہے! یہاں وولٹیج اور کرنٹ بدل کر لائیو سرکٹ میٹر اور اوہم کا قانون تجربے سے دیکھو!`,
       en: `Welcome to the Electrical Engineering Lab, ${friendEn}! Tune voltage, resistance, and circuit components to watch live meter readings and Ohm's law in action.`,
-      sd: `${friendSd}، هي اليڪٽريڪل انجنيئرنگ ليبارٽري آهي! هتي وولٽيج ۽ ريزسٽنس بدلائي لائيو سرڪٽ ريڊنگز ڏس!`,
+      sd: `${friendSd}، هي بجلي ۽ سرڪٽ جي ليبارٽري آهي! هتي وولٽيج ۽ مزاحمت بدلائي لائيو ميٽر جي ريڊنگ ڏس!`,
       roman: `${friendEn}, yeh Electrical Engineering Lab hai! Voltage aur resistance badal kar live circuit meters aur Ohm's law check karo!`,
     },
     {
       match: (p) => p.startsWith('/subject/'),
       ur: `${friendUr}، یہ انٹرایکٹو سبجیکٹ لیب اور فارمولا اسٹوڈیو ہے! یہاں سلائیڈرز چلا کر لائیو تجربے کرو اور نیچے فارمولا اسٹوڈیو سے کانسیپٹس پکے کرو!`,
       en: `Welcome to the Interactive Subject Lab & Formula Studio, ${friendEn}! Run live experiments with the sliders and master key formulas.`,
-      sd: `${friendSd}، هي انٽرايڪٽو سبجيڪٽ ليبارٽري آهي! سلائيڊر هلائي تجربا ڪر ۽ فارمولا پڪا ڪر!`,
+      sd: `${friendSd}، هي مضمون جي لائيو ليبارٽري آهي! هتي بٽڻ هلائي تجربا ڪر ۽ پنهنجو سبق پڪو ڪر!`,
       roman: `${friendEn}, yeh Interactive Subject Lab & Formula Studio hai! Sliders chala kar live experiments try karo aur formulas pukka karo!`,
     },
     {
       match: (p) => p.startsWith('/dashboard'),
-      ur: `${friendUr}، یہ تمہارا اسٹوڈنٹ ڈیش بورڈ اور اسٹڈی پلانر ہے! یہاں تم اپنے پوائنٹس، روزانہ اسٹریکس، اسٹڈی ٹائم ٹیبل، غلطیوں کا ریکارڈ اور ٹیچر کے نوٹس دیکھ سکتے ہو!`,
+      ur: `${friendUr}، یہ تمہارا اسٹوڈنٽ ڈیش بورڈ اور اسٹڈی پلانر ہے! یہاں تم اپنے پوائنٹس، روزانہ اسٹریکس، اسٹڈی ٹائم ٹیبل، غلطیوں کا ریکارڈ اور ٹیچر کے نوٹس دیکھ سکتے ہو!`,
       en: `Welcome back to your Student Dashboard, ${friendEn}! Check your XP, study streak, Study Planner schedule, Mistake Vault, and mentor-shared materials here.`,
-      sd: `${friendSd}، هي تنهنجو اسٽوڊنٽ ڊيش بورڊ آهي! هتي پنهنجو ايڪس پي، اسٽڊي پلانر، غلطين جو رڪارڊ ۽ استادن جا نوٽس ڏسي سگهين ٿو!`,
+      sd: `${friendSd}، هي تنهنجو پنهنجو ڊيش بورڊ آهي! هتي پنهنجا پوائنٽس، روزانو پڙهائي رڪارڊ، ٽائيم ٽيبل ۽ استادن جا نوٽس ڏسي سگهين ٿو!`,
       roman: `${friendEn}, yeh tumhara Student Dashboard hai! Yahan XP, daily streak, Study Planner, Mistake Vault aur mentor ke shared notes sab milte hain!`,
     },
   ];
@@ -307,8 +307,8 @@ const IDLE_STUDY_NUDGE_DISPLAY: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]>
     'ہیلو یار! کتاب اور لیب انتظار کر رہے ہیں، وہ پڑھائی کرو جلدی!',
   ],
   sd: [
-    'اڙي يار! او پڙهائي ڪريو جلدي! اسڪرين ڇڏي ڪيڏانهن هليا ويا؟',
-    'او يار! 60 سيڪنڊ گذري ويا — او پڙهائي ڪريو جلدي!',
+    'اڙي يار! جلدي پڙهائي ڪر! اسڪرين ڇڏي ڪيڏانهن هليو وئين؟',
+    'او يار! سٺ سيڪنڊ گذري ويا — جلدي پڙهائي تي ڌيان ڏي!',
   ],
   en: [
     'Oye! Wo padhai karu jaldi! You have been away from the screen for 60s — let us get back to studying!',
@@ -327,8 +327,8 @@ const IDLE_STUDY_NUDGE_SPEECH: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> 
     'اوئے یار! کہاں غائب ہو؟ وہ پڑھائی کرو جلدی!',
   ],
   sd: [
-    'اڙي يار! او پڙهائي ڪريو جلدی!',
-    'او يار! او پڙهائي ڪريو جلدي!',
+    'اڙي يار! جلدي پڙهائي ڪر!',
+    'او يار! جلدي پڙهائي شروع ڪر!',
   ],
   en: [
     'اوئے! وہ پڑھائی کرو جلدی!',
@@ -610,6 +610,7 @@ function RobotAvatar({
 
 export default function MiniStudyBuddy() {
   const { user, profile } = useAuth();
+  const { language: appLanguage } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -628,6 +629,18 @@ export default function MiniStudyBuddy() {
     } catch {}
     return 'ur';
   });
+
+  // Sync Lumi's language whenever the user actively changes the global Header/Settings language
+  const prevAppLangRef = useRef<AppLanguage>(appLanguage);
+  useEffect(() => {
+    if (prevAppLangRef.current !== appLanguage) {
+      prevAppLangRef.current = appLanguage;
+      setBuddyLang(appLanguage);
+      try {
+        localStorage.setItem(BUDDY_LANG_STORAGE_KEY, appLanguage);
+      } catch {}
+    }
+  }, [appLanguage]);
 
   const displayName = profile?.displayName || user?.displayName || '';
   const initialGreetingRef = useRef<string>(buildGreeting(buddyLang, displayName));
@@ -1059,7 +1072,7 @@ export default function MiniStudyBuddy() {
       const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
       const audio = new Audio(playableUrl);
       audio.preload = 'auto';
-      audio.playbackRate = provider === 'google-translate-tts' ? 1.15 : langCode === 'sd' ? 1.1 : 1.07;
+      audio.playbackRate = provider === 'google-translate-tts' ? 1.15 : langCode === 'sd' ? 1.09 : 1.08;
       audio.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
       audioElRef.current = audio;
       if (isBlob) {

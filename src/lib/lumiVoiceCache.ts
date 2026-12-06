@@ -14,7 +14,7 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v5';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v6';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
@@ -87,18 +87,21 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
       [/\bXP\b/g, 'پوائنٽس'],
       [/\bpH\b/g, 'پي ايچ'],
       [/\b3D\b/gi, 'ٿري ڊي'],
-      [/\bAI\b/g, 'اے آئي'],
+      [/\bAI\b/g, 'اي آءِ'],
       [/هينڊ\s*رٽن/g, 'هٿ سان لکيل'],
-      [/ايڪسپل[يِ]*نر/g, 'وائس گائيڊ'],
+      [/ايڪسپل[يِ]*نر/g, 'وائس استاد'],
       [/انٽرايڪٽو/g, 'لائيو'],
       [/مقابلو\s*ارينا/g, 'مقابلي وارو روم'],
       [/ارينا/g, 'روم'],
-      [/سميليٽر/g, 'سِميوليٽر'],
+      [/سميليٽر/g, 'عملي ماڊل'],
       [/سموليشن/g, 'لائيو ماڊل'],
       [/ٽائٽريشن/g, 'کيميائي ٽيسٽ'],
       [/ايڪس\s*پي/g, 'پوائنٽس'],
-      [/اي\s*آءِ/g, 'اے آئي'],
       [/اسٽريڪس?/g, 'روزانو رڪارڊ'],
+      [/پريڪٽس/g, 'مشق'],
+      [/اسمارٽ/g, 'ذهين'],
+      [/ورچوئل/g, 'اسڪرين'],
+      [/سلائيڊر/g, 'بٽڻ'],
       [/\b60s\b/gi, 'سٺ سيڪنڊ'],
       [/\b60\b/g, 'سٺ'],
       [/هاهاها/g, 'هاهاها!'],
@@ -226,10 +229,10 @@ export async function fetchLumiAudioEntry(
 
       const styleHint =
         langCode === 'sd'
-          ? 'Excited, fast-talking, cheerful 14-year-old Pakistani Sindhi best friend speaking brisk natural Sindhi with bright energy and zero slow pauses.'
+          ? 'High-energy, cheerful Pakistani Sindhi young friend speaking authentic natural Sindhi fluently with bright excitement.'
           : langCode === 'ur-latn'
-            ? 'Excited, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp Roman Urdu with bright upbeat energy and zero slow pauses.'
-            : 'Excited, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp native pronunciation with bright upbeat energy and zero slow pauses.';
+            ? 'Super energetic, upbeat, cheerful Pakistani teenage friend speaking lively Pakistani Urdu with bright excitement!'
+            : 'Super energetic, upbeat, cheerful 14-year-old Pakistani best friend speaking with bright excitement and lively pace!';
 
       const res = await aiService.synthesizeVoice({
         text: snippet,
@@ -237,13 +240,15 @@ export async function fetchLumiAudioEntry(
         style: styleHint,
       });
       if (res.fallbackMode === 'browser-tts' || !res.audioBase64) {
-        cloudTtsCooldownUntil = Date.now() + 15 * 1000;
+        cloudTtsCooldownUntil = Date.now() + 4 * 1000;
         return null;
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
       const entry: LumiAudioEntry = { dataUrl, provider: res.provider };
-      setCachedLumiAudio(snippet, dataUrl, res.provider);
-      void writePersistentAudioCache(snippet, entry);
+      if (isHighQualityCloudProvider(res.provider)) {
+        setCachedLumiAudio(snippet, dataUrl, res.provider);
+        void writePersistentAudioCache(snippet, entry);
+      }
       return entry;
     } catch {
       return null;
@@ -265,14 +270,7 @@ export async function fetchLumiAudioDataUrl(
 }
 
 export function preloadLumiWelcomeVoice(): Promise<string | null> {
-  const welcomePromise = fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur'), 'ur');
-  // Pre-warm the 60s inactivity nudge only after the welcome voice finishes loading to avoid burst 429 limits
-  void welcomePromise.then(() => {
-    window.setTimeout(() => {
-      void fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_IDLE_NUDGE_URDU_TEXT, 'ur'), 'ur');
-    }, 1500);
-  });
-  return welcomePromise;
+  return fetchLumiAudioDataUrl(sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur'), 'ur');
 }
 
 let activeQueueToken = 0;

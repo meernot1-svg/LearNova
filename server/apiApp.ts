@@ -1562,10 +1562,38 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         const mime = String(rawMimeType || 'audio/wav').trim();
         const lower = mime.toLowerCase();
         const rawBuf = Buffer.from(base64Data, 'base64');
+
+        // Clean Int16 PCM loudness normalization so voices sound crisp, forward, and energetic (no distortion)
+        const boostWavPcm = (wavBuf: Buffer): Buffer => {
+          if (wavBuf.length <= 44 || wavBuf.subarray(0, 4).toString('ascii') !== 'RIFF') return wavBuf;
+          // Verify PCM format (audioFormat === 1, bitsPerSample === 16)
+          const audioFormat = wavBuf.readUInt16LE(20);
+          const bitsPerSample = wavBuf.readUInt16LE(34);
+          if (audioFormat !== 1 || bitsPerSample !== 16) return wavBuf;
+
+          let peak = 0;
+          for (let i = 44; i + 1 < wavBuf.length; i += 2) {
+            const sample = Math.abs(wavBuf.readInt16LE(i));
+            if (sample > peak) peak = sample;
+          }
+          if (peak < 800 || peak >= 28500) return wavBuf;
+
+          const gain = Math.min(2.15, 29000 / peak);
+          if (gain <= 1.06) return wavBuf;
+
+          const out = Buffer.from(wavBuf);
+          for (let i = 44; i + 1 < out.length; i += 2) {
+            const scaled = Math.round(out.readInt16LE(i) * gain);
+            out.writeInt16LE(Math.max(-32767, Math.min(32767, scaled)), i);
+          }
+          return out;
+        };
+
         // Never double-wrap a buffer that already carries a complete RIFF/WAVE header
         if (rawBuf.length >= 12 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF') {
+          const normalized = boostWavPcm(rawBuf);
           return {
-            audioBase64: base64Data,
+            audioBase64: normalized === rawBuf ? base64Data : normalized.toString('base64'),
             mimeType: 'audio/wav',
           };
         }
@@ -1586,15 +1614,16 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           header.writeUInt16LE(16, 34);
           header.write('data', 36);
           header.writeUInt32LE(rawBuf.length, 40);
+          const wavBuf = boostWavPcm(Buffer.concat([header, rawBuf]));
           return {
-            audioBase64: Buffer.concat([header, rawBuf]).toString('base64'),
+            audioBase64: wavBuf.toString('base64'),
             mimeType: 'audio/wav',
           };
         }
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v5::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v6::${voiceName}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1614,19 +1643,19 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
       const isSindhiText =
         hasArabicScript &&
         (/[ڇڄڳٻڏٺڻڦڪ۽]/.test(text) ||
-          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ)/.test(
+          /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي)/.test(
             text
           ));
       const isUrduText = hasArabicScript && !isSindhiText;
-      const pronunciationPrefix = isSindhiText
-        ? 'Excited, fast-talking, cheerful 14-year-old Pakistani Sindhi boy speaking brisk natural Sindhi with bright pitch and zero slow pauses'
+      const effectiveStyle = isSindhiText
+        ? 'High-energy, cheerful Pakistani Sindhi young friend speaking authentic, natural Sindhi from Sindh fluently at a lively upbeat pace with crisp Sindhi letters and bright warmth.'
         : isUrduText
-          ? 'Excited, fast-talking, cheerful 14-year-old Pakistani boy speaking crisp native Pakistani Urdu with bright upbeat energy and zero slow pauses'
+          ? 'Super energetic, upbeat, enthusiastic 14-year-old Pakistani best friend speaking crisp native Pakistani Urdu with lively inflection, joyful energy, and punchy pace!'
           : /roman urdu/i.test(style)
-            ? 'Excited, fast-talking, cheerful 14-year-old Pakistani boy reading Roman Urdu in crisp Pakistani Urdu accent with zero slow pauses'
+            ? 'Super energetic, upbeat, enthusiastic 14-year-old Pakistani best friend speaking crisp Pakistani Urdu with lively inflection and joyful energy!'
             : voiceName === 'Puck'
-              ? 'Excited, fast-talking, cheerful 14-year-old study buddy speaking briskly and enthusiastically with bright pitch'
-              : 'Speak clearly and warmly in the original language';
+              ? 'Super energetic, cheerful, fast-talking teenage study bestie speaking with bright excitement, lively inflection, and upbeat energy!'
+              : style;
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1642,39 +1671,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       };
 
-      // 1. Try fast Gemini 3.8 TTS models first using shared client, skipping any cooled-down failing model
+      // 1. Try Gemini 3.8 TTS models first (expressive flagship Voice Design first for Lumi / short speech; lite first for long lectures)
       if (
         geminiKey &&
         (!openRouterKey || Date.now() >= geminiAuthCooldownUntil) &&
         Date.now() >= geminiTtsRateLimitUntil
       ) {
         const ttsClient = getSharedGeminiTtsClient();
-        const liteAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
-          label: 'gemini-3.8-flash-lite-tts',
-          run: async () => {
-            const r = await withTtsTimeout(
-              ttsClient.models.generateContent({
-                model: 'gemini-3.8-flash-lite-tts',
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
-                  },
-                ],
-                config: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-                },
-              }),
-              5200,
-              'gemini-3.8-flash-lite-tts'
-            );
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
-          },
-        };
         const expressiveAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
           label: 'gemini-3.8-flash-tts',
           run: async () => {
@@ -1684,7 +1687,33 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 contents: [
                   {
                     role: 'user',
-                    parts: [{ text, speechMetadata: { style: `${pronunciationPrefix}. ${style}` } } as any],
+                    parts: [{ text, speechMetadata: { style: effectiveStyle } } as any],
+                  },
+                ],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                },
+              }),
+              8000,
+              'gemini-3.8-flash-tts'
+            );
+            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+            return part?.inlineData?.data
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+              : null;
+          },
+        };
+        const liteAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
+          label: 'gemini-3.8-flash-lite-tts',
+          run: async () => {
+            const r = await withTtsTimeout(
+              ttsClient.models.generateContent({
+                model: 'gemini-3.8-flash-lite-tts',
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [{ text, speechMetadata: { style: effectiveStyle } } as any],
                   },
                 ],
                 config: {
@@ -1693,7 +1722,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 },
               }),
               5500,
-              'gemini-3.8-flash-tts'
+              'gemini-3.8-flash-lite-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
             return part?.inlineData?.data
@@ -1707,13 +1736,13 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const r = await withTtsTimeout(
               ttsClient.models.generateContent({
                 model: 'gemini-2.5-flash-preview-tts',
-                contents: `${pronunciationPrefix}:\n\n${text}`,
+                contents: `${effectiveStyle}:\n\n${text}`,
                 config: {
                   responseModalities: ['AUDIO'],
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 },
               }),
-              6000,
+              6500,
               'gemini-2.5-flash-preview-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1723,7 +1752,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           },
         };
 
-        const geminiTtsModels = [liteAttempt, expressiveAttempt, previewAttempt];
+        const preferExpressive = voiceName === 'Puck' || text.length <= 900;
+        const geminiTtsModels = preferExpressive
+          ? [expressiveAttempt, liteAttempt, previewAttempt]
+          : [liteAttempt, expressiveAttempt, previewAttempt];
 
         const nowMs = Date.now();
         let geminiQuotaHits = 0;
@@ -1745,14 +1777,15 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(`${attempt.label}: empty audio payload`);
           } catch (e) {
             if (isGeminiAuthFailure(e)) {
-              geminiAuthCooldownUntil = Date.now() + 10 * 60 * 1000;
+              geminiAuthCooldownUntil = Date.now() + 2 * 60 * 1000;
               errors.push(`${attempt.label}: ${e instanceof Error ? e.message : String(e)}`);
               break;
             }
             const errMsg = e instanceof Error ? e.message : String(e);
             if (/429|RESOURCE_EXHAUSTED|exceeded your current quota/i.test(errMsg)) {
               geminiQuotaHits += 1;
-              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 60 * 1000);
+              // Brief 5s per-model cooldown so fallback models step in without locking out Gemini for a full minute
+              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 5000);
               errors.push(`${attempt.label}: ${errMsg}`);
               continue;
             }
@@ -1763,7 +1796,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           }
         }
         if (geminiQuotaHits >= geminiTtsModels.length) {
-          geminiTtsRateLimitUntil = Date.now() + 60 * 1000;
+          geminiTtsRateLimitUntil = Date.now() + 4000;
         }
       }
 
@@ -1809,7 +1842,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                 messages: [
                   {
                     role: 'system',
-                    content: `You are a verbatim Text-to-Speech synthesizer. ${pronunciationPrefix}. Read ONLY the exact user text word-for-word with zero extra commentary.`,
+                    content: `You are a verbatim Text-to-Speech synthesizer. ${effectiveStyle}. Read ONLY the exact user text word-for-word with zero extra commentary.`,
                   },
                   {
                     role: 'user',
@@ -1863,6 +1896,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         mimeType: string;
         voiceName: string;
         provider: string;
+        fallbackDetail?: string;
       } | null> => {
         const tl = isUrduText || isSindhiText || /roman urdu/i.test(style) ? 'ur' : 'en';
         let ttsInput = text.replace(/\s+/g, ' ').trim();
@@ -1977,6 +2011,9 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           mimeType: 'audio/mpeg',
           voiceName,
           provider: 'google-translate-tts',
+          fallbackDetail: errors.length
+            ? redactSensitiveTokens(errors.slice(0, 2).join(' | ')).slice(0, 200)
+            : undefined,
         };
       };
 
