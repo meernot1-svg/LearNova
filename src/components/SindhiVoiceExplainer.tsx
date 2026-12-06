@@ -225,7 +225,7 @@ export default function SindhiVoiceExplainer() {
   const [questionInput, setQuestionInput] = useState('');
   const [subject, setSubject] = useState('General Science');
   const [grade, setGrade] = useState('Class 9–10');
-  const [voiceName, setVoiceName] = useState<VoiceChoice>('Kore');
+  const [voiceName, setVoiceName] = useState<VoiceChoice>('Puck');
   const [autoPlayVoice, setAutoPlayVoice] = useState(true);
   const [voiceInputMode, setVoiceInputMode] = useState<VoiceInputMode>(
     hasWebSpeechSTT ? 'web-speech' : 'audio-clip'
@@ -465,6 +465,8 @@ export default function SindhiVoiceExplainer() {
       const tts = await aiService.synthesizeVoice({
         text: result.spokenScript,
         voiceName: chosenVoice,
+        style:
+          'Energetic, warm, bright Pakistani Sindhi STEM teacher speaking natural authentic Sindhi crisply at an upbeat encouraging pace.',
       });
 
       if (tts.fallbackMode === 'browser-tts' || !tts.audioBase64) {

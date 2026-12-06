@@ -236,7 +236,7 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
       match: (p) => p.startsWith('/subject/biology'),
       ur: `${friendUr}، یہ بائیولوجی تھری ڈی لیب ہے! یہاں انسانی اعضاء اور خلیے تھری ڈی میں گھما کر دیکھو، تجربے کرو اور فارمولا اسٹوڈیو استعمال کرو!`,
       en: `Welcome to Biolab Atlas & Wet Lab, ${friendEn}! Spin 3D cells and human organs, dissect interactive layers, and run virtual biology experiments.`,
-      sd: `${friendSd}، هي بايولوجي جي ليبارٽري آهي! هتي انساني عضوا ۽ سيل گھمائي ڏس ۽ سائنسي تجربا ڪر!`,
+      sd: `${friendSd}، هي بائيو لاجي جي ليبارٽري آهي! هتي انساني عضوا ۽ سيل گھمائي ڏس ۽ سائنسي تجربا ڪر!`,
       roman: `${friendEn}, yeh Biology 3D Atlas & Wet Lab hai! 3D human organs aur cells ghooma kar dekho aur live biology experiments chalao!`,
     },
     {
@@ -250,7 +250,7 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
       match: (p) => p.startsWith('/subject/chemistry'),
       ur: `${friendUr}، یہ کیمسٹری ورچوئل لیب ہے! یہاں بیکر، ٹائٹریشن، پی ایچ ٹیسٹ اور کیمیائی تجربے بالکل محفوظ طریقے سے اسکرین پر کر کے دیکھو!`,
       en: `Welcome to Chemistry Virtual Lab & Formula Studio, ${friendEn}! Mix reagents, run safe titrations and pH tests, and explore reactions interactively.`,
-      sd: `${friendSd}، هي ڪيمسٽري جي ليبارٽري آهي! هتي محلول ملائي، رنگن جي تبديلي ۽ کيميائي تجربا محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
+      sd: `${friendSd}، هي ڪيمسٽري جي ليبارٽري آهي! هتي محلول ملائي، رنگن جي تبديلي ۽ ڪيميائي تجربا محفوظ طريقي سان اسڪرين تي ڪري ڏس!`,
       roman: `${friendEn}, yeh Chemistry Virtual Lab hai! Yahan safe virtual titrations, pH tests aur chemical reactions screen par karke dekho!`,
     },
     {
@@ -1072,7 +1072,14 @@ export default function MiniStudyBuddy() {
       const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
       const audio = new Audio(playableUrl);
       audio.preload = 'auto';
-      audio.playbackRate = provider === 'google-translate-tts' ? 1.18 : langCode === 'sd' ? 1.14 : 1.16;
+      const isEdge = typeof provider === 'string' && provider.startsWith('edge-tts-');
+      audio.playbackRate = isEdge
+        ? 1.04
+        : provider === 'google-translate-tts'
+          ? 1.24
+          : langCode === 'sd'
+            ? 1.18
+            : 1.22;
       audio.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
       audioElRef.current = audio;
       if (isBlob) {
@@ -2118,6 +2125,17 @@ export default function MiniStudyBuddy() {
     } catch {}
     setStatusError(null);
     const nextGreeting = buildGreeting(nextLang, displayName);
+    const speechLang: AppLanguage = nextLang === 'ur-latn' ? 'ur' : nextLang;
+    const speechStudentName =
+      (speechLang === 'ur' || speechLang === 'sd') && /[A-Za-z]/.test(displayName)
+        ? ''
+        : displayName;
+    const spokenGreeting =
+      nextLang === 'ur-latn'
+        ? buildGreeting('ur', speechStudentName)
+        : speechStudentName === displayName
+          ? nextGreeting
+          : buildGreeting(speechLang, speechStudentName);
     const revealLangGreeting = () => {
       setMessages((prev) => [
         ...prev.slice(-12),
@@ -2130,7 +2148,7 @@ export default function MiniStudyBuddy() {
       setRobotMood('happy');
     };
     if (autoSpeak) {
-      void speakText(nextGreeting, nextLang, false, undefined, undefined, revealLangGreeting);
+      void speakText(spokenGreeting, speechLang, false, undefined, undefined, revealLangGreeting);
     } else {
       revealLangGreeting();
     }

@@ -2,6 +2,11 @@ import 'dotenv/config';
 import express from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import {
+  romanUrduToUrduPhonetic,
+  sindhiToUrduPhonetic,
+  synthesizeEdgeNeuralTts,
+} from './edgeNeuralTts.js';
 
 const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash-lite';
 const PAID_OPENROUTER_MODELS = [
@@ -1550,11 +1555,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const geminiKey = getGeminiKey();
       const openRouterKey = getOpenRouterKey();
-      if (!geminiKey && !openRouterKey) {
-        return res.status(503).json({
-          error: 'AI API key is not configured. Add OPENROUTER_API_KEY or GEMINI_API_KEY in Settings > Secrets.',
-        });
-      }
 
       const errors: string[] = [];
 
@@ -1563,34 +1563,57 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         const lower = mime.toLowerCase();
         const rawBuf = Buffer.from(base64Data, 'base64');
 
-        // Soft-knee RMS loudness maximizer so spoken voices sound punchy, forward, and energetic without clipping
+        // Trim dead leading/trailing silence + apply soft-knee RMS loudness maximizer so speech starts instantly and sounds punchy
         const boostWavPcm = (wavBuf: Buffer): Buffer => {
           if (wavBuf.length <= 44 || wavBuf.subarray(0, 4).toString('ascii') !== 'RIFF') return wavBuf;
           const audioFormat = wavBuf.readUInt16LE(20);
           const bitsPerSample = wavBuf.readUInt16LE(34);
+          const sampleRate = wavBuf.readUInt32LE(24) || 24000;
           if (audioFormat !== 1 || bitsPerSample !== 16) return wavBuf;
 
+          const totalSamples = Math.floor((wavBuf.length - 44) / 2);
+          if (totalSamples < 100) return wavBuf;
+
+          const silenceThreshold = Math.round(0.008 * 32768);
+          let firstActive = 0;
+          while (firstActive < totalSamples && Math.abs(wavBuf.readInt16LE(44 + firstActive * 2)) < silenceThreshold) {
+            firstActive++;
+          }
+          let lastActive = totalSamples - 1;
+          while (lastActive > firstActive && Math.abs(wavBuf.readInt16LE(44 + lastActive * 2)) < silenceThreshold) {
+            lastActive--;
+          }
+          const padSamples = Math.round(sampleRate * 0.03); // 30ms crisp lead-in/out
+          const trimStart = firstActive < lastActive ? Math.max(0, firstActive - padSamples) : 0;
+          const trimEnd = firstActive < lastActive ? Math.min(totalSamples - 1, lastActive + padSamples) : totalSamples - 1;
+          const keptSamples = Math.max(100, trimEnd - trimStart + 1);
+
           let sumSq = 0;
-          const sampleCount = Math.floor((wavBuf.length - 44) / 2);
-          if (sampleCount < 100) return wavBuf;
-          for (let i = 44; i + 1 < wavBuf.length; i += 2) {
-            const s = wavBuf.readInt16LE(i) / 32768;
+          for (let sIdx = trimStart; sIdx <= trimEnd; sIdx++) {
+            const s = wavBuf.readInt16LE(44 + sIdx * 2) / 32768;
             sumSq += s * s;
           }
-          const rms = Math.sqrt(sumSq / sampleCount);
-          if (rms < 0.012 || rms >= 0.24) return wavBuf;
+          const rms = Math.sqrt(sumSq / keptSamples);
+          const gain = rms >= 0.012 && rms < 0.27 ? Math.min(2.8, 0.28 / rms) : 1;
 
-          const gain = Math.min(2.5, 0.25 / rms);
-          if (gain <= 1.08) return wavBuf;
+          const pcmByteLen = keptSamples * 2;
+          const out = Buffer.alloc(44 + pcmByteLen);
+          wavBuf.copy(out, 0, 0, 44);
+          out.writeUInt32LE(36 + pcmByteLen, 4);
+          out.writeUInt32LE(pcmByteLen, 40);
 
-          const out = Buffer.from(wavBuf);
-          for (let i = 44; i + 1 < out.length; i += 2) {
-            const x = (out.readInt16LE(i) / 32768) * gain;
-            const limited =
-              Math.abs(x) <= 0.85
-                ? x
-                : Math.sign(x) * (0.85 + 0.14 * Math.tanh((Math.abs(x) - 0.85) / 0.14));
-            out.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(limited * 32767))), i);
+          for (let i = 0; i < keptSamples; i++) {
+            const sample = wavBuf.readInt16LE(44 + (trimStart + i) * 2);
+            if (gain <= 1.05) {
+              out.writeInt16LE(sample, 44 + i * 2);
+            } else {
+              const x = (sample / 32768) * gain;
+              const limited =
+                Math.abs(x) <= 0.86
+                  ? x
+                  : Math.sign(x) * (0.86 + 0.13 * Math.tanh((Math.abs(x) - 0.86) / 0.13));
+              out.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(limited * 32767))), 44 + i * 2);
+            }
           }
           return out;
         };
@@ -1629,7 +1652,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v7::${voiceName}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v8::${voiceName}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1637,7 +1660,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
 
       const saveTtsCache = (result: { audioBase64: string; mimeType: string; voiceName: string; provider?: string }) => {
         if (!ttsCacheKey) return;
-        if (result.provider === 'google-translate-tts') return;
+        if (!result.provider || result.provider === 'google-translate-tts') return;
         if (ttsResponseCache.size >= 250) {
           const oldestKey = ttsResponseCache.keys().next().value;
           if (oldestKey) ttsResponseCache.delete(oldestKey);
@@ -1652,15 +1675,16 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           /(سنڌي|آهي|آھي|آهيان|آھیان|ٿو|ٿا|۾|سان|تنهنجو|تُنھنجو|پنهنجو|پَنھنجو|سگهين|سَگھين|اَئين|ڏِس|ڳالهه|ٻُڌ|پڙهائي|اسان|توهان)/.test(
             text
           ));
+      const isRomanUrduStyle = /roman urdu/i.test(style) && !hasArabicScript;
       const isUrduText = hasArabicScript && !isSindhiText;
       const effectiveStyle = isSindhiText
-        ? 'Energetic, fast-talking young Sindhi friend from Sindh speaking pure Sindhi (سنڌي, NOT Urdu or Arabic). Pronounce every Sindhi word crisply at an upbeat, cheerful, lively pace with bright excitement!'
+        ? 'Extremely energetic, cheerful, fast-talking young Sindhi friend from Sindh speaking pure authentic Sindhi (سنڌي, NOT Urdu or Arabic). Pronounce every Sindhi consonant and vowel crisply at a brisk, lively, joyful pace with high excitement!'
         : isUrduText
-          ? 'Super energetic, fast-paced, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright excitement, joyful pitch, and zero slow pauses!'
-          : /roman urdu/i.test(style)
-            ? 'Super energetic, fast-paced, hyped 14-year-old Pakistani teenage best friend speaking lively Pakistani Urdu with bright excitement and zero slow pauses!'
+          ? 'Extremely energetic, fast-talking, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright youthful pitch, joyful inflection, and zero slow pauses!'
+          : isRomanUrduStyle
+            ? 'Extremely energetic, fast-talking, hyped 14-year-old Pakistani teenage best friend speaking lively native Pakistani Urdu with bright youthful pitch and zero slow pauses!'
             : voiceName === 'Puck'
-              ? 'Super energetic, fast-talking, excited teenage cartoon study buddy speaking at a brisk lively pace with bright enthusiasm and zero slow pauses!'
+              ? 'Extremely energetic, fast-talking, hyped teenage cartoon study bestie speaking at a brisk lively pace with bright excited inflection and zero slow pauses!'
               : style;
 
       const withTtsTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
@@ -1677,7 +1701,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       };
 
-      // 1. Try Gemini 3.8 TTS models first (expressive flagship Voice Design first for Lumi / short speech; lite first for long lectures)
+      // 1. Try Gemini 3.8 TTS cleanly (cap at 1-2 attempts max so we never burn 4x quota on transient 429s)
       if (
         geminiKey &&
         (!openRouterKey || Date.now() >= geminiAuthCooldownUntil) &&
@@ -1701,7 +1725,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
                   speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 },
               }),
-              8000,
+              6500,
               'gemini-3.8-flash-tts'
             );
             const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
@@ -1736,37 +1760,14 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
               : null;
           },
         };
-        const previewAttempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
-          label: 'gemini-2.5-flash-preview-tts',
-          run: async () => {
-            const r = await withTtsTimeout(
-              ttsClient.models.generateContent({
-                model: 'gemini-2.5-flash-preview-tts',
-                contents: `${effectiveStyle}:\n\n${text}`,
-                config: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
-                },
-              }),
-              6500,
-              'gemini-2.5-flash-preview-tts'
-            );
-            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-            return part?.inlineData?.data
-              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
-              : null;
-          },
-        };
 
-        const preferExpressive = voiceName === 'Puck' || text.length <= 900;
+        const preferExpressive = voiceName === 'Puck' || text.length <= 700;
         const geminiTtsModels = preferExpressive
-          ? [expressiveAttempt, liteAttempt, previewAttempt]
-          : [liteAttempt, expressiveAttempt, previewAttempt];
+          ? [expressiveAttempt, liteAttempt]
+          : [liteAttempt, expressiveAttempt];
 
         const nowMs = Date.now();
         let geminiQuotaHits = 0;
-        let sawTransientBurst = false;
-        let authAborted = false;
         for (const attempt of geminiTtsModels) {
           const skipUntil = geminiTtsModelCooldownUntil.get(attempt.label) || 0;
           if (nowMs < skipUntil) continue;
@@ -1785,7 +1786,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             errors.push(`${attempt.label}: empty audio payload`);
           } catch (e) {
             if (isGeminiAuthFailure(e)) {
-              authAborted = true;
               geminiAuthCooldownUntil = Date.now() + 2 * 60 * 1000;
               errors.push(`${attempt.label}: ${e instanceof Error ? e.message : String(e)}`);
               break;
@@ -1793,8 +1793,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
             const errMsg = e instanceof Error ? e.message : String(e);
             if (/429|RESOURCE_EXHAUSTED|exceeded your current quota|503|UNAVAILABLE/i.test(errMsg)) {
               geminiQuotaHits += 1;
-              sawTransientBurst = true;
-              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 2500);
+              geminiTtsModelCooldownUntil.set(attempt.label, Date.now() + 20000);
               errors.push(`${attempt.label}: ${errMsg}`);
               continue;
             }
@@ -1805,33 +1804,29 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           }
         }
 
-        // Single brief 1.5s retry on lite model if burst 429/503 hit before falling back
-        if (!authAborted && sawTransientBurst) {
-          await new Promise((r) => setTimeout(r, 1500));
-          try {
-            const retryResult = await liteAttempt.run();
-            if (retryResult?.audioBase64) {
-              geminiTtsModelCooldownUntil.delete(liteAttempt.label);
-              const payload = {
-                audioBase64: retryResult.audioBase64,
-                mimeType: retryResult.mimeType,
-                voiceName,
-                provider: liteAttempt.label,
-              };
-              saveTtsCache(payload);
-              return res.json(payload);
-            }
-          } catch (retryErr) {
-            errors.push(`retry-lite: ${retryErr instanceof Error ? retryErr.message : String(retryErr)}`);
-          }
-        }
-
-        if (geminiQuotaHits >= geminiTtsModels.length) {
-          geminiTtsRateLimitUntil = Date.now() + 2500;
+        if (geminiQuotaHits > 0) {
+          geminiTtsRateLimitUntil = Date.now() + 18000;
         }
       }
 
-      // 2. Fast single-shot fallback to OpenRouter audio output model (7.5s max so we fail over quickly to browser TTS)
+      // 2. High-energy Microsoft Edge Neural TTS (SalmanNeural / GuyNeural / GulNeural / AvaNeural with pitch + rate prosody & clean Sindhi/Roman phonetics)
+      try {
+        const edgePayload = await synthesizeEdgeNeuralTts({
+          text,
+          voiceName,
+          isSindhi: isSindhiText,
+          isUrdu: isUrduText,
+          isRomanUrdu: isRomanUrduStyle,
+        });
+        if (edgePayload?.audioBase64) {
+          saveTtsCache(edgePayload);
+          return res.json(edgePayload);
+        }
+      } catch (edgeErr) {
+        errors.push(`edge-tts: ${edgeErr instanceof Error ? edgeErr.message : String(edgeErr)}`);
+      }
+
+      // 3. Fast single-shot fallback to OpenRouter audio output model
       let needsBrowserTtsFallback = false;
       if (openRouterKey) {
         if (Date.now() < openRouterAudioCooldownUntil) {
@@ -1921,63 +1916,21 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         }
       }
 
-      // 3. Reliable fast server-side MP3 TTS fallback so every menu intro speaks cleanly even during Gemini 429 quota limits
+      // 4. Last-resort MP3 TTS fallback using collision-free Sindhi & Roman Urdu phonetic conversion
       const synthesizeGoogleTranslateMp3 = async (): Promise<{
         audioBase64: string;
         mimeType: string;
         voiceName: string;
         provider: string;
-        fallbackDetail?: string;
       } | null> => {
-        const tl = isUrduText || isSindhiText || /roman urdu/i.test(style) ? 'ur' : 'en';
+        const tl = isUrduText || isSindhiText || isRomanUrduStyle ? 'ur' : 'en';
         let ttsInput = text.replace(/\s+/g, ' ').trim();
         if (isSindhiText) {
-          ttsInput = ttsInput
-            .replace(/۽/g, 'اَئين')
-            .replace(/۾/g, 'مَیں')
-            .replace(/آهيان/g, 'آہیاں')
-            .replace(/آهي/g, 'آہے')
-            .replace(/اسان/g, 'اَساں')
-            .replace(/توهان/g, 'تُوہاں')
-            .replace(/منهنجو/g, 'مُہنجو')
-            .replace(/پڙهائي/g, 'پَڑھائی')
-            .replace(/هتي/g, 'ہِتے')
-            .replace(/هجي/g, 'ہُجے')
-            .replace(/ڪيئن/g, 'کِئیں')
-            .replace(/ٺاهي/g, 'ٹاہے')
-            .replace(/وٺ/g, 'وَٹھ')
-            .replace(/گڏ/g, 'گَد')
-            .replace(/\bجي\b/g, 'جے')
-            .replace(/\bتي\b/g, 'تے')
-            .replace(/\bبه\b/g, 'بِہ')
-            .replace(/\bته\b/g, 'تَہ')
-            .replace(/ڏس/g, 'دِس')
-            .replace(/ڪر/g, 'کَر')
-            .replace(/سگهين/g, 'سگھیں')
-            .replace(/سگهن/g, 'سگھن')
-            .replace(/تنهنجو/g, 'تُہنجو')
-            .replace(/پنهنجو/g, 'پَہنجو')
-            .replace(/ٿو/g, 'تھو')
-            .replace(/ٿا/g, 'تھا')
-            .replace(/ٿي/g, 'تھی')
-            .replace(/ڙ/g, 'ڑ')
-            .replace(/ڀ/g, 'بھ')
-            .replace(/ڌ/g, 'دھ')
-            .replace(/ڍ/g, 'ڈھ')
-            .replace(/ڃ/g, 'نج')
-            .replace(/ڱ/g, 'نگ')
-            .replace(/ڇ/g, 'چھ')
-            .replace(/ڄ/g, 'ج')
-            .replace(/ڳ/g, 'گ')
-            .replace(/ٻ/g, 'ب')
-            .replace(/ڏ/g, 'د')
-            .replace(/ٺ/g, 'ٹھ')
-            .replace(/ڻ/g, 'ن')
-            .replace(/ڦ/g, 'پھ')
-            .replace(/ڪ/g, 'ک')
-            .replace(/ھ/g, 'ہ');
+          ttsInput = sindhiToUrduPhonetic(ttsInput);
+        } else if (isRomanUrduStyle) {
+          ttsInput = romanUrduToUrduPhonetic(ttsInput);
         }
-        // Strip isolated Latin runs inside Urdu/Sindhi speech so TTS never shifts to English pronunciation mid-sentence
+        // Strip isolated Latin runs inside Urdu/Sindhi speech so GTTS never shifts to English pronunciation mid-sentence
         if (tl === 'ur' && hasArabicScript) {
           ttsInput = ttsInput.replace(/\b[A-Za-z0-9_]+\b/g, ' ').replace(/\s+/g, ' ').trim();
         }
@@ -2059,11 +2012,6 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           mimeType: 'audio/mpeg',
           voiceName,
           provider: 'google-translate-tts',
-          fallbackDetail: errors.length
-            ? redactSensitiveTokens(
-                errors.map((e) => e.replace(/\s+/g, ' ').slice(0, 95)).join(' || ')
-              ).slice(0, 320)
-            : undefined,
         };
       };
 
@@ -2084,9 +2032,8 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           mimeType: '',
           voiceName,
           fallbackMode: 'browser-tts',
-          fallbackDetail: redactSensitiveTokens(errors.slice(0, 3).join(' | ')).slice(0, 240),
           notice:
-            'Playing with built-in browser voice (add GEMINI_API_KEY or $0.50+ OpenRouter balance for cloud studio voice).',
+            'Playing with built-in browser voice.',
         });
       }
 

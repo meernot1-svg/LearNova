@@ -14,11 +14,16 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v7';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v8';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;
   return provider.startsWith('gemini-') || provider.startsWith('openrouter-');
+}
+
+function isSessionCacheableProvider(provider?: string): boolean {
+  if (!provider) return false;
+  return isHighQualityCloudProvider(provider) || provider.startsWith('edge-tts-');
 }
 
 function makeAudioStorageUrl(snippet: string): string {
@@ -74,7 +79,7 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     const sdReplacements: Array<[RegExp, string]> = [
       [/\bLearNova\b/gi, 'لرن نووا'],
       [/\bLumi\b/gi, 'لومي'],
-      [/\bQuizCraft\b/gi, 'کوئز ڪرافٽ'],
+      [/\bQuizCraft\b/gi, 'ڪوئز ڪرافٽ'],
       [/\bDashboard\b/gi, 'ڊيش بورڊ'],
       [/\bFormula Studio\b/gi, 'فارمولا روم'],
       [/\bPaper Grader\b/gi, 'پيپر گريڊر'],
@@ -83,6 +88,9 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
       [/\bMCQs Generator\b/gi, 'ايم سي ڪيوز جنريٽر'],
       [/\bMCQs\b/gi, 'ايم سي ڪيوز'],
       [/\bMCQ\b/gi, 'ايم سي ڪيو'],
+      [/\bPhysics\b/gi, 'فزڪس'],
+      [/\bChemistry\b/gi, 'ڪيمسٽري'],
+      [/\bBiology\b/gi, 'بائيو لاجي'],
       [/\bPDF\b/gi, 'پي ڊي ايف'],
       [/\bXP\b/g, 'پوائنٽس'],
       [/\bpH\b/g, 'پي ايچ'],
@@ -95,7 +103,7 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
       [/ارينا/g, 'روم'],
       [/سميليٽر/g, 'عملي ماڊل'],
       [/سموليشن/g, 'لائيو ماڊل'],
-      [/ٽائٽريشن/g, 'کيميائي ٽيسٽ'],
+      [/ٽائٽريشن/g, 'ڪيميائي ٽيسٽ'],
       [/ايڪس\s*پي/g, 'پوائنٽس'],
       [/اسٽريڪس?/g, 'روزانو رڪارڊ'],
       [/پريڪٽس/g, 'مشق'],
@@ -229,10 +237,12 @@ export async function fetchLumiAudioEntry(
 
       const styleHint =
         langCode === 'sd'
-          ? 'High-energy, cheerful Pakistani Sindhi young friend speaking authentic natural Sindhi fluently with bright excitement.'
+          ? 'Ultra-energetic, cheerful, fast-paced youthful Pakistani Sindhi friend speaking authentic natural Sindhi with bright excitement!'
           : langCode === 'ur-latn'
-            ? 'Super energetic, upbeat, cheerful Pakistani teenage friend speaking lively Pakistani Urdu with bright excitement!'
-            : 'Super energetic, upbeat, cheerful 14-year-old Pakistani best friend speaking with bright excitement and lively pace!';
+            ? 'Ultra-energetic, upbeat, enthusiastic teenage Pakistani friend speaking lively Urdu crisply at a brisk happy pace!'
+            : langCode === 'en'
+              ? 'Ultra-energetic, upbeat, cheerful teenage study bestie speaking with crisp bright excitement and brisk tempo!'
+              : 'Ultra-energetic, upbeat, cheerful teenage Pakistani best friend speaking lively Urdu with bright excitement and brisk tempo!';
 
       const res = await aiService.synthesizeVoice({
         text: snippet,
@@ -245,8 +255,10 @@ export async function fetchLumiAudioEntry(
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
       const entry: LumiAudioEntry = { dataUrl, provider: res.provider };
-      if (isHighQualityCloudProvider(res.provider)) {
+      if (isSessionCacheableProvider(res.provider)) {
         setCachedLumiAudio(snippet, dataUrl, res.provider);
+      }
+      if (isHighQualityCloudProvider(res.provider)) {
         void writePersistentAudioCache(snippet, entry);
       }
       return entry;
