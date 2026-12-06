@@ -1854,7 +1854,10 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         });
         if (edgePayload?.audioBase64) {
           saveTtsCache(edgePayload);
-          return res.json(edgePayload);
+          return res.json({
+            ...edgePayload,
+            ...(errors.length > 0 ? { fallbackTrace: errors.slice(0, 6).map(redactSensitiveTokens) } : {}),
+          });
         }
       } catch (edgeErr) {
         errors.push(`edge-tts: ${edgeErr instanceof Error ? edgeErr.message : String(edgeErr)}`);
