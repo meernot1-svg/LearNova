@@ -5,11 +5,21 @@ export const LUMI_WELCOME_URDU_TEXT =
 
 export const LUMI_IDLE_NUDGE_URDU_TEXT = 'اوئے! وہ پڑھائی کرو جلدی!';
 
-const audioCache = new Map<string, string>();
-const inFlightRequests = new Map<string, Promise<string | null>>();
+export interface LumiAudioEntry {
+  dataUrl: string;
+  provider?: string;
+}
+
+const audioCache = new Map<string, LumiAudioEntry>();
+const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v2';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v3';
+
+function isHighQualityCloudProvider(provider?: string): boolean {
+  if (!provider) return false;
+  return provider.startsWith('gemini-') || provider.startsWith('openrouter-');
+}
 
 function makeAudioStorageUrl(snippet: string): string {
   // Deterministic synthetic cache key URL for browser CacheStorage
@@ -22,27 +32,35 @@ function makeAudioStorageUrl(snippet: string): string {
   return `https://lumi-cache.local/${hex}-${snippet.length}`;
 }
 
-async function readPersistentAudioCache(snippet: string): Promise<string | null> {
+async function readPersistentAudioCache(snippet: string): Promise<LumiAudioEntry | null> {
   if (typeof window === 'undefined' || !('caches' in window)) return null;
   try {
     const cache = await window.caches.open(LUMI_CACHE_NAME);
     const hit = await cache.match(makeAudioStorageUrl(snippet));
     if (!hit) return null;
-    const text = await hit.text();
-    return text.startsWith('data:audio/') ? text : null;
+    const raw = await hit.text();
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw) as Partial<LumiAudioEntry>;
+      if (typeof parsed.dataUrl === 'string' && parsed.dataUrl.startsWith('data:audio/')) {
+        return { dataUrl: parsed.dataUrl, provider: parsed.provider };
+      }
+      return null;
+    }
+    return raw.startsWith('data:audio/') ? { dataUrl: raw, provider: 'gemini-cached' } : null;
   } catch {
     return null;
   }
 }
 
-async function writePersistentAudioCache(snippet: string, dataUrl: string): Promise<void> {
+async function writePersistentAudioCache(snippet: string, entry: LumiAudioEntry): Promise<void> {
   if (typeof window === 'undefined' || !('caches' in window)) return;
+  if (!isHighQualityCloudProvider(entry.provider)) return;
   try {
     const cache = await window.caches.open(LUMI_CACHE_NAME);
     await cache.put(
       makeAudioStorageUrl(snippet),
-      new Response(dataUrl, {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      new Response(JSON.stringify(entry), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
       })
     );
   } catch {
@@ -62,22 +80,22 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/\bFormula Studio\b/gi, 'فارمولا اسٹوڈیو'],
     [/\bPaper Grader\b/gi, 'پیپر گریڈر'],
     [/\bMock Exam\b/gi, 'بورڈ امتحان'],
-    [/\bBoard Exam Simulator\b/gi, 'بورڈ امتحان سمیلیٹر'],
-    [/\bViva\b/gi, 'وائیوا امتحان'],
+    [/\bBoard Exam Simulator\b/gi, 'بورڈ امتحان سِمیو لیٹر'],
+    [/\bViva\b/gi, 'وائی وا امتحان'],
     [/\bCompete\b/gi, 'مقابلہ'],
-    [/\bMCQs Generator\b/gi, 'ایم، سی، کیوز جنریٹر'],
-    [/\bMCQs\b/gi, 'ایم، سی، کیوز'],
-    [/\bMCQ\b/gi, 'ایم، سی، کیو'],
-    [/\bPDF\b/gi, 'پی، ڈی، ایف'],
-    [/\bXP\b/g, 'ایکس، پی'],
-    [/\bpH\b/g, 'پی، ایچ'],
-    [/\b3D\b/gi, 'تھری، ڈی'],
-    [/\bAC\/DC\b/gi, 'اے، سی اور ڈی، سی'],
+    [/\bMCQs Generator\b/gi, 'ایم سی کیوز جنریٹر'],
+    [/\bMCQs\b/gi, 'ایم سی کیوز'],
+    [/\bMCQ\b/gi, 'ایم سی کیو'],
+    [/\bPDF\b/gi, 'پی ڈی ایف'],
+    [/\bXP\b/g, 'پوائنٹس'],
+    [/\bpH\b/g, 'پی ایچ'],
+    [/\b3D\b/gi, 'تھری ڈی'],
+    [/\bAC\/DC\b/gi, 'اے سی اور ڈی سی'],
     [/\bAI Learning Twin\b/gi, 'اسمارٹ لرننگ ٹوئن'],
-    [/\bAI\b/g, 'اے، آئی'],
+    [/\bAI\b/g, 'اے آئی'],
     [/\bPhysics\b/gi, 'فزکس'],
     [/\bChemistry\b/gi, 'کیمسٹری'],
-    [/\bBiology\b/gi, 'بائیولوجی'],
+    [/\bBiology\b/gi, 'بایولوجی'],
     [/\bMathematics\b/gi, 'ریاضی'],
     [/\bMath\b/gi, 'ریاضی'],
     [/\bComputer Science\b/gi, 'کمپیوٹر سائنس'],
@@ -93,13 +111,26 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
     [/\bMistake Vault\b/gi, 'غلطیوں کا ریکارڈ'],
     [/\b60s\b/gi, 'ساٹھ سیکنڈ'],
     [/\b60\b/g, 'ساٹھ'],
-    // Replace tricky Urdu/English script spellings so TTS pronounces them cleanly
-    [/ایم سی کیوز/g, 'ایم، سی، کیوز'],
-    [/پی ڈی ایف/g, 'پی، ڈی، ایف'],
-    [/تھری ڈی/g, 'تھری، ڈی'],
-    [/اے آئی/g, 'اے، آئی'],
-    [/پی ایچ/g, 'پی، ایچ'],
-    [/ایکس پی/g, 'ایکس، پی'],
+    // Replace tricky Urdu/English loanwords & choppy letter commas so TTS pronounces crisply with fast flow
+    [/ایم،\s*سی،\s*کیوز/g, 'ایم سی کیوز'],
+    [/ایم،\s*سی،\s*کیو/g, 'ایم سی کیو'],
+    [/پی،\s*ڈی،\s*ایف/g, 'پی ڈی ایف'],
+    [/تھری،\s*ڈی/g, 'تھری ڈی'],
+    [/اے،\s*آئی/g, 'اے آئی'],
+    [/پی،\s*ایچ/g, 'پی ایچ'],
+    [/ایکس،\s*پی|ایکس\s+پی/g, 'پوائنٹس'],
+    [/ہینڈ\s*رٹن/g, 'ہاتھ سے لکھے'],
+    [/وائیوا/g, 'وائی وا'],
+    [/سمیلیٹر/g, 'سِمیو لیٹر'],
+    [/بائیولوجی/g, 'بایولوجی'],
+    [/انٹرایکٹو/g, 'لائیو'],
+    [/مقابلہ\s+ارینا/g, 'مقابلہ روم'],
+    [/ارینا/g, 'روم'],
+    [/ٹائٹریشن/g, 'کیمیائی ٹیسٹ'],
+    [/ایکسپلینر/g, 'وائس گائیڈ'],
+    [/اسٹریکس/g, 'ڈیلی ریکارڈ'],
+    [/اینگلز/g, 'زاویے'],
+    [/اسٹیپ بائی اسٹیپ/g, 'قدم بہ قدم'],
     [/اسٹڈی بیسٹ فرینڈ/g, 'پکا اسٹڈی دوست'],
   ];
 
@@ -107,26 +138,30 @@ export function sanitizeLumiSpeechText(text: string, langCode: string): string {
   for (const [pattern, replacement] of replacements) {
     out = out.replace(pattern, replacement);
   }
-  return out;
+  return out.replace(/\s+/g, ' ').trim();
 }
 
-export function getCachedLumiAudio(key: string): string | undefined {
+export function getCachedLumiAudioEntry(key: string): LumiAudioEntry | undefined {
   return audioCache.get(key);
 }
 
-export function setCachedLumiAudio(key: string, dataUrl: string): void {
+export function getCachedLumiAudio(key: string): string | undefined {
+  return audioCache.get(key)?.dataUrl;
+}
+
+export function setCachedLumiAudio(key: string, dataUrl: string, provider?: string): void {
   if (!key || !dataUrl) return;
   if (audioCache.size >= 96) {
     const oldest = audioCache.keys().next().value;
     if (oldest) audioCache.delete(oldest);
   }
-  audioCache.set(key, dataUrl);
+  audioCache.set(key, { dataUrl, provider });
 }
 
-export async function fetchLumiAudioDataUrl(
+export async function fetchLumiAudioEntry(
   text: string,
   langCode?: string
-): Promise<string | null> {
+): Promise<LumiAudioEntry | null> {
   const snippet = text.trim().slice(0, 650);
   if (!snippet) return null;
 
@@ -136,11 +171,11 @@ export async function fetchLumiAudioDataUrl(
   const existing = inFlightRequests.get(snippet);
   if (existing) return existing;
 
-  const pending = (async () => {
+  const pending = (async (): Promise<LumiAudioEntry | null> => {
     try {
       const diskHit = await readPersistentAudioCache(snippet);
       if (diskHit) {
-        setCachedLumiAudio(snippet, diskHit);
+        setCachedLumiAudio(snippet, diskHit.dataUrl, diskHit.provider);
         return diskHit;
       }
 
@@ -150,8 +185,8 @@ export async function fetchLumiAudioDataUrl(
 
       const styleHint =
         langCode === 'ur-latn'
-          ? 'Roman Urdu cheerful, upbeat 14-year-old Pakistani friend—clear Pakistani Urdu pronunciation, warm, energetic, and zero robotic pauses.'
-          : 'Cheerful, upbeat 14-year-old Pakistani friend—clear natural pronunciation, warm, energetic, and zero robotic pauses.';
+          ? 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp Roman Urdu with bright upbeat tone and zero slow pauses.'
+          : 'High-energy, enthusiastic, fast-talking, cheerful 14-year-old Pakistani best friend speaking crisp native pronunciation with bright upbeat tone and zero slow pauses.';
 
       const res = await aiService.synthesizeVoice({
         text: snippet,
@@ -163,9 +198,10 @@ export async function fetchLumiAudioDataUrl(
         return null;
       }
       const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
-      setCachedLumiAudio(snippet, dataUrl);
-      void writePersistentAudioCache(snippet, dataUrl);
-      return dataUrl;
+      const entry: LumiAudioEntry = { dataUrl, provider: res.provider };
+      setCachedLumiAudio(snippet, dataUrl, res.provider);
+      void writePersistentAudioCache(snippet, entry);
+      return entry;
     } catch {
       return null;
     } finally {
@@ -175,6 +211,14 @@ export async function fetchLumiAudioDataUrl(
 
   inFlightRequests.set(snippet, pending);
   return pending;
+}
+
+export async function fetchLumiAudioDataUrl(
+  text: string,
+  langCode?: string
+): Promise<string | null> {
+  const entry = await fetchLumiAudioEntry(text, langCode);
+  return entry?.dataUrl ?? null;
 }
 
 export function preloadLumiWelcomeVoice(): Promise<string | null> {
@@ -210,7 +254,7 @@ export async function prewarmLumiPhraseQueue(
       if (Date.now() < cloudTtsCooldownUntil) return;
       const next = unique[cursor++];
       if (!next) return;
-      await fetchLumiAudioDataUrl(next.text, next.lang);
+      await fetchLumiAudioEntry(next.text, next.lang);
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, unique.length) }, () => worker()));

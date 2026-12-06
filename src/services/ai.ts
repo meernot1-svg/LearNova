@@ -271,6 +271,7 @@ export const aiService = {
     audioBase64: string;
     mimeType: string;
     voiceName: string;
+    provider?: string;
     fallbackMode?: 'browser-tts';
     notice?: string;
   }> {

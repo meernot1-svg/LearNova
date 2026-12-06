@@ -25,10 +25,13 @@ import {
   LUMI_IDLE_NUDGE_URDU_TEXT,
   LUMI_WELCOME_URDU_TEXT,
   fetchLumiAudioDataUrl,
+  fetchLumiAudioEntry,
   getCachedLumiAudio,
+  getCachedLumiAudioEntry,
   pickLockedLumiBrowserVoice,
   preloadLumiWelcomeVoice,
   sanitizeLumiSpeechText,
+  type LumiAudioEntry,
 } from '../lib/lumiVoiceCache';
 import { cn } from '../lib/utils';
 
@@ -95,6 +98,29 @@ const SINDHI_INTERACTIVE_JOKES = [
 
 function sanitizeForSpeech(text: string, langCode: AppLanguage): string {
   return sanitizeLumiSpeechText(text, langCode);
+}
+
+function createPlayableAudioSrc(audioDataUrl: string): { src: string; isBlob: boolean } {
+  if (typeof window === 'undefined' || !audioDataUrl.startsWith('data:')) {
+    return { src: audioDataUrl, isBlob: false };
+  }
+  try {
+    const commaIdx = audioDataUrl.indexOf(',');
+    if (commaIdx === -1) return { src: audioDataUrl, isBlob: false };
+    const header = audioDataUrl.slice(5, commaIdx);
+    const base64Body = audioDataUrl.slice(commaIdx + 1);
+    const mimeMatch = header.match(/^([^;]+)/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'audio/wav';
+    const binary = window.atob(base64Body);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    return { src: URL.createObjectURL(blob), isBlob: true };
+  } catch {
+    return { src: audioDataUrl, isBlob: false };
+  }
 }
 
 function buildLoginUrduGreeting(): string {
@@ -673,6 +699,7 @@ export default function MiniStudyBuddy() {
   const recordTimerRef = useRef<number | null>(null);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const activeAudioUrlRef = useRef<string | null>(null);
   const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const ttsRequestSeqRef = useRef(0);
@@ -680,6 +707,7 @@ export default function MiniStudyBuddy() {
     text: string;
     lang: AppLanguage;
     audioDataUrl?: string;
+    provider?: string;
     onDone?: () => void;
   } | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -814,10 +842,23 @@ export default function MiniStudyBuddy() {
     pendingAutoSpeakRef.current = null;
     setWaitingAudioGesture(false);
     if (audioElRef.current) {
+      const prev = audioElRef.current;
+      audioElRef.current = null;
       try {
-        audioElRef.current.pause();
-        audioElRef.current.currentTime = 0;
+        prev.onended = null;
+        prev.onerror = null;
+        prev.pause();
+        prev.currentTime = 0;
       } catch {}
+    }
+    if (activeAudioUrlRef.current) {
+      const prevUrl = activeAudioUrlRef.current;
+      activeAudioUrlRef.current = null;
+      if (prevUrl.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(prevUrl);
+        } catch {}
+      }
     }
     activeUtterRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -879,18 +920,6 @@ export default function MiniStudyBuddy() {
         onDone?.();
         return;
       }
-      const hasUserActivation =
-        typeof navigator !== 'undefined' && 'userActivation' in navigator
-          ? Boolean((navigator as any).userActivation?.hasBeenActive)
-          : true;
-
-      if (queueIfBlocked && !hasUserActivation) {
-        pendingAutoSpeakRef.current = { text, lang: langCode, onDone };
-        setWaitingAudioGesture(true);
-        setIsSpeaking(false);
-        notifyAudioStart();
-        return;
-      }
 
       const startUtterance = () => {
         try {
@@ -914,12 +943,12 @@ export default function MiniStudyBuddy() {
           } else {
             utter.lang = langCode === 'en' ? 'en-US' : langCode === 'sd' ? 'sd-PK' : 'ur-PK';
           }
-          utter.rate = 1.03;
-          utter.pitch = 1.12;
+          utter.rate = 1.08;
+          utter.pitch = 1.16;
 
           const startFallbackTimer = window.setTimeout(() => {
             notifyAudioStart();
-          }, 180);
+          }, 220);
 
           utter.onstart = () => {
             window.clearTimeout(startFallbackTimer);
@@ -986,25 +1015,74 @@ export default function MiniStudyBuddy() {
       queueIfBlocked: boolean,
       requestSeq: number,
       onDone?: () => void,
-      onAudioStart?: () => void
+      onAudioStart?: () => void,
+      provider?: string
     ) => {
       if (requestSeq !== ttsRequestSeqRef.current) return;
-      const audio = audioElRef.current || new Audio();
+
+      if (audioElRef.current) {
+        const old = audioElRef.current;
+        audioElRef.current = null;
+        try {
+          old.onended = null;
+          old.onerror = null;
+          old.pause();
+        } catch {}
+      }
+      if (activeAudioUrlRef.current) {
+        const oldUrl = activeAudioUrlRef.current;
+        activeAudioUrlRef.current = null;
+        if (oldUrl.startsWith('blob:')) {
+          try {
+            URL.revokeObjectURL(oldUrl);
+          } catch {}
+        }
+      }
+
+      const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
+      const audio = new Audio(playableUrl);
+      audio.preload = 'auto';
+      audio.playbackRate = provider === 'google-translate-tts' ? 1.12 : 1.06;
       audioElRef.current = audio;
-      audio.src = audioDataUrl;
+      if (isBlob) {
+        activeAudioUrlRef.current = playableUrl;
+      }
+
+      const cleanupCurrentAudio = () => {
+        if (audioElRef.current === audio) {
+          audioElRef.current = null;
+        }
+        try {
+          audio.onended = null;
+          audio.onerror = null;
+        } catch {}
+        if (isBlob) {
+          if (activeAudioUrlRef.current === playableUrl) {
+            activeAudioUrlRef.current = null;
+          }
+          try {
+            URL.revokeObjectURL(playableUrl);
+          } catch {}
+        }
+      };
+
       audio.onended = () => {
+        cleanupCurrentAudio();
         if (requestSeq !== ttsRequestSeqRef.current) return;
         setIsSpeaking(false);
         setWaitingAudioGesture(false);
         onDone?.();
       };
       audio.onerror = () => {
+        cleanupCurrentAudio();
         if (requestSeq !== ttsRequestSeqRef.current) return;
         speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone, onAudioStart);
       };
+
       try {
         await audio.play();
         if (requestSeq !== ttsRequestSeqRef.current) {
+          cleanupCurrentAudio();
           audio.pause();
           return;
         }
@@ -1012,20 +1090,26 @@ export default function MiniStudyBuddy() {
         pendingAutoSpeakRef.current = null;
         setWaitingAudioGesture(false);
         onAudioStart?.();
-      } catch {
+      } catch (err: any) {
+        cleanupCurrentAudio();
+        try {
+          audio.pause();
+        } catch {}
         if (requestSeq !== ttsRequestSeqRef.current) return;
-        if (queueIfBlocked) {
+        const isNotAllowed = String(err?.name || '') === 'NotAllowedError';
+        if (queueIfBlocked && isNotAllowed) {
           setIsSpeaking(false);
           pendingAutoSpeakRef.current = {
             text: preparedText,
             lang: langCode,
             audioDataUrl,
+            provider,
             onDone,
           };
           setWaitingAudioGesture(true);
           onAudioStart?.();
         } else {
-          speakBrowserFallback(preparedText, langCode, false, onDone, onAudioStart);
+          speakBrowserFallback(preparedText, langCode, queueIfBlocked, onDone, onAudioStart);
         }
       }
     },
@@ -1038,7 +1122,7 @@ export default function MiniStudyBuddy() {
       langCode: AppLanguage,
       queueIfBlocked = false,
       onDone?: () => void,
-      preloadedAudioUrl?: string,
+      preloadedAudio?: string | LumiAudioEntry,
       onAudioStart?: () => void
     ) => {
       const prepared = sanitizeForSpeech(text.trim(), langCode);
@@ -1050,39 +1134,45 @@ export default function MiniStudyBuddy() {
       stopSpeaking();
       const mySeq = ttsRequestSeqRef.current;
       const cacheKey = prepared.slice(0, 650);
-      const cachedUrl = preloadedAudioUrl || getCachedLumiAudio(cacheKey);
+      const preloadedEntry: LumiAudioEntry | undefined =
+        typeof preloadedAudio === 'string'
+          ? { dataUrl: preloadedAudio, provider: getCachedLumiAudioEntry(cacheKey)?.provider }
+          : preloadedAudio;
+      const cachedEntry = preloadedEntry || getCachedLumiAudioEntry(cacheKey);
 
-      if (cachedUrl) {
+      if (cachedEntry?.dataUrl) {
         await playCachedAudioUrl(
-          cachedUrl,
+          cachedEntry.dataUrl,
           prepared,
           langCode,
           queueIfBlocked,
           mySeq,
           onDone,
-          onAudioStart
+          onAudioStart,
+          cachedEntry.provider
         );
         return;
       }
 
       try {
-        const audioDataUrl = await fetchLumiAudioDataUrl(prepared.slice(0, 650), langCode);
+        const audioEntry = await fetchLumiAudioEntry(prepared.slice(0, 650), langCode);
 
         if (mySeq !== ttsRequestSeqRef.current) return;
 
-        if (!audioDataUrl) {
+        if (!audioEntry?.dataUrl) {
           speakBrowserFallback(prepared, langCode, queueIfBlocked, onDone, onAudioStart);
           return;
         }
 
         await playCachedAudioUrl(
-          audioDataUrl,
+          audioEntry.dataUrl,
           prepared,
           langCode,
           queueIfBlocked,
           mySeq,
           onDone,
-          onAudioStart
+          onAudioStart,
+          audioEntry.provider
         );
       } catch {
         if (mySeq !== ttsRequestSeqRef.current) return;
@@ -1548,6 +1638,12 @@ export default function MiniStudyBuddy() {
       if (targetEl?.closest('[data-lumi-skip-intro]')) {
         return;
       }
+      if (introPhaseRef.current === 'corner' && targetEl?.closest('a[href]')) {
+        pendingAutoSpeakRef.current = null;
+        setWaitingAudioGesture(false);
+        unlockAudio();
+        return;
+      }
       const pending = pendingAutoSpeakRef.current;
       if (pending && autoSpeakRef.current) {
         const sanitizedWelcome = sanitizeLumiSpeechText(LUMI_WELCOME_URDU_TEXT, 'ur');
@@ -1564,7 +1660,13 @@ export default function MiniStudyBuddy() {
           armIntroSafetyCheck(Date.now(), 16000);
         }
         unlockAudio();
-        void speakTextRef.current(pending.text, pending.lang, false, pending.onDone, pending.audioDataUrl);
+        void speakTextRef.current(
+          pending.text,
+          pending.lang,
+          false,
+          pending.onDone,
+          pending.audioDataUrl ? { dataUrl: pending.audioDataUrl, provider: pending.provider } : undefined
+        );
       }
     };
 
