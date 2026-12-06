@@ -30,6 +30,7 @@ import {
   getCachedLumiAudioEntry,
   pickLockedLumiBrowserVoice,
   preloadLumiWelcomeVoice,
+  prewarmLumiPhraseQueue,
   sanitizeLumiSpeechText,
   type LumiAudioEntry,
 } from '../lib/lumiVoiceCache';
@@ -298,24 +299,26 @@ function buildRouteProactiveMessage(pathname: string, langCode: AppLanguage, nam
   return found.en;
 }
 
-const INACTIVITY_TIMEOUT_MS = 60_000;
+const INACTIVITY_TIMEOUT_MS = 35_000;
+const PROACTIVE_CHECKIN_INTERVAL_MS = 40_000;
+const ROUTE_INTRO_COOLDOWN_MS = 45_000;
 
 const IDLE_STUDY_NUDGE_DISPLAY: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
   ur: [
     'اوئے! وہ پڑھائی کرو جلدی! سکرین چھوڑ کر کہاں چلے گئے یار؟',
-    'ارے دوست! 60 سیکنڈ ہو گئے کلک نہیں کیا — وہ پڑھائی کرو جلدی!',
+    'ارے دوست! کافی دیر سے کلک نہیں ہوا — وہ پڑھائی کرو جلدی!',
     'ہیلو یار! کتاب اور لیب انتظار کر رہے ہیں، وہ پڑھائی کرو جلدی!',
   ],
   sd: [
     'اڙي يار! جلدي پڙهائي ڪر! اسڪرين ڇڏي ڪيڏانهن هليو وئين؟',
-    'او يار! سٺ سيڪنڊ گذري ويا — جلدي پڙهائي تي ڌيان ڏي!',
+    'او يار! ڪافي دير ٿي وئي — جلدي پڙهائي تي ڌيان ڏي!',
   ],
   en: [
-    'Oye! Wo padhai karu jaldi! You have been away from the screen for 60s — let us get back to studying!',
-    'Hey buddy! No clicks for 60 seconds — wo padhai karu jaldi, let us crush the next topic!',
+    'Oye! Wo padhai karu jaldi! You have been quiet for a bit — let us get back to studying!',
+    'Hey buddy! No activity for a while — wo padhai karu jaldi, let us crush the next topic!',
   ],
   'ur-latn': [
-    'Oye yaar! Wo padhai karu jaldi! Screen par 60 seconds se koi click nahi hua!',
+    'Oye yaar! Wo padhai karu jaldi! Screen par kaafi der se koi click nahi hua!',
     'Arre dost! Kahan ghaib ho? Wo padhai karu jaldi — chalo agla topic dekhein!',
   ],
 };
@@ -337,6 +340,30 @@ const IDLE_STUDY_NUDGE_SPEECH: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> 
   'ur-latn': [
     LUMI_IDLE_NUDGE_URDU_TEXT,
     'اوئے یار! وہ پڑھائی کرو جلدی!',
+  ],
+};
+
+const ACTIVE_STUDY_CHECKINS: Record<'ur' | 'sd' | 'en' | 'ur-latn', string[]> = {
+  ur: [
+    'شاباش یار! بہت زبردست پڑھائی چل رہی ہے — کوئی بھی چیز مشکل لگے تو فوراً مجھ سے پوچھ لو!',
+    'ارے دوست! جو ابھی پڑھا ہے اس کا ایک فوری کوئز یا وائیوا ٹرائی کریں؟ پکا یاد ہو جائے گا!',
+    'کمال جا رہے ہو یار! بس تھوڑا سا فوکس اور پھر پورا چیپٹر تمہارے ہاتھ میں!',
+    'یار بتاؤ، کیا اس ٹاپک کی کوئی مزے دار دیسی مثال سناؤں یا اگلے سوال پر چلیں؟',
+  ],
+  sd: [
+    'شاباش يار! زبردست پڙهائي پئي هلي — ڪٿي به مونجهارو ٿئي ته فوري مون کان پڇ!',
+    'اڙي دوست! جيڪو پڙهيو اٿئي ان جو هڪ ننڍو ٽيسٽ ڪري ڏسون؟ پڪو ياد ٿي ويندو!',
+    'تمام سٺو يار! بس ٿورو وڌيڪ ڌيان ۽ پورو سبق تنهنجي مٺيءَ ۾ هوندو!',
+  ],
+  en: [
+    'Awesome pace buddy! Want me to quiz you on what you just studied so it locks into memory?',
+    'You are doing great! Tap my mic anytime if a formula or concept feels tricky!',
+    'Quick reminder bestie: five focused minutes beat an hour of distracted reading — keep rolling!',
+  ],
+  'ur-latn': [
+    'Shabash yaar! Zabardast parhai chal rahi hai — kuch bhi mushkil lage to turant mic daba kar pooch!',
+    'Arre dost! Jo abhi parha hai uska ek quick quiz try karein? Bilkul pakka yaad ho jayega!',
+    'Kamaal ja rahe ho yaar! Bas thoda focus aur, poora chapter tumhara!',
   ],
 };
 
@@ -636,6 +663,7 @@ export default function MiniStudyBuddy() {
     if (prevAppLangRef.current !== appLanguage) {
       prevAppLangRef.current = appLanguage;
       setBuddyLang(appLanguage);
+      routeLastSpokenAtRef.current.clear();
       try {
         localStorage.setItem(BUDDY_LANG_STORAGE_KEY, appLanguage);
       } catch {}
@@ -682,12 +710,14 @@ export default function MiniStudyBuddy() {
   const flyFinishTimerRef = useRef<number | null>(null);
   const cornerBubbleTimerRef = useRef<number | null>(null);
   const inactivityTimerRef = useRef<number | null>(null);
+  const proactiveCheckInTimerRef = useRef<number | null>(null);
   const idleWiggleTimerRef = useRef<number | null>(null);
   const cornerArrivedAtRef = useRef(0);
-  const visitedRoutesSpokenRef = useRef<Set<string>>(new Set());
+  const lastLumiSpokeAtRef = useRef(0);
+  const routeLastSpokenAtRef = useRef<Map<string, number>>(new Map());
   const lastInteractionAtRef = useRef(Date.now());
-  const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const idleCheckCountRef = useRef(0);
+  const proactiveCheckInIndexRef = useRef(0);
   const jokeIndexRef = useRef(0);
   const hasToldInteractionJokeRef = useRef(false);
   const voiceSessionActiveRef = useRef(false);
@@ -716,6 +746,9 @@ export default function MiniStudyBuddy() {
   const recordTimerRef = useRef<number | null>(null);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const playbackAudioCtxRef = useRef<AudioContext | null>(null);
+  const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const playbackGainRef = useRef<GainNode | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
   const activeUtterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const cachedVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
@@ -765,6 +798,15 @@ export default function MiniStudyBuddy() {
         audioElRef.current.volume = effectiveVol;
       } catch {}
     }
+    if (playbackGainRef.current && playbackAudioCtxRef.current) {
+      try {
+        playbackGainRef.current.gain.setTargetAtTime(
+          effectiveVol,
+          playbackAudioCtxRef.current.currentTime,
+          0.02
+        );
+      } catch {}
+    }
   }, [autoSpeak, ttsVolume]);
 
   const isRtl = buddyLang === 'ur' || buddyLang === 'sd';
@@ -793,6 +835,19 @@ export default function MiniStudyBuddy() {
     }
     try {
       audioElRef.current.muted = false;
+    } catch {}
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        if (!playbackAudioCtxRef.current) {
+          playbackAudioCtxRef.current = new AudioCtx();
+        }
+        if (playbackAudioCtxRef.current.state === 'suspended') {
+          void playbackAudioCtxRef.current.resume().catch(() => {});
+        }
+      }
     } catch {}
     try {
       if ('speechSynthesis' in window) {
@@ -870,6 +925,15 @@ export default function MiniStudyBuddy() {
     ttsRequestSeqRef.current += 1;
     pendingAutoSpeakRef.current = null;
     setWaitingAudioGesture(false);
+    if (playbackSourceRef.current) {
+      const prevSrc = playbackSourceRef.current;
+      playbackSourceRef.current = null;
+      try {
+        prevSrc.onended = null;
+        prevSrc.stop();
+        prevSrc.disconnect();
+      } catch {}
+    }
     if (audioElRef.current) {
       const prev = audioElRef.current;
       audioElRef.current = null;
@@ -1050,6 +1114,15 @@ export default function MiniStudyBuddy() {
     ) => {
       if (requestSeq !== ttsRequestSeqRef.current) return;
 
+      if (playbackSourceRef.current) {
+        const prevSrc = playbackSourceRef.current;
+        playbackSourceRef.current = null;
+        try {
+          prevSrc.onended = null;
+          prevSrc.stop();
+          prevSrc.disconnect();
+        } catch {}
+      }
       if (audioElRef.current) {
         const old = audioElRef.current;
         audioElRef.current = null;
@@ -1069,18 +1142,85 @@ export default function MiniStudyBuddy() {
         }
       }
 
-      const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
-      const audio = new Audio(playableUrl);
-      audio.preload = 'auto';
       const isEdge = typeof provider === 'string' && provider.startsWith('edge-tts-');
-      audio.playbackRate = isEdge
+      const playbackRate = isEdge
         ? 1.04
         : provider === 'google-translate-tts'
           ? 1.24
           : langCode === 'sd'
             ? 1.18
             : 1.22;
-      audio.volume = autoSpeakRef.current ? ttsVolumeRef.current : 0;
+      const effectiveVol = autoSpeakRef.current ? ttsVolumeRef.current : 0;
+
+      // Primary path: play via unlocked Web AudioContext (immune to async fetch gesture-expiry NotAllowedError)
+      try {
+        const ctx = playbackAudioCtxRef.current;
+        if (ctx && ctx.state === 'suspended') {
+          await Promise.race([
+            ctx.resume().catch(() => {}),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 80)),
+          ]);
+        }
+        if (requestSeq !== ttsRequestSeqRef.current) return;
+        if (ctx && ctx.state === 'running' && audioDataUrl.startsWith('data:')) {
+          const commaIdx = audioDataUrl.indexOf(',');
+          if (commaIdx !== -1) {
+            const binary = window.atob(audioDataUrl.slice(commaIdx + 1));
+            const buf = new ArrayBuffer(binary.length);
+            const view = new Uint8Array(buf);
+            for (let i = 0; i < binary.length; i++) {
+              view[i] = binary.charCodeAt(i);
+            }
+            const decoded = await ctx.decodeAudioData(buf);
+            if (requestSeq !== ttsRequestSeqRef.current) return;
+
+            const gainNode = playbackGainRef.current || ctx.createGain();
+            if (!playbackGainRef.current) {
+              gainNode.connect(ctx.destination);
+              playbackGainRef.current = gainNode;
+            }
+            gainNode.gain.setValueAtTime(effectiveVol, ctx.currentTime);
+
+            const source = ctx.createBufferSource();
+            source.buffer = decoded;
+            source.playbackRate.value = playbackRate;
+            source.connect(gainNode);
+            playbackSourceRef.current = source;
+
+            source.onended = () => {
+              if (playbackSourceRef.current === source) {
+                playbackSourceRef.current = null;
+              }
+              try {
+                source.disconnect();
+              } catch {}
+              lastLumiSpokeAtRef.current = Date.now();
+              if (requestSeq !== ttsRequestSeqRef.current) return;
+              setIsSpeaking(false);
+              setWaitingAudioGesture(false);
+              onDone?.();
+            };
+
+            source.start(0);
+            lastLumiSpokeAtRef.current = Date.now();
+            setIsSpeaking(true);
+            pendingAutoSpeakRef.current = null;
+            setWaitingAudioGesture(false);
+            onAudioStart?.();
+            return;
+          }
+        }
+      } catch {
+        // Fall through to HTMLAudioElement if WebAudio decode/start unavailable
+      }
+
+      if (requestSeq !== ttsRequestSeqRef.current) return;
+
+      const { src: playableUrl, isBlob } = createPlayableAudioSrc(audioDataUrl);
+      const audio = new Audio(playableUrl);
+      audio.preload = 'auto';
+      audio.playbackRate = playbackRate;
+      audio.volume = effectiveVol;
       audioElRef.current = audio;
       if (isBlob) {
         activeAudioUrlRef.current = playableUrl;
@@ -1106,6 +1246,7 @@ export default function MiniStudyBuddy() {
 
       audio.onended = () => {
         cleanupCurrentAudio();
+        lastLumiSpokeAtRef.current = Date.now();
         if (requestSeq !== ttsRequestSeqRef.current) return;
         setIsSpeaking(false);
         setWaitingAudioGesture(false);
@@ -1124,6 +1265,7 @@ export default function MiniStudyBuddy() {
           audio.pause();
           return;
         }
+        lastLumiSpokeAtRef.current = Date.now();
         setIsSpeaking(true);
         pendingAutoSpeakRef.current = null;
         setWaitingAudioGesture(false);
@@ -1252,6 +1394,101 @@ export default function MiniStudyBuddy() {
     armHide(autoHideMs);
   }, []);
 
+  const scheduleProactiveCheckIn = useCallback(() => {
+    if (proactiveCheckInTimerRef.current) {
+      window.clearTimeout(proactiveCheckInTimerRef.current);
+      proactiveCheckInTimerRef.current = null;
+    }
+    if (
+      !canRenderBuddyRef.current ||
+      !autoInteractRef.current ||
+      introPhaseRef.current !== 'corner' ||
+      (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+    ) {
+      return;
+    }
+
+    const sinceSpoke = lastLumiSpokeAtRef.current > 0 ? Date.now() - lastLumiSpokeAtRef.current : 0;
+    const delayMs = Math.max(4000, PROACTIVE_CHECKIN_INTERVAL_MS - sinceSpoke);
+
+    proactiveCheckInTimerRef.current = window.setTimeout(() => {
+      proactiveCheckInTimerRef.current = null;
+      if (
+        !canRenderBuddyRef.current ||
+        !autoInteractRef.current ||
+        introPhaseRef.current !== 'corner' ||
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      ) {
+        return;
+      }
+
+      if (
+        isBusyRef.current ||
+        isSpeakingRef.current ||
+        listeningRef.current ||
+        isOpenRef.current ||
+        inputTextRef.current.trim().length > 0 ||
+        Date.now() - lastLumiSpokeAtRef.current < PROACTIVE_CHECKIN_INTERVAL_MS - 300
+      ) {
+        proactiveCheckInTimerRef.current = window.setTimeout(() => {
+          scheduleProactiveCheckIn();
+        }, 4500);
+        return;
+      }
+
+      const langNow = buddyLangRef.current;
+      const checkInPool = ACTIVE_STUDY_CHECKINS[langNow] || ACTIVE_STUDY_CHECKINS.en;
+      const jokePool =
+        langNow === 'sd'
+          ? SINDHI_INTERACTIVE_JOKES
+          : langNow === 'en'
+            ? ENGLISH_INTERACTIVE_JOKES
+            : URDU_INTERACTIVE_JOKES;
+
+      const idx = proactiveCheckInIndexRef.current;
+      proactiveCheckInIndexRef.current += 1;
+      const useJoke = idx % 3 === 2;
+      const displayLine = useJoke
+        ? jokePool[Math.floor(idx / 3) % jokePool.length]
+        : checkInPool[idx % checkInPool.length];
+      const speechLang: AppLanguage = langNow === 'ur-latn' ? 'ur' : langNow;
+      const speechLine =
+        langNow === 'ur-latn' && useJoke
+          ? URDU_INTERACTIVE_JOKES[Math.floor(idx / 3) % URDU_INTERACTIVE_JOKES.length]
+          : langNow === 'ur-latn'
+            ? ACTIVE_STUDY_CHECKINS.ur[idx % ACTIVE_STUDY_CHECKINS.ur.length]
+            : displayLine;
+
+      lastLumiSpokeAtRef.current = Date.now();
+
+      const revealCheckIn = () => {
+        if (!canRenderBuddyRef.current || introPhaseRef.current !== 'corner') return;
+        setRobotMood('encouraging');
+        setMessages((prev) => [
+          ...prev.slice(-14),
+          { id: `auto_checkin_${Date.now()}`, role: 'assistant', text: displayLine },
+        ]);
+        showTimedCornerBubble(displayLine, 10500);
+      };
+
+      if (autoSpeakRef.current) {
+        void speakTextRef.current(
+          speechLine,
+          speechLang,
+          true,
+          () => {
+            scheduleProactiveCheckIn();
+          },
+          undefined,
+          revealCheckIn
+        );
+      } else {
+        revealCheckIn();
+        scheduleProactiveCheckIn();
+      }
+    }, delayMs);
+  }, [showTimedCornerBubble]);
+
   const scheduleInactivityCheck = useCallback(() => {
     if (inactivityTimerRef.current) {
       window.clearTimeout(inactivityTimerRef.current);
@@ -1261,7 +1498,7 @@ export default function MiniStudyBuddy() {
       !canRenderBuddyRef.current ||
       !autoInteractRef.current ||
       introPhaseRef.current !== 'corner' ||
-      idleCheckCountRef.current >= 3 ||
+      idleCheckCountRef.current >= 5 ||
       (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     ) {
       return;
@@ -1276,7 +1513,7 @@ export default function MiniStudyBuddy() {
         !canRenderBuddyRef.current ||
         !autoInteractRef.current ||
         introPhaseRef.current !== 'corner' ||
-        idleCheckCountRef.current >= 3 ||
+        idleCheckCountRef.current >= 5 ||
         (typeof document !== 'undefined' && document.visibilityState === 'hidden')
       ) {
         return;
@@ -1309,6 +1546,7 @@ export default function MiniStudyBuddy() {
 
       idleCheckCountRef.current += 1;
       lastInteractionAtRef.current = Date.now();
+      lastLumiSpokeAtRef.current = Date.now();
 
       const revealIdleNudge = () => {
         if (!canRenderBuddyRef.current || introPhaseRef.current !== 'corner') return;
@@ -1337,6 +1575,7 @@ export default function MiniStudyBuddy() {
           true,
           () => {
             scheduleInactivityCheck();
+            scheduleProactiveCheckIn();
           },
           undefined,
           revealIdleNudge
@@ -1344,9 +1583,10 @@ export default function MiniStudyBuddy() {
       } else {
         revealIdleNudge();
         scheduleInactivityCheck();
+        scheduleProactiveCheckIn();
       }
     }, delayMs);
-  }, [showTimedCornerBubble]);
+  }, [scheduleProactiveCheckIn, showTimedCornerBubble]);
 
   const triggerFlyToCorner = useCallback(() => {
     if (introSafetyTimerRef.current) {
@@ -1384,18 +1624,21 @@ export default function MiniStudyBuddy() {
       flyFinishTimerRef.current = window.setTimeout(() => {
         flyFinishTimerRef.current = null;
         setIntroPhase('corner');
-        cornerArrivedAtRef.current = Date.now();
-        lastInteractionAtRef.current = Date.now();
+        const now = Date.now();
+        cornerArrivedAtRef.current = now;
+        lastInteractionAtRef.current = now;
+        lastLumiSpokeAtRef.current = now;
         idleCheckCountRef.current = 0;
         showTimedCornerBubble(
           'لو یار، میں نیچے کونے میں آ گیا ہوں! جس فیچر میں جاؤ گے میں فوراً اس کا تعارف کراؤں گا!',
           7500
         );
         scheduleInactivityCheck();
+        scheduleProactiveCheckIn();
       }, 810);
       return 'flying';
     });
-  }, [scheduleInactivityCheck, showTimedCornerBubble]);
+  }, [scheduleInactivityCheck, scheduleProactiveCheckIn, showTimedCornerBubble]);
 
   const waitingAudioGestureRef = useRef(waitingAudioGesture);
   waitingAudioGestureRef.current = waitingAudioGesture;
@@ -1429,14 +1672,48 @@ export default function MiniStudyBuddy() {
       if (flyFinishTimerRef.current) window.clearTimeout(flyFinishTimerRef.current);
       if (cornerBubbleTimerRef.current) window.clearTimeout(cornerBubbleTimerRef.current);
       if (inactivityTimerRef.current) window.clearTimeout(inactivityTimerRef.current);
+      if (proactiveCheckInTimerRef.current) window.clearTimeout(proactiveCheckInTimerRef.current);
       if (idleWiggleTimerRef.current) window.clearTimeout(idleWiggleTimerRef.current);
     };
   }, []);
 
-  // Pre-warm welcome + 60s nudge audio when Lumi mounts (staggered to respect API rate limits)
+  // Pre-warm welcome + nudges when Lumi mounts
   useEffect(() => {
     void preloadLumiWelcomeVoice();
   }, []);
+
+  // Pre-warm common route intro audio clips once Lumi is docked so route navigation speaks with zero delay
+  useEffect(() => {
+    if (!canRenderBuddy || introPhase !== 'corner' || !autoSpeak) return;
+    const speechLang: AppLanguage = buddyLang === 'ur-latn' ? 'ur' : buddyLang;
+    const speechStudentName =
+      (speechLang === 'ur' || speechLang === 'sd') && /[A-Za-z]/.test(displayName)
+        ? ''
+        : displayName;
+    const routesToWarm = [
+      '/mcqs',
+      '/explainer',
+      '/learn-hub',
+      '/sindhi-voice-explainer',
+      '/subject/physics',
+      '/subject/chemistry',
+      '/subject/biology',
+      '/mock-exam',
+      '/mind-map',
+      '/dashboard',
+    ];
+    const items: Array<{ text: string; lang: string }> = [];
+    for (const r of routesToWarm) {
+      const msg = buildRouteProactiveMessage(r, speechLang, speechStudentName);
+      if (msg) {
+        items.push({ text: sanitizeForSpeech(msg, speechLang), lang: speechLang });
+      }
+    }
+    const timer = window.setTimeout(() => {
+      void prewarmLumiPhraseQueue(items, 1);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [autoSpeak, buddyLang, canRenderBuddy, displayName, introPhase]);
 
   // Center-stage Urdu intro ("...اب میں کونے میں جا رہا ہوں!") synced directly with voice playback
   useEffect(() => {
@@ -1444,7 +1721,7 @@ export default function MiniStudyBuddy() {
       if (!user?.uid) {
         welcomedUserIdRef.current = null;
         cornerArrivedAtRef.current = 0;
-        visitedRoutesSpokenRef.current.clear();
+        routeLastSpokenAtRef.current.clear();
         voiceSessionActiveRef.current = false;
         setIntroPhase('hidden');
         hideCornerBubble();
@@ -1480,8 +1757,12 @@ export default function MiniStudyBuddy() {
 
       welcomedUserIdRef.current = currentUid;
       lastInteractionAtRef.current = Date.now();
+      lastLumiSpokeAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
-      visitedRoutesSpokenRef.current.add(pathnameRef.current);
+      routeLastSpokenAtRef.current.set(
+        pathnameRef.current,
+        Date.now() - (ROUTE_INTRO_COOLDOWN_MS - 20000)
+      );
       hasToldInteractionJokeRef.current = false;
 
       initialGreetingRef.current = loginMsg;
@@ -1610,49 +1891,39 @@ export default function MiniStudyBuddy() {
     [autoSpeak, buddyLang, isOpen, scheduleInactivityCheck, showTimedCornerBubble, speakText, unlockAudio]
   );
 
-  // Track real screen interaction (clicks, keys, scrolls, deliberate pointer movement)
+  // Track real screen interaction (clicks, keys, scrolls) without letting tiny cursor hovers cancel idle check-ins
   useEffect(() => {
     if (!canRenderBuddy) return;
 
-    let lastMoveTrack = 0;
     const markUserActive = () => {
       lastInteractionAtRef.current = Date.now();
       idleCheckCountRef.current = 0;
       scheduleInactivityCheck();
     };
-    const handlePointerMove = (e: PointerEvent) => {
-      const now = Date.now();
-      if (now - lastMoveTrack < 400) return;
-      const prev = lastPointerPosRef.current;
-      if (prev) {
-        const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
-        if (dist < 16) return;
-      }
-      lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
-      lastMoveTrack = now;
-      markUserActive();
-    };
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         lastInteractionAtRef.current = Date.now();
+        lastLumiSpokeAtRef.current = Math.max(lastLumiSpokeAtRef.current, Date.now() - 25000);
         idleCheckCountRef.current = 0;
         scheduleInactivityCheck();
-      } else if (inactivityTimerRef.current) {
-        window.clearTimeout(inactivityTimerRef.current);
-        inactivityTimerRef.current = null;
+        scheduleProactiveCheckIn();
+      } else {
+        if (inactivityTimerRef.current) {
+          window.clearTimeout(inactivityTimerRef.current);
+          inactivityTimerRef.current = null;
+        }
+        if (proactiveCheckInTimerRef.current) {
+          window.clearTimeout(proactiveCheckInTimerRef.current);
+          proactiveCheckInTimerRef.current = null;
+        }
       }
     };
 
     const handleFirstInteraction = (e: Event) => {
       markUserActive();
+      unlockAudio();
       const targetEl = e.target instanceof Element ? e.target : null;
       if (targetEl?.closest('[data-lumi-skip-intro]')) {
-        return;
-      }
-      if (introPhaseRef.current === 'corner' && targetEl?.closest('a[href]')) {
-        pendingAutoSpeakRef.current = null;
-        setWaitingAudioGesture(false);
-        unlockAudio();
         return;
       }
       const pending = pendingAutoSpeakRef.current;
@@ -1670,7 +1941,6 @@ export default function MiniStudyBuddy() {
         if (isWelcomeAudio && introPhaseRef.current === 'center') {
           armIntroSafetyCheck(Date.now(), 16000);
         }
-        unlockAudio();
         void speakTextRef.current(
           pending.text,
           pending.lang,
@@ -1686,7 +1956,6 @@ export default function MiniStudyBuddy() {
     window.addEventListener('touchstart', handleFirstInteraction, { passive: true, capture: true });
     window.addEventListener('wheel', markUserActive, { passive: true, capture: true });
     window.addEventListener('scroll', markUserActive, { passive: true, capture: true });
-    window.addEventListener('pointermove', handlePointerMove, { passive: true, capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
@@ -1695,29 +1964,30 @@ export default function MiniStudyBuddy() {
       window.removeEventListener('touchstart', handleFirstInteraction, { capture: true });
       window.removeEventListener('wheel', markUserActive, { capture: true });
       window.removeEventListener('scroll', markUserActive, { capture: true });
-      window.removeEventListener('pointermove', handlePointerMove, { capture: true });
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [armIntroSafetyCheck, canRenderBuddy, scheduleInactivityCheck, unlockAudio]);
+  }, [armIntroSafetyCheck, canRenderBuddy, scheduleInactivityCheck, scheduleProactiveCheckIn, unlockAudio]);
 
   // Proactive feature-by-feature intro: whenever student opens any feature/tool, Lumi's bubble & voice arrive together
   useEffect(() => {
     if (!canRenderBuddy || introPhase !== 'corner' || !welcomedUserIdRef.current) return;
     const currentPath = location.pathname;
-    if (visitedRoutesSpokenRef.current.has(currentPath)) return;
+    const lastSpokenAt = routeLastSpokenAtRef.current.get(currentPath) || 0;
+    if (Date.now() - lastSpokenAt < ROUTE_INTRO_COOLDOWN_MS) return;
 
     let retryTimer: number | null = null;
     let cancelled = false;
     const sinceDocked = cornerArrivedAtRef.current > 0 ? Date.now() - cornerArrivedAtRef.current : 2000;
-    const initialWaitMs = sinceDocked < 1200 ? 1200 - sinceDocked + 120 : 180;
+    const initialWaitMs = sinceDocked < 900 ? 900 - sinceDocked + 100 : 120;
 
     const triggerRouteFeatureIntro = () => {
       if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
       if (!autoInteractRef.current) return;
-      if (visitedRoutesSpokenRef.current.has(currentPath)) return;
+      const now = Date.now();
+      if (now - (routeLastSpokenAtRef.current.get(currentPath) || 0) < ROUTE_INTRO_COOLDOWN_MS) return;
 
       if (isBusyRef.current || listeningRef.current || isOpenRef.current) {
-        retryTimer = window.setTimeout(triggerRouteFeatureIntro, 1200);
+        retryTimer = window.setTimeout(triggerRouteFeatureIntro, 900);
         return;
       }
 
@@ -1743,13 +2013,15 @@ export default function MiniStudyBuddy() {
 
       const revealRouteIntro = () => {
         if (cancelled || pathnameRef.current !== currentPath || introPhaseRef.current !== 'corner') return;
-        visitedRoutesSpokenRef.current.add(currentPath);
-        lastInteractionAtRef.current = Date.now();
+        const ts = Date.now();
+        routeLastSpokenAtRef.current.set(currentPath, ts);
+        lastInteractionAtRef.current = ts;
+        lastLumiSpokeAtRef.current = ts;
         idleCheckCountRef.current = 0;
         setRobotMood('encouraging');
         setMessages((prev) => [
           ...prev.slice(-14),
-          { id: `auto_route_${Date.now()}`, role: 'assistant', text: proactiveText },
+          { id: `auto_route_${ts}`, role: 'assistant', text: proactiveText },
         ]);
         showTimedCornerBubble(proactiveText, 12500);
       };
@@ -1761,6 +2033,7 @@ export default function MiniStudyBuddy() {
           true,
           () => {
             scheduleInactivityCheck();
+            scheduleProactiveCheckIn();
           },
           undefined,
           revealRouteIntro
@@ -1768,6 +2041,7 @@ export default function MiniStudyBuddy() {
       } else {
         revealRouteIntro();
         scheduleInactivityCheck();
+        scheduleProactiveCheckIn();
       }
     };
 
@@ -1778,12 +2052,21 @@ export default function MiniStudyBuddy() {
       window.clearTimeout(timer);
       if (retryTimer) window.clearTimeout(retryTimer);
     };
-  }, [canRenderBuddy, introPhase, location.pathname, scheduleInactivityCheck, showTimedCornerBubble]);
+  }, [
+    buddyLang,
+    canRenderBuddy,
+    introPhase,
+    location.pathname,
+    scheduleInactivityCheck,
+    scheduleProactiveCheckIn,
+    showTimedCornerBubble,
+  ]);
 
-  // Keep exact 60-second inactivity timer armed whenever Lumi is docked & idle in corner
+  // Keep inactivity & active study check-in timers armed whenever Lumi is docked & idle in corner
   useEffect(() => {
     scheduleInactivityCheck();
-  }, [autoInteract, canRenderBuddy, introPhase, isSpeaking, listening, scheduleInactivityCheck]);
+    scheduleProactiveCheckIn();
+  }, [autoInteract, canRenderBuddy, introPhase, isSpeaking, listening, scheduleInactivityCheck, scheduleProactiveCheckIn]);
 
   const captureCameraFrame = useCallback((): string | null => {
     const video = captureVideoRef.current || previewVideoRef.current;
@@ -2119,6 +2402,7 @@ export default function MiniStudyBuddy() {
   const handleLanguageChange = (nextLang: AppLanguage) => {
     unlockAudio();
     lastInteractionAtRef.current = Date.now();
+    routeLastSpokenAtRef.current.clear();
     setBuddyLang(nextLang);
     try {
       localStorage.setItem(BUDDY_LANG_STORAGE_KEY, nextLang);
