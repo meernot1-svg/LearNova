@@ -271,6 +271,187 @@ export function setCachedLumiAudio(key: string, dataUrl: string, provider?: stri
   audioCache.set(key, { dataUrl, provider });
 }
 
+function encodeMonoWavDataUrl(samples: Float32Array, sampleRate: number): string {
+  const dataLen = samples.length * 2;
+  const buf = new ArrayBuffer(44 + dataLen);
+  const view = new DataView(buf);
+  const writeStr = (pos: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(pos + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLen, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataLen, true);
+
+  let idx = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    idx += 2;
+  }
+
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return `data:audio/wav;base64,${window.btoa(binary)}`;
+}
+
+async function compressSpeechPausesToWavDataUrl(
+  dataUrl: string,
+  provider?: string
+): Promise<string> {
+  if (typeof window === 'undefined' || !dataUrl.startsWith('data:')) return dataUrl;
+  if (provider?.startsWith('gemini-')) return dataUrl;
+
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return dataUrl;
+    const binary = window.atob(dataUrl.slice(commaIdx + 1));
+    const arr = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
+
+    const OfflineCtx =
+      window.OfflineAudioContext ||
+      (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+        .webkitOfflineAudioContext;
+    if (!OfflineCtx) return dataUrl;
+
+    const decodeCtx = new OfflineCtx(1, 1, 24000);
+    const decoded = await decodeCtx.decodeAudioData(arr.buffer.slice(0));
+    const sr = decoded.sampleRate || 24000;
+    const len = decoded.length;
+    if (len < sr * 0.4) return dataUrl;
+
+    let mono: Float32Array;
+    if (decoded.numberOfChannels === 1) {
+      mono = decoded.getChannelData(0);
+    } else {
+      mono = new Float32Array(len);
+      const chCount = decoded.numberOfChannels;
+      for (let c = 0; c < chCount; c++) {
+        const ch = decoded.getChannelData(c);
+        for (let i = 0; i < len; i++) mono[i] += ch[i] / chCount;
+      }
+    }
+
+    const hop = Math.max(1, Math.round(sr * 0.01)); // 10ms frames
+    const frameCount = Math.floor(len / hop);
+    if (frameCount < 20) return dataUrl;
+
+    const thresh = 0.0075;
+    const isSilent = new Uint8Array(frameCount);
+    let firstActive = -1;
+    let lastActive = -1;
+    for (let f = 0; f < frameCount; f++) {
+      const start = f * hop;
+      let sumSq = 0;
+      for (let i = 0; i < hop; i++) {
+        const v = mono[start + i];
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / hop);
+      if (rms < thresh) {
+        isSilent[f] = 1;
+      } else {
+        if (firstActive === -1) firstActive = f;
+        lastActive = f;
+      }
+    }
+
+    if (firstActive === -1 || lastActive <= firstActive) return dataUrl;
+
+    const startFrame = Math.max(0, firstActive - 1); // 10ms lead-in
+    const endFrame = Math.min(frameCount - 1, lastActive + 3); // 30ms release
+
+    const segments: Array<{ startSample: number; endSample: number }> = [];
+    let segStartSample = startFrame * hop;
+    let f = startFrame;
+
+    while (f <= endFrame) {
+      if (isSilent[f] === 1) {
+        let runEnd = f;
+        while (runEnd + 1 <= endFrame && isSilent[runEnd + 1] === 1) {
+          runEnd++;
+        }
+        const runFrames = runEnd - f + 1;
+        // Compress any internal pause longer than 100ms down to ~55ms smooth micro-breath
+        if (runFrames > 10 && f > startFrame && runEnd < endFrame) {
+          const keepLeftEnd = Math.min(len, (f + 3) * hop);
+          const keepRightStart = Math.max(keepLeftEnd, (runEnd - 2) * hop);
+          if (keepLeftEnd > segStartSample) {
+            segments.push({ startSample: segStartSample, endSample: keepLeftEnd });
+          }
+          segStartSample = keepRightStart;
+        }
+        f = runEnd + 1;
+      } else {
+        f++;
+      }
+    }
+
+    const finalEndSample = Math.min(len, (endFrame + 1) * hop);
+    if (finalEndSample > segStartSample) {
+      segments.push({ startSample: segStartSample, endSample: finalEndSample });
+    }
+
+    if (segments.length <= 1 && startFrame === 0 && endFrame === frameCount - 1) {
+      return dataUrl;
+    }
+
+    const fadeSamples = Math.min(Math.round(sr * 0.008), Math.floor(hop * 0.8));
+    let totalSamples = 0;
+    for (let s = 0; s < segments.length; s++) {
+      totalSamples += segments[s].endSample - segments[s].startSample;
+      if (s > 0) totalSamples -= fadeSamples;
+    }
+    if (totalSamples < sr * 0.2) return dataUrl;
+
+    const out = new Float32Array(totalSamples);
+    let cursor = 0;
+    for (let s = 0; s < segments.length; s++) {
+      const { startSample, endSample } = segments[s];
+      const segLen = endSample - startSample;
+      if (s === 0) {
+        out.set(mono.subarray(startSample, endSample), cursor);
+        cursor += segLen;
+      } else {
+        const overlap = Math.min(fadeSamples, cursor, segLen);
+        for (let i = 0; i < overlap; i++) {
+          const alpha = i / overlap;
+          const prevIdx = cursor - overlap + i;
+          out[prevIdx] = out[prevIdx] * (1 - alpha) + mono[startSample + i] * alpha;
+        }
+        if (segLen > overlap) {
+          out.set(mono.subarray(startSample + overlap, endSample), cursor);
+          cursor += segLen - overlap;
+        }
+      }
+    }
+
+    // Gentle 4ms fade-in and 10ms fade-out
+    const inFade = Math.min(Math.round(sr * 0.004), out.length);
+    for (let i = 0; i < inFade; i++) out[i] *= i / inFade;
+    const outFade = Math.min(Math.round(sr * 0.01), out.length);
+    for (let i = 0; i < outFade; i++) out[out.length - 1 - i] *= i / outFade;
+
+    return encodeMonoWavDataUrl(out, sr);
+  } catch {
+    return dataUrl;
+  }
+}
+
 export async function fetchLumiAudioEntry(
   text: string,
   langCode?: string
@@ -324,7 +505,8 @@ export async function fetchLumiAudioEntry(
         cloudTtsCooldownUntil = Date.now() + 2 * 1000;
         return null;
       }
-      const dataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+      const rawDataUrl = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+      const dataUrl = await compressSpeechPausesToWavDataUrl(rawDataUrl, res.provider);
       const entry: LumiAudioEntry = { dataUrl, provider: res.provider };
       if (isSessionCacheableProvider(res.provider)) {
         setCachedLumiAudio(cacheKey, dataUrl, res.provider);

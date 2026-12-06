@@ -844,7 +844,9 @@ export async function synthesizeEdgeNeuralTts(options: {
   const isSouthAsian = isSindhi || isUrdu || isRomanUrdu;
 
   let spokenText = text
+    .replace(/\.\.\.+|…+/g, ' ')
     .replace(/\s*[—–]+\s*/g, isSouthAsian ? '، ' : ', ')
+    .replace(/([!؟?۔.,،])\s*[،,]+/g, '$1 ')
     .replace(/\s+/g, ' ')
     .trim();
   if (isSindhi) {
