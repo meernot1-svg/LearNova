@@ -828,7 +828,7 @@ export async function synthesizeEdgeNeuralTts(options: {
   const xmlLang = isSouthAsian ? 'ur-IN' : 'en-US';
 
   const pitch = isLumiVoice
-    ? '+18Hz'
+    ? '+22%'
     : voiceName === 'Charon'
       ? '-2Hz'
       : voiceName === 'Fenrir'
@@ -836,12 +836,12 @@ export async function synthesizeEdgeNeuralTts(options: {
         : '+8Hz';
   const rate = isLumiVoice
     ? isSindhi
-      ? '+13%'
-      : '+16%'
+      ? '+20%'
+      : '+22%'
     : isSindhi
       ? '+6%'
       : '+8%';
-  const volume = isLumiVoice ? '+10%' : '+6%';
+  const volume = isLumiVoice ? '+12%' : '+6%';
 
   const chunks = splitTextIntoChunks(spokenText, 1200);
   if (chunks.length === 0) return null;

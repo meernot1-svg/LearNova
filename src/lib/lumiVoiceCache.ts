@@ -14,7 +14,7 @@ const audioCache = new Map<string, LumiAudioEntry>();
 const inFlightRequests = new Map<string, Promise<LumiAudioEntry | null>>();
 const lockedVoiceByGroup: Record<'en' | 'ur', string> = { en: '', ur: '' };
 let cloudTtsCooldownUntil = 0;
-const LUMI_CACHE_NAME = 'learnova-lumi-tts-v10';
+const LUMI_CACHE_NAME = 'learnova-lumi-tts-v11';
 
 function isHighQualityCloudProvider(provider?: string): boolean {
   if (!provider) return false;

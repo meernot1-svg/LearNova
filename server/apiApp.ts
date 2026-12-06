@@ -1654,7 +1654,7 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
         return { audioBase64: base64Data, mimeType: mime };
       };
 
-      const ttsCacheKey = text.length <= 650 ? `v10::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
+      const ttsCacheKey = text.length <= 650 ? `v11::${voiceName}::${requestedLang || 'auto'}::${text}` : '';
       if (ttsCacheKey && ttsResponseCache.has(ttsCacheKey)) {
         const cached = ttsResponseCache.get(ttsCacheKey)!;
         return res.json(cached);
@@ -1768,10 +1768,37 @@ Write strictly in pure standard Sindhi (سنڌي) using proper Sindhi words (آ�
           },
         };
 
+        const preview25Attempt: { label: string; run: () => Promise<{ audioBase64: string; mimeType: string } | null> } = {
+          label: 'gemini-2.5-flash-preview-tts',
+          run: async () => {
+            const styledPrompt = isSindhiText
+              ? `Speak this Sindhi dialogue in a super energetic, cheerful, child-friendly 14-year-old boy voice at a lively pace (say ONLY the dialogue verbatim):\n${ttsInputText}`
+              : isUrduText
+                ? `Speak this Pakistani Urdu dialogue in a super energetic, cheerful, child-friendly 14-year-old boy voice at a lively pace (say ONLY the dialogue verbatim):\n${ttsInputText}`
+                : `${effectiveStyle} Speak ONLY the exact text verbatim:\n${ttsInputText}`;
+            const r = await withTtsTimeout(
+              ttsClient.models.generateContent({
+                model: 'gemini-2.5-flash-preview-tts',
+                contents: [{ role: 'user', parts: [{ text: styledPrompt }] }],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                },
+              }),
+              8000,
+              'gemini-2.5-flash-preview-tts'
+            );
+            const part = r.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
+            return part?.inlineData?.data
+              ? normalizeTtsAudio(part.inlineData.data, part.inlineData.mimeType)
+              : null;
+          },
+        };
+
         const preferExpressive = voiceName === 'Puck' || text.length <= 700;
         const geminiTtsModels = preferExpressive
-          ? [expressiveAttempt, liteAttempt]
-          : [liteAttempt, expressiveAttempt];
+          ? [expressiveAttempt, liteAttempt, preview25Attempt]
+          : [liteAttempt, expressiveAttempt, preview25Attempt];
 
         const nowMs = Date.now();
         let geminiQuotaHits = 0;
@@ -4735,11 +4762,7 @@ Return ONLY valid JSON:
         const transcribePrompt =
           targetLang === 'sd'
             ? 'Transcribe the student spoken message accurately in Sindhi script (سنڌي) or English if spoken in English. Return ONLY the plain transcript text.'
-            : targetLang === 'ur'
-            ? 'Transcribe the student spoken message accurately in Urdu script (اردو) or English if spoken in English. Return ONLY the plain transcript text.'
-            : targetLang === 'ur-latn'
-            ? 'Transcribe the student spoken message into clear Roman Urdu or English. Return ONLY the plain transcript text.'
-            : 'Transcribe the student spoken message accurately. Return ONLY the plain transcript text.';
+            : 'Transcribe the student spoken message accurately in Urdu script (اردو) or English if spoken in English. Return ONLY the plain transcript text.';
 
         message = await executeWithAiFallback(
           async () => {
